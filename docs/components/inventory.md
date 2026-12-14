@@ -23,17 +23,20 @@ The sort and set selects submit on change (`data-auto-submit`); a `<noscript>`
 Apply button submits without scripts. The filter panel starts closed on phones.
 The header reads cards first, then lines ("133 cards · 64 lines"); the filtered
 line does too ("9 matching cards · 6 lines"). The results line appears under a
-search or filter, or when there is more than one page; below 900px the
+search or filter, or when there is more than one page; at 720px and below the
 page-only line is hidden and the bottom pager names the page. With no matches,
-one sentence names the search and filters ("No cards match “term” with Foil and
-etched foil."); with only a search term it ends "…or clear the search." and the
-button reads "Clear search". The unpriced filter chip reads
+one sentence names the search and filters ("Nothing in your collection matches
+“term” with Foil and etched foil."); with only a search term it ends "…or clear
+the search.", and both the empty-state button and the chip-row link read "Clear
+search". The unpriced filter chip reads
 "Unpriced only"; zero-count chips are dimmed. Sort labels say "Price each" for
 the per-copy price; the list column is "Each" and facts read "Guide price,
 each". Missing history reads "Not enough price history".
 The phone Filters badge counts only filters inside the panel, not the search.
-Phone list rows label "Line value" (with the copy count) and "Since added", and
-show the unit price for multi-copy lines.
+The list, inspector and card detail label a line's value "Line value, N
+copy/copies". Phone list rows also label "Since added" and show the unit price
+for multi-copy lines. On phones the sort select and Filters button are styled as
+a pair.
 Card detail holdings columns are Added, Copies held, Guide value when added,
 Guide value now and Change. In the Collection inspector a starting guide value
 reads "recorded <date>"; on card detail the since-added sub-label reads "from

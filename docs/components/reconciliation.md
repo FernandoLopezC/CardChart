@@ -96,10 +96,14 @@ Step 1's button reads **Map columns**. The mapping and review pages have a back
 link to Reconcile above the stepper. At 721–1180px each review row is one card laid out as a grid: card and Apply,
 then the four counts with labels above, then the printing select and review
 note. At 720px and below rows use the shared stacked layout, with the select and
-note spanning the card (`stack-cell-full`). Mapping samples truncate long
-identifiers to one line with the full value in `title`; the sample's label
-(`p#sample-caption`) sits outside the scrolling wrap, and the scroll hint shows
-at any width while the table overflows. Review rows identify the matched
+note spanning the card (`stack-cell-full`). From 1181px the table fits its wrap:
+the printing column is 29rem, the quantity input 80px, and each row keeps one
+vertical alignment. The mapping sample has one lede, "The first rows of
+<filename>, to help you match each column." (`sample-lede`, the table's
+`aria-describedby`; `sample-title` names it). Samples truncate long identifiers
+to one line with the full value in `title`; on phones long text cells keep a
+minimum width (`.sample-text`). The scroll hint shows at any width while the
+table overflows. Review rows identify the matched
 printing as "LTR · #246 · Foil" (`ui.card_identity`), and the apply summary may
 wrap to two lines. From 1200px the upload
 page puts the card-data section beside the form, with history below. On phones,

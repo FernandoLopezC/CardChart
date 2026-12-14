@@ -57,14 +57,17 @@ the N missing cards we could compare has a lower guide price." or "The one
 missing card we could compare has no lower guide price."). Zero-count filter
 chips are dimmed in both views. Tiles, the inspector ("HOC · #26 · Qty 1" for a
 recorded printing), the ownership editor and goal review ("#14 · 1 version") use
-`ui.card_identity`.
+`ui.card_identity`. Goal review version titles read "Include <Finish>", or
+"Include #N · <Finish>" when the version's number differs from the card's.
 Both views use the shared `ui.pagination` (below the binder in Binder view),
 which names its destination ("Previous: page 2") and keeps `view` and `filter`.
 The binder keeps three columns on phones at normal text size. On phones the
-three stats form one compact block, and below 481px Export and Refresh stack
-at full width. From 1100px the binder sits in a 720px column beside a sticky
-aside; its "Missing on this page" list shows each missing pocket's name and
-guide price (or "No guide price"), and each link opens that pocket's inspector. The page-info line is hidden when the filter
+three stats form one compact block. Below 481px Export and Refresh share one
+row at equal height, and Export's sub-line shortens to "N missing" (the
+accessible name keeps Cardmarket). From 1100px the binder sits in a 720px column
+beside a sticky aside; its "Missing on this page" list links each missing
+pocket's name (with a chevron) and shows its guide price (or "No guide price");
+each link opens that pocket's inspector. The page-info line is hidden when the filter
 has no cards. The goal description is never truncated. The view switch keeps
 `filter` and passes `focus` for the first card shown.
 
@@ -76,9 +79,10 @@ only the selected version's drop, and the consequence note appears after the
 status or version changes. The Missing warning appears only when Missing is
 chosen and this goal has something recorded for the card. While the chosen
 status differs from the saved one, an "Unsaved change" badge replaces the saved
-status pill. The finish badge (`data-finish-badge`) and the
-`SET · #number` identity line (`data-identity`) follow the selected version from
-its option's `data-finish` and `data-identity`. Without scripts all drops and the
+status pill. The finish badge (`data-finish-badge`) and the identity line
+(`data-identity`, rendered with `ui.card_identity`) follow the selected version;
+`collector.js` rebuilds the same `span.sep-list` from the option's plain-text
+`data-identity`, and the badge from `data-finish`. Without scripts all drops and the
 consequence notes stay visible, and the pill shows the saved status. Quick-save
 redirects to the same `view`, `filter` and `page` with the `#card-<id>` anchor.
 For a missing card, tiles, pockets and the inspector show the first listed

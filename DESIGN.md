@@ -74,23 +74,31 @@ Shared rules in the implementation:
   percentage moves to a second line at the amount's left edge, and the arrow
   stays on the first line.
 - Counts read cards first, then lines ("133 cards · 64 lines"; filtered: "9
-  matching cards · 6 lines").
+  matching cards · 6 lines"; chart readout: "133 cards · 59 of 64 lines priced").
+- "Line value, N copy/copies" is the one label for a line's value on the
+  Collection list, the inspector and card detail. Mover rows on Home and
+  Performance use `ui.delta` ("+£x (+y%)").
 - Card identity: `ui.card_identity(set_code, number, facts, cls, lead)` renders
   "HOC · #13", then further facts with the shared separator. Goal tiles, the
   inspector ("HOC · #26 · Qty 1"), the ownership editor, goal review ("#14 · 1
   version") and reconcile review ("LTR · #246 · Foil") use it; select options and
-  script-built preview tiles use the same form. Card detail keeps "Set name (HOC)
-  · #13 · rarity".
+  script-built preview tiles use the same form. The goal inspector header renders
+  it server-side, and `collector.js` rebuilds the same `span.sep-list` from the
+  selected option's plain-text `data-identity`. Card detail keeps "Set name
+  (HOC) · #13 · rarity".
 - Terms: "Guide price, each" for the per-copy price (list column "Each", sorts
   "Price each: …"); "Not enough price history"; "Price drop" (badge) and "Price
   drops" (filter); "CardChart counts" for inventory quantities in reconciliation.
-- Examples are help text below the field ("For example: …"), never placeholders
-  that can be cut off. Placeholders remain only on search boxes (Collection
-  "Search cards", set search "Name or code").
+- Examples are help text below the field, never placeholders that can be cut
+  off. The example is the last sentence of the help text, "For example: X", with
+  no final period; each field has its own example. A group of fields uses a
+  `fieldset.field-group` with one example under the legend (new goal:
+  "Collector numbers", fields "From" and "To"). Placeholders remain only on
+  search boxes (Collection "Search cards", set search "Name or code").
 - Card names hyphenate (`hyphens: auto`, with `overflow-wrap: anywhere` as the
   last resort); other text opts in with `.hyphenate`.
 - Goal cards (Home, Goals), Collection grid tiles (art, name, identity, holding,
-  price, change) and, from 721px, the Home and Performance stat tiles share row
+  price, change), new-goal preview tiles and, from 721px, the Home and Performance stat tiles share row
   tracks through `subgrid`, so parts align across a row when a title wraps.
 - Every empty page uses one header-to-content gap
   (`.page-header:has(+ .empty-state)`).
@@ -102,8 +110,13 @@ Shared rules in the implementation:
   reconcile review table stacks up to 1180px.
 - A sideways scroll hint shows at any width while a table really overflows its
   wrap (`reconciliation.js` measures it; without scripts, phones only). The
-  mapping sample's label (`p#sample-caption`, `aria-labelledby`) sits outside the
-  scrolling wrap.
+  mapping sample is named by its section title and described by one lede, "The
+  first rows of <filename>, to help you match each column." (`aria-labelledby=
+  "sample-title"`, `aria-describedby="sample-lede"`); on phones long text cells
+  keep a minimum width (`.sample-text`).
+- The shared select chevron and search-field icon inset are sized so they hold
+  at 200% text. Keyboard focus rings the whole Collection tile and the whole
+  binder pocket (2px offset).
 - Sticky action bars (`.action-bar`) are opaque. The status never wraps inside
   itself (exception: the reconcile apply summary, `.apply-bar .apply-summary`); when status and actions do not fit, the actions wrap to a full-width
   second row. From 900px the bar has a complete border and radius, and the strip
@@ -118,14 +131,20 @@ Shared rules in the implementation:
 - The phone shell with bottom navigation, and phone control heights (`--control-h`
   2.75rem), apply below 900px. `--bottom-nav-h` is `calc(1.5rem + 40px)`, so
   action bars stay above it at 200% text at 390px.
-- Collection below 900px: no top "Page N of M" row (the bottom pager stays);
-  controls take two rows (search with Grid/List, then sort with Filters) and
-  fall back to one per row when text does not fit (container query).
-- Goal detail: Export and Refresh stack full width below 481px. From 1100px the
-  binder uses a 720px column beside a sticky aside that lists "Missing on this
-  page" (name and guide price or "No guide price"; each link opens the pocket's
-  inspector; no totals). The pocket's focus ring sits on the pocket (2px offset).
-- Phone stepper labels use `min(var(--fs-13), 4vw)` with a `--s-3` gap.
+- Collection at 720px and below: no top "Page N of M" row (the bottom pager
+  stays); controls take two rows (search with Grid/List, then sort with Filters)
+  and fall back to one per row when text does not fit (container query). The
+  sort select and Filters button are styled as a pair (same fill, weight and
+  chevron).
+- Goal detail: below 481px Export and Refresh share one row at equal height;
+  Export's sub-line shortens to "16 missing" ("16 missing for Cardmarket" from
+  481px; the accessible name keeps Cardmarket), "Refresh guides" may wrap to two
+  lines, and at 200% text the row may stack. From 1100px the binder uses a 720px
+  column beside a sticky aside that lists "Missing on this page" (linked name
+  with a chevron and guide price or "No guide price"; each link opens the
+  pocket's inspector; no totals).
+- Phone stepper labels use `min(var(--fs-13), 3.6vw + 0.25rem)`, so they grow
+  with enlarged text, with a `--s-3` gap; they wrap between words only.
   Ownership editor legends use the field-label size. On phones Performance
   shows the trust line, then Refresh guides, as Home does.
 - Page ledes are at most 60ch wide; the goal description (`.goal-lede`) allows
