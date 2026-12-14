@@ -1165,9 +1165,12 @@ a.stat:hover { border-color: var(--border-strong); background: var(--surface-2);
 a.stat .stat-label { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
 a.stat .stat-label .icon { color: var(--text-3); }
 /* Home and Performance tiles (label, value, note): tiles in one row share row tracks, so every value
-   sits on one line across the row even when a label wraps. */
+   sits on one line across the row even when a label wraps. Not on phones: there a stacked change in
+   one tile would open a gap under the one-line value beside it. */
 @supports (grid-template-rows: subgrid) {
-  .stat-row:is(.home-stats, .performance-stats) > .stat { grid-row: span 3; grid-template-rows: subgrid; align-content: normal; }
+  @media (min-width: 721px) {
+    .stat-row:is(.home-stats, .performance-stats) > .stat { grid-row: span 3; grid-template-rows: subgrid; align-content: normal; }
+  }
 }
 .stat-unit { color: var(--text-3); font-size: var(--fs-14); font-weight: var(--fw-regular); }
 
