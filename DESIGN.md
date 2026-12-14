@@ -13,9 +13,9 @@ The original design-study status below is historical; it is not an acceptance
 claim for the implementation.
 
 The `delivery/portfolio-ui-redesign` branch rebuilds the shared design system on
-this direction. It also redesigns Home, Performance, Collection, card detail, and
-the import, reconcile and goal-authoring flows. The Goals library and goal detail
-redesign is still in progress. Presentation changes do not change stored data,
+this direction. It also redesigns Home, Performance, Collection, card detail,
+the Goals library, goal detail, and the import, reconcile and goal-authoring
+flows. Presentation changes do not change stored data,
 form field names or business rules. Owner acceptance of the redesign is pending.
 
 Shared production owners:
@@ -23,7 +23,8 @@ Shared production owners:
 - `cardchart/static/styles.css` owns the font, design tokens and shared classes.
   Page stylesheets add layout only: `dashboard.css` (Home, Performance),
   `chart.css` (pages with a value chart), `collection.css` (Collection, card
-  detail) and `workflows.css` (import, reconcile, goal authoring and editing).
+  detail), `goals.css` (Goals library, goal detail) and `workflows.css` (import,
+  reconcile, goal authoring and editing).
 - `cardchart/templates/_ui.html` owns shared macros: icon, badge, delta,
   progress, empty state, trust line, pagination and the guide refresh form.
   `_history_chart.html` owns the value chart and `_goal_card.html` one goal card.
@@ -115,9 +116,11 @@ choices belong in the existing base template, stylesheet and workflow components
 
 ## Goals and binder views
 
-The goal library shows curated cover art, name, owned/total, remaining count and a
-clear action to continue. The goal page keeps progress, owned guide value, missing
-guide cost, ownership filters and Cardmarket Wants List export available.
+The goal library shows curated cover art, name, owned/total, remaining count,
+estimated cost to complete, owned value, price-drop count and a clear Start,
+Continue or View action. Home reuses the same goal card. The goal page keeps
+progress, owned guide value, missing guide cost, price drops, ownership filters
+with counts and Cardmarket Wants List export available.
 
 Cards view supports fast inspection and filtering. Binder view presents stable,
 ordered pockets from that same manifest, with visible missing slots. Start the
@@ -126,7 +129,9 @@ text would make the pockets unreadable. Page controls must name their destinatio
 and work without swiping or dragging. Do not reorder or close gaps merely to hide
 missing or owned entries; if filtering highlights pockets, say so explicitly.
 
-A pocket opens exact printing/version details. Do not silently create another
+A pocket or tile opens exact printing/version details in the shared inspector.
+Its Save action stays visible in a fixed footer with the quick-save consequences.
+Do not silently create another
 ownership record, allocate inventory to a binder, change membership, or duplicate
 a card's value. One inventory row may satisfy several goals, so collection value
 must not be calculated by summing goal values.

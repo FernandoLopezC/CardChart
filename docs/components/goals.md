@@ -25,6 +25,36 @@ The shared shell provides labelled mobile navigation and secondary Import and
 Reconcile links. Source/FX details, partial estimates and stale states remain
 available. This supersedes the historical description of editing on every tile.
 
+## Goals pages: December 2026 redesign
+
+Routes, query parameters and form field names are unchanged. Both pages load
+`goals.css` for page layout; shared goal card, binder, pocket, inspector, chip and
+stat classes stay in `styles.css`.
+
+**Library (`/goals`).** The route passes `goal_views` (from `goal_views()` in
+[routes.py](../../cardchart/routes.py#L290-L320)). Each goal renders the shared
+`_goal_card.html`, which Home also uses. A card shows the state badge, progress
+bar, owned of total, the remaining count, "≈ cost to complete" (with a Partial
+estimate badge, or "unavailable"), owned value (with priced coverage when
+partial), the price-drop count and a Start, Continue or View label. The whole card
+links to the goal. Goal values never add to the collection value.
+
+**Goal detail (`/goals/<slug>`).** Owned value, missing cost and price drops
+cover the full goal. Filter chips (All, Missing, Owned, Price drops) show counts;
+the Price drops count appears only when a comparison is ready. Cards view filters
+the list and shows 20 entries per page. Binder view keeps nine manifest pockets
+per page and highlights matching pockets in place. Pagination names its
+destination ("Previous: page 2") and keeps `view` and `filter`. The view switch
+keeps `filter` and passes `focus` for the first card shown.
+
+**Inspector.** Each tile and pocket opens one shared `<dialog>`. Opening it
+focuses the title. The Save button sits in a fixed footer outside the form and
+attaches with `form="quick-<id>"`; `collector.js` disables it while saving. The
+footer states the quick-save consequences. Quick-save redirects to the same
+`view`, `filter` and `page` with the `#card-<id>` anchor. For a missing card,
+tiles and the inspector show the first listed version's price; see
+[remaining tasks](../remaining-tasks.md).
+
 **Scope:** current working tree, 2026-10-18; parser, registry, synchronization,
 authoring/CLI, ownership, routes, relevant models/tests and sampled UI inspected.
 Human owner: **unknown**. [Baseline](../README.md#inspection-baseline-and-existing-documentation).
@@ -49,6 +79,7 @@ workflow reference. Do not duplicate the schema or checklist data here.
 | New CSV ownership matches | [importer.match_goal_printings / goal_card_accepts_printing](../../cardchart/importer.py#L107-L150); coordinate changes with [inventory](inventory.md) |
 | Ownership identity and progress | [models.py](../../cardchart/models.py#L51-L136): goal slug, per-goal stable key, printing UUID/finish/language, positive quantity |
 | Checklist, edits and export | [goal routes](../../cardchart/routes.py#L874-L1233); [goal_detail.html](../../cardchart/templates/goal_detail.html), [edit_goal_card.html](../../cardchart/templates/edit_goal_card.html) |
+| Library and goal cards | [goals / goal_views](../../cardchart/routes.py#L290-L320), [goals.html](../../cardchart/templates/goals.html), [_goal_card.html](../../cardchart/templates/_goal_card.html), `goals.css` |
 | Authoring browser interactions | [goal_authoring.js](../../cardchart/static/goal_authoring.js), [new_goal.html](../../cardchart/templates/new_goal.html), [review_goal.html](../../cardchart/templates/review_goal.html) |
 
 ## Data, invariants and failure behavior
@@ -117,6 +148,11 @@ Regressions also exercise repeated quick-save after inventory reconciliation and
 refusal to overwrite existing CLI candidates. Run
 `node --test tests/goal_authoring.test.cjs` for actual browser-script execution with
 DOM doubles covering selection restoration, fresh forms and set changes.
+The same pattern runs [test_goal_pages.py](../../tests/test_goal_pages.py): library
+and Home goal cards, chip counts, binder pockets, pagination and view-switch
+parameters, inspector quick-update fields, export count and price-drop display.
+`node --test tests/collector.test.cjs` covers inspector focus and the Save button
+outside its form.
 Sources: [test_goal_manifests.py](../../tests/test_goal_manifests.py),
 [test_goals.py](../../tests/test_goals.py),
 [goal_authoring.test.cjs](../../tests/goal_authoring.test.cjs). These checks do not

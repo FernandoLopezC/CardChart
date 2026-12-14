@@ -22,7 +22,7 @@ Completed implementation is reflected in the product documentation and code rath
 
 ## Add CSRF protection to the remaining POST forms
 
-- **Status:** Pre-existing gap, confirmed in source on the `delivery/portfolio-ui-redesign` branch (HEAD `f5d422f`); not introduced by the redesign.
+- **Status:** Pre-existing gap, confirmed in source on the `delivery/portfolio-ui-redesign` branch (rechecked at `401587c`); not introduced by the redesign.
 - **Evidence:** [reconciliation_routes.protect_form](../cardchart/reconciliation_routes.py#L34-L40) checks a session token for the `reconciliation` blueprint. In [routes.py](../cardchart/routes.py), only `POST /guides/refresh` and `POST /goals/<slug>/cards/<id>` call it. These POST routes do not: `/upload`, `/goals/new`, `/goals/new/refresh-bulk`, `/goals/new/<draft_id>/review`, `/goals/new/<draft_id>/discard` and `/goals/<slug>/cards/<id>/quick-update`. Their templates (`upload.html`, `new_goal.html`, `review_goal.html`, the goal detail quick-save form) send no `csrf_token` field.
 - **Required work:** Call `protect_form()` in each listed route and add the hidden `csrf_token` input to each form. Add Flask test-client cases that a POST without the token returns 400 and a POST with it still works; extend `test_workflow_pages.py` field checks.
 - **Upstream dependencies:** None. Decide with the owner whether to move the check to one app-wide hook instead of per-route calls.
@@ -55,3 +55,12 @@ Completed implementation is reflected in the product documentation and code rath
 - **Upstream dependencies:** None.
 - **Downstream effects:** Reconciliation guide and `workflows.css`.
 - **Risks or constraints:** Keep field names, CSRF checks and the review-before-apply rule unchanged.
+
+## Show a "from" price on missing goal cards
+
+- **Status:** Optional presentation improvement; not started.
+- **Evidence:** [goal_card_view](../cardchart/routes.py#L966-L994) selects the first listed version unless an owned printing matches, so a missing card's tile and inspector show the first version's guide price. [goal_price_summary](../cardchart/routes.py#L997-L1023) values a missing card at its cheapest accepted version through `cheapest_price_for_versions` in [pricing.py](../cardchart/pricing.py#L238-L246). A tile price can therefore exceed that card's share of the missing cost.
+- **Required work:** Add the cheapest priced version (or `None`) to the goal card view for missing cards. Show "from ≈ £X" on the tile and keep the inspector's selected-version price. Add a `test_goal_pages.py` case with two priced versions where the first is not the cheapest.
+- **Upstream dependencies:** None; reuse `cheapest_price_for_versions`.
+- **Downstream effects:** Goals guide; tile copy in `goal_detail.html`.
+- **Risks or constraints:** Keep the "≈" label and "Unavailable" for unpriced cards. Do not change the missing-cost total or version selection on save.
