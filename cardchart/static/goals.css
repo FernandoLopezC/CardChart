@@ -76,10 +76,10 @@
 .goal-drop-flag .icon { flex: none; width: 1.15em; height: 1.15em; color: var(--text-2); }
 .goal-cards .tile-holding { display: flex; flex-wrap: wrap; gap: 4px; }
 
-/* Binder: page frame beside a compact page summary with the page controls.
-   The page is capped so a full 3x3 page fits on a 1440 screen with art about 180px wide. */
+/* Binder: page frame beside a sticky page summary. From 1100px the page takes more of the row
+   (art about 200px wide at 1440, still 3x3) and the summary lists the missing pockets. */
 .goal-binder {
-  grid-template-columns: minmax(0, 640px) minmax(280px, 1fr);
+  grid-template-columns: minmax(0, 720px) minmax(280px, 1fr);
   align-items: start;
   gap: var(--s-6) var(--s-8);
 }
@@ -134,6 +134,23 @@
 .binder-aside-counts > span { display: inline-flex; align-items: center; gap: 6px; }
 .binder-aside-counts .icon { width: 16px; height: 16px; color: var(--text-3); }
 .binder-aside-counts .icon-check-circle { color: var(--accent); }
+.binder-missing { display: grid; gap: var(--s-2); padding-top: var(--s-4); border-top: 1px solid var(--border); }
+.binder-missing-title { color: var(--text); font-size: var(--fs-14); font-weight: var(--fw-semibold); }
+.binder-missing-list { display: grid; }
+.binder-missing-list a {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-2) 0;
+  color: var(--text);
+  font-size: var(--fs-14);
+  text-decoration: none;
+}
+.binder-missing-list a:hover .binder-missing-name { text-decoration: underline; }
+.binder-missing-name { min-width: 0; overflow-wrap: break-word; }
+.binder-missing-price { flex: none; color: var(--text-2); white-space: nowrap; }
+.binder-missing-price.is-unavailable { color: var(--text-3); }
 
 /* Inspector content for goal cards. A badge slot is swapped by collector.js (saved status or "Unsaved change"). */
 .badge-slot { display: contents; }
@@ -157,6 +174,7 @@
 
 @media (max-width: 1099px) {
   .goal-binder { grid-template-columns: minmax(0, 1fr) minmax(240px, 280px); gap: var(--s-5); }
+  .binder-missing { display: none; }
 }
 
 @media (max-width: 860px) {
@@ -181,6 +199,11 @@
   .goal-export { justify-content: flex-start; min-height: 52px; padding: var(--s-1) var(--s-3); }
   .goal-export-text { display: grid; gap: 0; }
   .goal-export-meta { padding-left: 0; border-left: 0; font-size: var(--fs-13); line-height: 1.2; }
+  /* Narrow phones: the two header buttons stack at full width, so the export label keeps two lines. */
+  @media (max-width: 480px) {
+    .goal-actions .goal-export,
+    .goal-actions .refresh-form { flex: 1 1 100%; }
+  }
   .goal-progress { margin-top: var(--s-2); }
   .goal-progress-figure strong { font-size: var(--fs-28); }
   .goal-progress-figure { font-size: var(--fs-14); }
@@ -234,6 +257,9 @@
 .goal-pocket:target { outline: 2px solid var(--accent); border-radius: var(--r-md); }
 .card-tile.goal-pocket:target { outline-offset: 0; padding: var(--s-2); margin: calc(-1 * var(--s-2)); }
 .pocket:target { outline-offset: -1px; }
+/* Keyboard focus on a pocket's art rings the whole pocket, 2px outside its border. */
+.pocket:has(> .card-art:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.pocket > .card-art:focus-visible { outline: none; }
 
 /* A control scrolled into view above the inspector footer keeps some space below it. */
 .inspector-form :is(select, input) { scroll-margin-block: var(--s-4); }

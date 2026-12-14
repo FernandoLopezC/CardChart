@@ -84,6 +84,9 @@
   {%- if partial %}{{ ui.badge('Partial estimate', 'warn', 'warning') }}{% endif %}
 </p>
 
+{#- The controls wrapper only arranges the phone layout (search and layout toggle on one row, sort
+    and Filters on the next); wider screens lay the toolbar and filters out as if it were absent. -#}
+<div class="collection-controls">
 <form class="toolbar toolbar-sticky collection-toolbar" id="collection-tools" method="get" action="{{ url_for('main.inventory') }}" role="search" aria-label="Search and sort your collection">
   <label class="field collection-search">
     <span class="visually-hidden">Search your collection by name, set, number or finish</span>
@@ -141,6 +144,7 @@
     </div>
   </div>
 </details>
+</div>
 
 {%- if active_filters %}
 <div class="active-filters">
@@ -159,11 +163,12 @@
     search or filter (matching counts) or when there is more than one page ("Page 1 of 4" on every
     page, so page 1 and later pages look the same). -#}
 {%- if filtered or total_pages > 1 %}
-<div class="results-line collection-results">
+<div class="results-line collection-results{% if not filtered %} collection-results-page-only{% endif %}">
   {%- if filtered %}
   <p>
     {%- set matching_value %}{% if matching_total.gbp is not none %}{{ ui.gbp(matching_total.gbp) }} matching value{% else %}Matching value unavailable{% endif %}{% endset %}
-    {{ ui.sep_list(['<strong>'|safe ~ matching_total.line_count ~ (' matching line' if matching_total.line_count == 1 else ' matching lines') ~ '</strong>'|safe, matching_total.quantity ~ (' card' if matching_total.quantity == 1 else ' cards'), matching_value if matching_total.line_count else '']) }}
+    {#- Cards first, then lines, as in the summary above: "9 matching cards · 6 lines". -#}
+    {{ ui.sep_list(['<strong>'|safe ~ matching_total.quantity ~ (' matching card' if matching_total.quantity == 1 else ' matching cards') ~ '</strong>'|safe, matching_total.line_count ~ (' line' if matching_total.line_count == 1 else ' lines'), matching_value if matching_total.line_count else '']) }}
   </p>
   {%- if matching_total.unpriced_count and matching_total.gbp is not none %}
   <p class="results-note">{{ ui.icon('info') }}{{ matching_total.unpriced_count }} unpriced {{ 'line is' if matching_total.unpriced_count == 1 else 'lines are' }} not counted</p>
@@ -179,8 +184,10 @@
 {%- set searched = active_filters|selectattr('kind', 'equalto', 'Search')|list %}
 {%- set others = active_filters|rejectattr('kind', 'equalto', 'Search')|map(attribute='label')|list %}
 {%- set filter_words %}{% for label in others %}{% if not loop.first %}{{ ' and ' if loop.last else ', ' }}{% endif %}{{ ui.keep_hyphens(label) }}{% endfor %}{% endset %}
-{%- set no_match_text %}No cards match {% if searched %}{{ ui.keep_hyphens(searched[0].label) }}{% if others %} with {{ filter_words }}{% endif %}{% else %}the filters {{ filter_words }}{% endif %}. Try another name, set, number or finish, or clear them.{% endset %}
-{{ ui.empty_state('No cards match', no_match_text, 'search', clear_url, 'Clear all') }}
+{#- With only a search term there is no filter to clear, so the message and the button name the search. -#}
+{%- set search_only = searched and not others %}
+{%- set no_match_text %}No cards match {% if searched %}{{ ui.keep_hyphens(searched[0].label) }}{% if others %} with {{ filter_words }}{% endif %}{% else %}the filters {{ filter_words }}{% endif %}. Try another name, set, number or finish, or {{ 'clear the search' if search_only else 'clear them' }}.{% endset %}
+{{ ui.empty_state('No cards match', no_match_text, 'search', clear_url, 'Clear search' if search_only else 'Clear all') }}
 {%- elif selected_view == 'list' %}
 <div class="card-list collection-list" role="list">
   <div class="card-list-head" aria-hidden="true"><span></span><span>Card</span><span class="card-list-finish">Finish</span><span class="card-list-qty">Qty</span><span>Each</span><span>Line value</span><span>Since added</span></div>

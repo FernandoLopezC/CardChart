@@ -13,6 +13,20 @@
     showName();
   }
 
+  // Scroll hints: shown at any width while their table really overflows its wrap. Without scripts
+  // CSS shows them on phones only.
+  for (const hint of document.querySelectorAll("[data-scroll-hint]")) {
+    const id = hint.dataset && hint.dataset.scrollHint;
+    const wrap = id ? document.getElementById(id) : null;
+    if (!wrap) continue;
+    const measure = () => {
+      hint.hidden = !(wrap.scrollWidth > wrap.clientWidth + 1);
+      hint.classList.add("is-measured");
+    };
+    measure();
+    if (typeof window !== "undefined" && window.addEventListener) window.addEventListener("resize", measure);
+  }
+
   const form = document.querySelector(".reconcile-review-form");
   if (!form) return;
   const rows = Array.from(form.querySelectorAll("[data-reconcile-row]"));

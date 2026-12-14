@@ -79,6 +79,28 @@
       }
       markedFields.push({control, error});
     }
+    const first = markedFields.find((marked) => marked.control);
+    return first ? first.control : null;
+  }
+
+  // When a preview error is shown at its fields, the preview panel keeps only a short link to the
+  // first one; the full message appears once, at the field.
+  const FIELD_LINK_TEXT = {
+    collector_from: "Check the collector numbers.",
+    collector_to: "Check the collector numbers.",
+    metadata_filters: "Check the Scryfall field filters.",
+  };
+  function fieldLink(control) {
+    const link = document.createElement("a");
+    link.href = `#${control.id}`;
+    link.textContent = FIELD_LINK_TEXT[control.name] || "Check the marked field.";
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+      const details = typeof control.closest === "function" ? control.closest("details") : null;
+      if (details) details.open = true;
+      control.focus();
+    });
+    return link;
   }
 
   function filterSetOptions() {
@@ -154,8 +176,13 @@
     } catch (error) {
       if (error.name === "AbortError") return;
       entries = [];
-      errorMessage.textContent = error.message;
-      showFieldErrors(error.fields, error.message);
+      const firstField = showFieldErrors(error.fields, error.message);
+      if (firstField) {
+        errorMessage.textContent = "";
+        errorMessage.replaceChildren(fieldLink(firstField));
+      } else {
+        errorMessage.textContent = error.message;
+      }
       showState("error");
       updateSelection();
     }
@@ -253,13 +280,13 @@
       heading.className = "preview-card-name hyphenate";
       heading.textContent = entry.name;
       const metadata = document.createElement("span");
-      // Separators belong to the fact that follows them and are clipped at a line start (.dot-facts).
-      metadata.className = "preview-card-meta dot-facts";
+      // The same identity markup as ui.card_identity: "#14 · 1 version" with the shared separator list.
+      metadata.className = "preview-card-meta";
       const facts = document.createElement("span");
-      facts.className = "dot-list";
+      facts.className = "sep-list";
       for (const text of [`#${entry.collector_number}`, `${entry.version_count} version${entry.version_count === 1 ? "" : "s"}`]) {
         const fact = document.createElement("span");
-        fact.className = "dot-item nowrap";
+        fact.className = "sep-item";
         fact.textContent = text;
         facts.append(fact);
       }

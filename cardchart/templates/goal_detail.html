@@ -87,7 +87,7 @@
 
 <div class="toolbar goal-toolbar" id="checklist">
   <nav class="segmented" aria-label="Goal view">{% for value, icon_name in (('cards', 'cards'), ('binder', 'binder')) %}<a class="segmented-option" href="{{ url_for('main.goal_detail', slug=goal.slug, view=value, filter=selected_filter, focus=card_views[0].card.id if card_views else none, _anchor='card-' ~ card_views[0].card.id if card_views else none) }}"{% if selected_view == value %} aria-current="page"{% endif %}>{{ ui.icon(icon_name) }}{{ value|title }}</a>{% endfor %}</nav>
-  <nav class="chip-row goal-chips" aria-label="Checklist filters">{% for value in ('all', 'missing', 'owned', 'drops') %}<a class="chip" href="{{ url_for('main.goal_detail', slug=goal.slug, view=selected_view, filter=value, page=page if binder else 1, _anchor='checklist') }}"{% if selected_filter == value %} aria-current="page"{% endif %}>{{ filter_labels[value] }}{% if value != 'all' and filter_counts[value] is not none %}<span class="chip-count" data-chip-count>{{ filter_counts[value] }}</span>{% endif %}</a>{% endfor %}</nav>
+  <nav class="chip-row goal-chips" aria-label="Checklist filters">{% for value in ('all', 'missing', 'owned', 'drops') %}<a class="chip{% if value != 'all' and filter_counts[value] == 0 %} is-zero{% endif %}" href="{{ url_for('main.goal_detail', slug=goal.slug, view=selected_view, filter=value, page=page if binder else 1, _anchor='checklist') }}"{% if selected_filter == value %} aria-current="page"{% endif %}>{{ filter_labels[value] }}{% if value != 'all' and filter_counts[value] is not none %}<span class="chip-count" data-chip-count>{{ filter_counts[value] }}</span>{% endif %}</a>{% endfor %}</nav>
   {#- No page information when the filter has no cards: the empty state says so. -#}
   {%- if total_cards %}
   <p class="toolbar-end goal-page-info"><span class="dot-facts"><span class="dot-list"><span class="dot-item">{% if binder %}{{ total_cards }} pockets{% else %}{{ total_cards }} {{ 'card' if total_cards == 1 else 'cards' }}{% endif %}</span><span class="dot-item">Page {{ page }} of {{ total_pages }}</span></span></span></p>
@@ -138,7 +138,7 @@
         <p class="inspector-facts-title">Recorded printings</p>
         <ul class="goal-printings">
           {%- for printing in held %}
-          <li><span class="goal-printing-name">{{ printing.quantity }} × {{ printing.set_code|upper }} #{{ printing.collector_number }}</span><span class="dot-facts"><span class="dot-list"><span class="dot-item">{{ finish_words.get(printing.finish|lower, printing.finish|title) }}</span><span class="dot-item">{{ language_words.get(printing.language|lower, printing.language|upper) }}</span></span></span>{% if printing not in card.owned_printings %}<span class="goal-printing-review">{{ ui.badge('Needs review', 'warn', 'warning') }}<span class="text-3">Not counted in progress or value</span></span>{% endif %}</li>
+          <li><span class="goal-printing-name">{{ ui.card_identity(printing.set_code, printing.collector_number, ['Qty ' ~ printing.quantity]) }}</span><span class="dot-facts"><span class="dot-list"><span class="dot-item">{{ finish_words.get(printing.finish|lower, printing.finish|title) }}</span><span class="dot-item">{{ language_words.get(printing.language|lower, printing.language|upper) }}</span></span></span>{% if printing not in card.owned_printings %}<span class="goal-printing-review">{{ ui.badge('Needs review', 'warn', 'warning') }}<span class="text-3">Not counted in progress or value</span></span>{% endif %}</li>
           {%- endfor %}
         </ul>
         {%- else %}
@@ -191,6 +191,11 @@
 {%- else %}
 {%- set empty_titles = {'all': 'No cards in this goal', 'missing': 'No missing cards in this goal', 'owned': 'No owned cards in this goal', 'drops': 'No price drops in this goal'} %}
 {%- set empty_texts = {'all': 'This goal has no cards yet.', 'missing': 'Every card in this goal is owned.', 'owned': 'You have not recorded any cards for this goal yet.', 'drops': 'No missing card is cheaper than at the previous guide refresh.'} %}
+{#- With partial coverage the drops text names how many missing cards could be compared. -#}
+{%- if drops_ready and 0 < price_drops.comparable_count < missing_count %}
+{%- set compared = price_drops.comparable_count %}
+{%- set _ = empty_texts.update({'drops': 'The one missing card we could compare has no lower guide price.' if compared == 1 else 'None of the ' ~ compared ~ ' missing cards we could compare has a lower guide price.'}) %}
+{%- endif %}
 {{ ui.empty_state(empty_titles[selected_filter], empty_texts[selected_filter], 'filter', url_for('main.goal_detail', slug=goal.slug, view=selected_view, _anchor='checklist'), 'Show all cards') }}
 {%- endif %}
 {%- elif binder %}
@@ -219,8 +224,29 @@
     <p class="binder-aside-title">Page {{ page }} <span class="text-3">of {{ total_pages }}</span></p>
     <p class="binder-aside-range">Pockets {{ first_pocket }}–{{ last_pocket }} of {{ goal.total_count }}</p>
     <p class="binder-aside-counts"><span>{{ ui.icon('check-circle') }}{{ owned_here }} owned</span><span>{{ ui.icon('circle-dashed') }}{{ card_views|length - owned_here }} missing</span>{% if selected_filter != 'all' %}<span>{{ ui.icon('filter') }}{{ card_views|selectattr('matches_filter')|list|length }} highlighted</span>{% endif %}</p>
+    {#- From 1100px: the missing pockets on this page, each opening the same inspector as its pocket
+        (the script below clicks the pocket's own button; without scripts the link jumps to the pocket). -#}
+    {%- set missing_here = card_views|rejectattr('card.is_owned')|list %}
+    {%- if missing_here %}
+    <div class="binder-missing">
+      <h2 class="binder-missing-title">Missing on this page</h2>
+      <ul class="binder-missing-list">
+        {%- for item in missing_here %}
+        <li><a href="#card-{{ item.card.id }}" data-open-pocket="inspect-{{ item.card.id }}"><span class="binder-missing-name">{{ ui.keep_hyphens(item.card.name) }}</span><span class="binder-missing-price{% if not item.selected_price.gbp %} is-unavailable{% endif %}">{% if item.selected_price.gbp %}{{ ui.gbp(item.selected_price.gbp) }}{% else %}No guide price{% endif %}</span></a></li>
+        {%- endfor %}
+      </ul>
+    </div>
+    {%- endif %}
   </aside>
 </div>
+<script>
+  document.querySelectorAll('[data-open-pocket]').forEach(link => link.addEventListener('click', event => {
+    const opener = document.querySelector('[data-open-dialog="' + link.dataset.openPocket + '"]');
+    if (!opener) return;
+    event.preventDefault();
+    opener.click();
+  }));
+</script>
 {#- The binder uses the same pager as the cards view, below the page. -#}
 {{ ui.pagination(page, total_pages, 'main.goal_detail', {'slug': goal.slug, 'view': 'binder', 'filter': selected_filter}, 'Binder pages', 'checklist', cls='binder-pager', step_cls='binder-step') }}
 {%- else %}
@@ -234,7 +260,7 @@
     <div class="card-tile-body">
       <h2 class="card-tile-name">{{ ui.keep_hyphens(card.name) }}</h2>
       {%- set printing = identity(view.selected_version) %}
-      {%- if printing %}<p class="card-tile-meta nowrap">{{ printing }}</p>{% endif %}
+      {%- if printing %}<p class="card-tile-meta">{{ ui.card_identity(view.selected_version.set_code or goal.set_code, view.selected_version.collector_number) }}</p>{% endif %}
       <div class="tile-holding">{{ status_badge(card) }}{{ finish_badge(view.selected_version) }}</div>
       {%- if price.gbp %}
       <p class="card-tile-price"><span>{{ ui.gbp(price.gbp) }}</span></p>

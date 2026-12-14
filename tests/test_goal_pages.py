@@ -120,6 +120,26 @@ class GoalPageTests(unittest.TestCase):
         self.assertEqual(counts, [62, 3])
         self.assertEqual(self.soup(f"/goals/{SOA}").select_one(".goal-page-info").get_text().split()[0], "65")
 
+    def test_binder_aside_lists_the_missing_pockets_and_opens_their_inspectors(self):
+        page = self.soup(f"/goals/{HOC}?view=binder&page=1")
+        missing = [p for p in page.select("article.goal-pocket") if "is-missing" in p["class"]]
+        links = page.select(".binder-aside .binder-missing-list a[data-open-pocket]")
+        self.assertEqual(len(links), len(missing))
+        for link, pocket in zip(links, missing):
+            card_id = pocket["id"].split("-")[1]
+            self.assertEqual(link["href"], f"#card-{card_id}")
+            self.assertEqual(link["data-open-pocket"], f"inspect-{card_id}")
+            self.assertIsNotNone(page.select_one(f'button[data-open-dialog="inspect-{card_id}"]'))
+            price = link.select_one(".binder-missing-price").get_text(strip=True)
+            self.assertTrue(price.startswith("≈ £") or price == "No guide price", price)
+
+    def test_card_identity_uses_the_shared_separator_form(self):
+        page = self.soup(f"/goals/{HOC}")
+        meta = page.select_one("article.goal-pocket .card-tile-meta .sep-list")
+        items = [item.get_text(strip=True) for item in meta.select(".sep-item")]
+        self.assertEqual(items[0], "HOC")
+        self.assertTrue(items[1].startswith("#"))
+
     def test_binder_keeps_nine_manifest_pockets_and_marks_non_matching_ones(self):
         self.own(HOC, [9, 11, 17])
         ids = self.card_ids(HOC)
@@ -207,6 +227,10 @@ class GoalPageTests(unittest.TestCase):
     def test_empty_filters_have_their_own_heading(self):
         page = self.soup(f"/goals/{HOC}?filter=owned")
         self.assertIsNone(page.select_one(".goal-page-info"), "no page information when the filter has no cards")
+        # Zero-count chips are dimmed like Collection's; the selected chip stays at full strength.
+        owned_chip = page.select_one('nav.goal-chips a[href*="filter=owned"]')
+        self.assertIn("is-zero", owned_chip["class"])
+        self.assertNotIn("is-zero", page.select_one('nav.goal-chips a[href*="filter=missing"]')["class"])
         self.assertEqual(page.select_one(".empty-state-title").get_text(strip=True), "No owned cards in this goal")
 
     def test_inspector_identity_and_finish_follow_the_version_options(self):

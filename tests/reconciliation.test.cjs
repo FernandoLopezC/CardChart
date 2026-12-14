@@ -115,3 +115,16 @@ test("the bar says why Apply is disabled while rows are selected and the confirm
   result.listeners.change();
   assert.equal(applyHint.hidden, true, "confirmed: Apply is enabled");
 });
+
+test("a scroll hint shows only while its table overflows, at any width", () => {
+  const hint = {dataset: {scrollHint: "sample-wrap"}, hidden: false, classList: {added: [], add(c) { this.added.push(c); }}};
+  const wrap = {scrollWidth: 900, clientWidth: 700};
+  let onResize = null;
+  const window = {addEventListener: (event, handler) => { if (event === "resize") onResize = handler; }};
+  runInNewContext(script, {window, document: {querySelector: () => null, getElementById: id => id === "sample-wrap" ? wrap : null,
+    querySelectorAll: selector => selector === "[data-scroll-hint]" ? [hint] : []}});
+  assert.equal(hint.hidden, false);
+  assert.deepEqual(hint.classList.added, ["is-measured"]);
+  wrap.clientWidth = 900; onResize();
+  assert.equal(hint.hidden, true, "no hint once the table fits");
+});

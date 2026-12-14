@@ -193,7 +193,7 @@ test("loading cards says so in the footer instead of asking for a set", async ()
 });
 
 test("a preview error about the collector range is shown at both range fields", async () => {
-  const from = new Element("50");
+  const from = Object.assign(new Element("50"), {id: "collector-from", name: "collector_from"});
   const to = new Element("1");
   to.setAttribute("aria-describedby", "collector-hint");
   const error = Object.assign(new Element(), {id: "collector-error", hidden: true});
@@ -217,6 +217,17 @@ test("a preview error about the collector range is shown at both range fields", 
   assert.equal(to.getAttribute("aria-describedby"), "collector-error collector-hint");
   assert.equal(error.hidden, false);
   assert.equal(text.textContent, message);
+  // The preview panel keeps only a short link to the first field; the message appears once, at the field.
+  const panel = elements["#preview-error-message"];
+  assert.equal(panel.textContent, "");
+  assert.equal(panel.children.length, 1);
+  const link = panel.children[0];
+  assert.equal(link.textContent, "Check the collector numbers.");
+  assert.equal(link.href, "#collector-from");
+  let focused = false;
+  from.focus = () => { focused = true; };
+  link.listeners.click({preventDefault() {}});
+  assert.equal(focused, true);
 
   // A corrected range loads the gallery and clears the field errors.
   await elements["#set-code"].listeners.change();

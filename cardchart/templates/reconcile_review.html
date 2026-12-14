@@ -10,13 +10,14 @@
 {#- Printing labels arrive as "Name · SET #n · finish"; show the finish as a word, not a stored code. -#}
 {%- macro printing_label(label) -%}
 {%- set parts = label.rsplit(' · ', 1) -%}
-{%- if parts|length == 2 and parts[1] in finish_labels %}{{ parts[0] }} · {{ finish_labels[parts[1]] }}{% else %}{{ label }}{% endif -%}
+{%- if parts|length == 2 and parts[1] in finish_labels %}{{ parts[0].replace(' #', ' · #') }} · {{ finish_labels[parts[1]] }}{% else %}{{ label.replace(' #', ' · #') }}{% endif -%}
 {%- endmacro -%}
-{#- One identity line under the card name: "SET #n · Finish". The matched card's name is added
-    only when it differs from the name in the file. -#}
+{#- One identity line under the card name: "SET · #n · Finish" (ui.card_identity). The matched card's
+    name leads only when it differs from the name in the file. -#}
 {%- macro identity_line(row) -%}
 {%- set parts = (row.match_label or '').replace('New: ', '', 1).split(' · ') -%}
-{%- if parts|length == 3 -%}{% if parts[0] != row.name %}{{ parts[0] }} · {% endif %}{{ parts[1] }} · {{ finish_labels.get(parts[2], parts[2]|title) }}
+{%- if parts|length == 3 -%}{%- set printing = parts[1].split(' #', 1) -%}
+{{ ui.card_identity(printing[0], printing[1] if printing|length == 2 else '', [finish_labels.get(parts[2], parts[2]|title)], lead=[parts[0]] if parts[0] != row.name else []) }}
 {%- elif row.finish -%}{{ finish_labels.get(row.finish, row.finish|title) }}
 {%- endif -%}
 {%- endmacro -%}

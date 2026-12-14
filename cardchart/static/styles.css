@@ -111,7 +111,9 @@
   --gutter: 16px;
   /* Heights that hold text are in rem, so they grow with an enlarged root font size. */
   --app-bar-h: 4rem;
-  --bottom-nav-h: 4rem;
+  /* The navigation grows with its icon (1.5rem) only; its padding stays fixed, so enlarged text does
+     not double the bar (64px at normal size, 88px at 200%). */
+  --bottom-nav-h: calc(1.5rem + 40px);
   --control-h: 2.5rem;
   --control-h-sm: 2rem;
   --tap: 2.75rem;
@@ -423,7 +425,11 @@ p, li, dd, figcaption, .field-hint { text-wrap: pretty; }
   /* A lone Refresh guides action is full width on phones, as on Home. */
   .page-actions > .refresh-form,
   .page-actions > .refresh-form .btn { flex: 1 1 100%; width: 100%; }
+  /* Performance: Refresh guides follows the trust line, in the same order as on Home. */
+  .performance-header-actions { display: none; }
+  .page-actions.performance-refresh { display: flex; }
 }
+.performance-refresh { display: none; }
 
 /* 6 App shell ------------------------------------------------------------- */
 .skip-link {
@@ -1921,6 +1927,11 @@ a.rank-label:hover { color: var(--accent-strong); text-decoration: underline; }
   .stack-table .stack-hide { display: none; }
   .stack-table td:not([data-label]) { display: block; }
   .stack-table td:not([data-label])::before { content: none; }
+  /* A visible caption is a plain label above the cards: no rule or indent, so it never reads as a row. */
+  .stack-table caption { padding: 0 0 var(--s-2); border-bottom: 0; }
+  /* Links in a stacked row keep their touch padding, but a matching negative margin cancels it in the
+     layout, so the value stays on its label's line and the row keeps the shared spacing. */
+  .stack-table td a.external-link { min-height: 0; margin-block: calc((1lh - var(--tap)) / 2); }
 }
 
 /* 13 Disclosure, notice, empty state, stepper, pagination ---------------- */

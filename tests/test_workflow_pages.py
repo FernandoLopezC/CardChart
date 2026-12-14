@@ -352,6 +352,10 @@ class WorkflowPageTests(unittest.TestCase):
              "metadata_filters", "cardmarket_expansion", "cardmarket_version", "selected_entry_keys"},
         )
         self.assertIn("Short name for the web address", html)
+        # Examples sit in help text below text inputs, so a narrow field never cuts them.
+        self.assertNotRegex(html, r'<input[^>]*placeholder="For example')
+        self.assertIn("For example: source-material.", html)
+        self.assertIn("For example: 1 to 300.", html)
         self.assertIn('aria-describedby="goal-slug-hint"', html)
         # The preview starts with only the prompt visible.
         for state in ("preview-loading", "preview-error", "preview-results"):
@@ -374,7 +378,7 @@ class WorkflowPageTests(unittest.TestCase):
         for name in ("collector_from", "collector_to"):
             control = next(control for control in page.controls if control.get("name") == name)
             self.assertEqual(control.get("aria-invalid"), "true")
-            self.assertEqual(control.get("aria-describedby"), "collector-error")
+            self.assertEqual(control.get("aria-describedby"), "collector-error collector-hint")
         self.assertRegex(response.text, r'id="collector-error" data-field-error="collector_from collector_to">')
         self.assertIn('id="goal-form-error" role="alert"', response.text)
         self.assertIn('1 problem. <a href="#collector-from">Go to the field</a>.', response.text)

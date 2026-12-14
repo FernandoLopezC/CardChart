@@ -33,7 +33,7 @@
   <fieldset class="choice-group">
     <legend>Accepted version <span class="field-flag">Required when owned</span></legend>
     {% for version in versions %}
-    <label class="choice-row"><input type="radio" name="version" value="{{ version.key }}" {{ 'checked' if version.key == selected_version }}><span class="choice-text"><span class="choice-title"{% if version.label.endswith(' (special)') %} title="A special foil treatment listed by Scryfall"{% endif %}>{{ version.label[:-10] if version.label.endswith(' (special)') else version.label }}</span><span class="choice-hint dot-facts"><span class="dot-list"><span class="dot-item nowrap">{{ (version.set_code or goal_card.expected_set_code)|upper }} #{{ version.collector_number }}</span><span class="dot-item">{{ language_labels.get(version.language, version.language) }}</span></span></span></span></label>
+    <label class="choice-row"><input type="radio" name="version" value="{{ version.key }}" {{ 'checked' if version.key == selected_version }}><span class="choice-text"><span class="choice-title"{% if version.label.endswith(' (special)') %} title="A special foil treatment listed by Scryfall"{% endif %}>{{ version.label[:-10] if version.label.endswith(' (special)') else version.label }}</span><span class="choice-hint">{{ ui.card_identity(version.set_code or goal_card.expected_set_code, version.collector_number, [language_labels.get(version.language, version.language)]) }}</span></span></label>
     {% else %}
     <p class="field-hint">This goal card has no accepted versions to choose from.</p>
     {% endfor %}
@@ -41,7 +41,7 @@
 
   <div class="field">
     <label class="field-label" for="card_id">Imported card <span class="field-flag">Optional</span></label>
-    <select id="card_id" name="card_id" aria-describedby="card_id-hint"><option value="">None</option>{% for card in inventory %}<option value="{{ card.id }}" {{ 'selected' if printing and printing.card_id == card.id }}>{{ card.name }} · {{ card.set_code|upper }} #{{ card.collector_number }} · {{ card.finish_display or finish_labels.get(card.finish, card.finish) }}</option>{% endfor %}</select>
+    <select id="card_id" name="card_id" aria-describedby="card_id-hint"><option value="">None</option>{% for card in inventory %}<option value="{{ card.id }}" {{ 'selected' if printing and printing.card_id == card.id }}>{{ card.name }} · {{ card.set_code|upper }} · #{{ card.collector_number }} · {{ card.finish_display or finish_labels.get(card.finish, card.finish) }}</option>{% endfor %}</select>
     <p class="field-hint" id="card_id-hint">If linked, the imported card must match this version. Its quantity is used when saving.</p>
   </div>
   <div class="field-row">
@@ -64,7 +64,7 @@
 <section class="section workflow-section" aria-labelledby="other-records-title">
   <div class="section-head"><h2 class="section-title" id="other-records-title">Other owned versions</h2><p class="section-sub">Each version is edited on its own.</p></div>
   <ul class="plain-list record-list">{% for other in goal_card.printings if not printing or other.id != printing.id %}
-    <li><a href="{{ url_for('main.edit_goal_card', slug=goal.slug, goal_card_id=goal_card.id, printing_id=other.id) }}"><span class="dot-facts"><span class="dot-list"><span class="dot-item nowrap">{{ other.set_code|upper }} #{{ other.collector_number }}</span><span class="dot-item">{{ finish_labels.get(other.finish|lower, other.finish) }}</span><span class="dot-item">{{ language_labels.get(other.language|lower, other.language) }}</span><span class="dot-item nowrap">Qty {{ other.quantity }}</span></span></span>{{ ui.icon('chevron-right') }}</a></li>
+    <li><a href="{{ url_for('main.edit_goal_card', slug=goal.slug, goal_card_id=goal_card.id, printing_id=other.id) }}"><span>{{ ui.card_identity(other.set_code, other.collector_number, [finish_labels.get(other.finish|lower, other.finish), language_labels.get(other.language|lower, other.language), 'Qty ' ~ other.quantity]) }}</span>{{ ui.icon('chevron-right') }}</a></li>
   {% endfor %}</ul>
 </section>
 {% endif %}

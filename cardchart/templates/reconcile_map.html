@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import "_ui.html" as ui with context %}
 {% block title %}Map columns · CardChart{% endblock %}
-{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='workflows.css') }}">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='workflows.css') }}"><script defer src="{{ url_for('static', filename='reconciliation.js') }}"></script>{% endblock %}
 {% block page_class %} page-narrow{% endblock %}
 {% block content %}
 {%- set source_labels = {'collectr': 'Collectr', 'deckcheck': 'Deckcheck', 'ebay': 'eBay', 'buylist': 'Buylist'} -%}
@@ -70,9 +70,11 @@
 
 <section class="section workflow-section" aria-labelledby="sample-title">
   <div class="section-head"><h2 class="section-title" id="sample-title">Sample rows</h2><p class="section-sub">The first rows of your file, to help you match each column.</p></div>
-  {% if sample %}{% if headers|length > 2 %}<p class="table-scroll-hint" id="sample-scroll-hint">{{ ui.icon('arrow-right') }}<span>Scroll sideways to see all {{ headers|length }} columns.</span></p>{% endif %}
-  <div class="table-wrap sample-wrap" tabindex="0" role="region" aria-labelledby="sample-title"{% if headers|length > 2 %} aria-describedby="sample-scroll-hint"{% endif %}><table class="data-table sample-table">
-    <caption>First rows from <span class="break-anywhere">{{ batch.filename }}</span></caption>
+  {#- The table's name sits outside the scrolling wrap, so it never scrolls out of view. The scroll hint
+      shows whenever the table overflows (reconciliation.js); without scripts, on phones only. -#}
+  {% if sample %}<p class="sample-caption" id="sample-caption">First rows from <span class="break-anywhere">{{ batch.filename }}</span></p>
+  {% if headers|length > 2 %}<p class="table-scroll-hint" id="sample-scroll-hint" data-scroll-hint="sample-wrap">{{ ui.icon('arrow-right') }}<span>Scroll sideways to see all {{ headers|length }} columns.</span></p>{% endif %}
+  <div class="table-wrap sample-wrap" id="sample-wrap" tabindex="0" role="region" aria-labelledby="sample-title"{% if headers|length > 2 %} aria-describedby="sample-scroll-hint"{% endif %}><table class="data-table sample-table" aria-labelledby="sample-caption">
     <thead><tr>{% for header in headers %}<th scope="col">{{ header }}</th>{% endfor %}</tr></thead>
     <tbody>{% for row in sample %}<tr>{% for header in headers %}{% set value = row.get(header, '')|string %}{#- A long identifier without spaces (a Scryfall ID) stays on one line; the full value is in the tooltip. -#}
       {% if value|length > 20 and ' ' not in value %}<td title="{{ value }}"><span class="sample-id">{{ value }}</span></td>{% else %}<td>{{ value }}</td>{% endif %}{% endfor %}</tr>{% endfor %}</tbody>

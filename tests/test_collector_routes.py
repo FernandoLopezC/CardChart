@@ -429,7 +429,10 @@ class CollectionPageTests(RouteContextCase):
                 self.assertIn(f"≈ {whole:,.2f}".replace("≈ ", "≈ £"), soup.select_one(".collection-summary").get_text())
         soup, context = self.collection("?set=ltr")
         results = soup.select_one(".collection-results").get_text(" ", strip=True)
-        self.assertIn("5 matching lines", results)
+        # Cards first, then lines, as in the whole-collection summary.
+        cards = context["matching_total"]["quantity"]
+        items = [item.get_text(" ", strip=True) for item in soup.select(".collection-results .sep-item")]
+        self.assertEqual(items[:2], [f"{cards} matching {'card' if cards == 1 else 'cards'}", "5 lines"])
         self.assertIn("1 unpriced line is not counted", results)
         self.assertEqual(context["active_filters"][0]["remove_url"], "/inventory")
         self.assertIn("whole collection", soup.select_one(".collection-summary").get_text())

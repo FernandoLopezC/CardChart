@@ -29,7 +29,7 @@
     <h1 class="page-title">Performance</h1>
     <p class="page-lede">How your collection's guide value has moved over time and since you added each card.</p>
   </div>
-  {%- if portfolio.inventory_count and not stale %}<div class="page-actions">{{ ui.refresh_guides_form(here, 'Refresh guides') }}</div>{% endif %}
+  {%- if portfolio.inventory_count and not stale %}<div class="page-actions performance-header-actions">{{ ui.refresh_guides_form(here, 'Refresh guides') }}</div>{% endif %}
 </header>
 
 {%- if not portfolio.inventory_count %}
@@ -37,8 +37,10 @@
 {%- else %}
 {%- if stale %}{{ ui.stale_banner(guide_metadata.source_updated_at, here) }}{% endif %}
 <section class="performance-summary" aria-label="Collection guide value and change">
-  {#- The trust line sits above the tiles, as on Home. #}
+  {#- The trust line sits above the tiles, as on Home. On phones Refresh guides follows it, also as on
+      Home; wider screens keep the action in the page header (only one of the two is displayed). #}
   {{ ui.trust_line(guide_metadata, rate_info) }}
+  {%- if not stale %}<div class="page-actions performance-refresh">{{ ui.refresh_guides_form(here, 'Refresh guides') }}</div>{% endif %}
   <div class="stat-row performance-stats">
     <div class="stat">
       <p class="stat-label">Collection guide value</p>

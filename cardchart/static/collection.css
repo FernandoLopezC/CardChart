@@ -27,6 +27,8 @@
 
 
 /* Toolbar: search, sort and layout ---------------------------------------- */
+/* The controls wrapper has no box on wider screens, so the sticky toolbar sticks against the page. */
+.collection-controls { display: contents; }
 .collection-toolbar { align-items: center; margin-bottom: 0; }
 .collection-toolbar > .collection-sort { flex: 0 1 260px; }
 .collection-views { flex: none; }
@@ -83,7 +85,7 @@
 .chip-remove { color: var(--text); }
 .chip-remove .icon { width: 1.15em; height: 1.15em; color: var(--text-3); }
 .chip-remove:hover .icon { color: var(--text); }
-.chip-kind { color: var(--text-3); font-weight: var(--fw-regular); }
+.chip-kind { flex: none; color: var(--text-3); font-weight: var(--fw-regular); } /* the kind word never breaks */
 .clear-all {
   display: inline-flex;
   align-items: center;
@@ -104,7 +106,14 @@
 .results-note .icon { width: 1.15em; height: 1.15em; }
 .results-page { margin-left: auto; color: var(--text-3); }
 /* Without a results line (unfiltered first page) the grid or list still keeps clear of the filters. */
-.filter-panel + :is(.collection-grid, .collection-list, .empty-state) { margin-top: var(--s-6); }
+.collection-controls + :is(.collection-grid, .collection-list, .empty-state) { margin-top: var(--s-6); }
+@media (max-width: 899px) {
+  /* The pager below the cards names the page, so the top "Page 1 of 4" would only push the cards
+     down. A results line that holds nothing else is left out. */
+  .results-page,
+  .collection-results-page-only { display: none; }
+  .collection-controls + .collection-results-page-only + :is(.collection-grid, .collection-list) { margin-top: var(--s-6); }
+}
 
 /* Grid tile ----------------------------------------------------------------- */
 .summary-break { display: none; }
@@ -116,6 +125,18 @@
 .tile-holding { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); min-height: 22px; }
 .tile-qty { color: var(--text-2); font-size: var(--fs-14); font-weight: var(--fw-semibold); }
 .collection-grid .card-tile-price { margin-top: 2px; }
+/* Tiles in one grid row share row tracks (subgrid): the art, name, identity, holding, price and
+   change of every tile line up even when one name wraps or a tile has no price or change. Rows are
+   spaced by a margin because the row gap would also open between the parts of each tile. */
+.collection-grid { --tile-row-gap: var(--s-7); }
+@supports (grid-template-rows: subgrid) {
+  .collection-grid { row-gap: 0; margin-bottom: calc(-1 * var(--tile-row-gap)); }
+  .collection-grid > .card-tile { display: grid; grid-row: span 6; grid-template-rows: subgrid; row-gap: 0; margin-bottom: var(--tile-row-gap); }
+  .collection-grid > .card-tile > .card-tile-body { grid-row: 2 / span 5; grid-template-rows: subgrid; margin-top: var(--s-3); }
+  .collection-grid .card-tile-link { grid-row: span 2; grid-template-rows: subgrid; }
+  .collection-grid .card-tile-body > *,
+  .collection-grid .card-tile-link > * { align-self: start; }
+}
 /* "since added" always takes its own line, so every tile has the same rows. */
 .since-added {
   display: grid;
@@ -251,6 +272,7 @@
 }
 
 @media (max-width: 720px) {
+  .collection-grid { --tile-row-gap: var(--s-6); }
   .collection-header { margin-bottom: var(--s-4); }
   .collection-header .page-header-main { gap: var(--s-1); }
   /* Side by side at normal text size; stacked when enlarged text does not fit both. */
@@ -258,10 +280,11 @@
   .collection-header .page-actions .btn { flex: 1 1 8rem; padding: 0 var(--s-3); }
   .collection-summary-value { font-size: var(--fs-18); }
 
-  /* The sort select matches the grid/list toggle's height (the toggle keeps full tap targets). */
+  /* The sort select matches the grid/list toggle's height (the toggle keeps full tap targets): it
+     stretches with its row and keeps the control height when it sits alone (enlarged text). */
   .collection-toolbar { align-items: stretch; }
   .collection-toolbar > .collection-sort { display: flex; flex: 1 1 8rem; }
-  .collection-toolbar > .collection-sort > select { flex: 1 1 auto; height: auto; min-height: 100%; }
+  .collection-toolbar > .collection-sort > select { flex: 1 1 auto; height: auto; }
   .collection-views .segmented-option { min-width: var(--tap); padding: 0 var(--s-2); }
   .collection-views .segmented-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
@@ -277,6 +300,22 @@
   .filter-set select { width: 100%; }
   .filter-group-end .chip { align-self: flex-start; }
   .clear-all { min-height: var(--tap); }
+
+  /* With scripts on (the filters start closed) and room at the text size in use: search and the
+     layout toggle share the first row, sort and Filters the second. The Filters disclosure follows
+     the form, so it moves up into the second row's free half; its empty box lets taps through to
+     the sort select, and the open filters still use the full width below. Enlarged text keeps one
+     control per row. em is the controls' font size. */
+  .collection-controls { display: block; container-type: inline-size; }
+  @container (min-width: 20em) {
+    .js .collection-toolbar > .collection-search { flex: 1 1 60%; align-content: stretch; } /* 60%: room for the toggle, not for sort */
+    .js .collection-search > .search-field { display: grid; }
+    .js .collection-toolbar > .collection-views { order: 1; }
+    .js .collection-toolbar > .collection-sort { order: 2; flex: 0 0 calc(50% - var(--s-1)); }
+    .js .collection-controls > .filter-panel { margin-top: calc(-1 * var(--control-h)); pointer-events: none; }
+    .js .collection-controls > .filter-panel > :is(.filter-toggle, .filter-body) { pointer-events: auto; }
+    .js .collection-controls > .filter-panel > .filter-toggle { display: flex; width: calc(50% - var(--s-1)); margin-left: auto; }
+  }
 
   .collection-results { margin: var(--s-4) 0; padding-top: var(--s-3); }
 

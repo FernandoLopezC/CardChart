@@ -64,6 +64,12 @@
 <span class="sep-list{% if cls %} {{ cls }}{% endif %}">{% for item in items if item %}<span class="sep-item{% if loop.index0 in wrap %} sep-wrap{% endif %}">{{ item }}</span>{% endfor %}</span>
 {%- endmacro %}
 
+{#- Card identity, as on Collection tiles: "HOC · #13", then further facts, with the shared separator.
+    Without a set code (rows inside one set) it starts at "#13". lead puts facts before the set code. -#}
+{% macro card_identity(set_code, number, facts=[], cls='', lead=[]) -%}
+{{ sep_list(lead|list + [set_code|upper if set_code else '', '#' ~ number if number else ''] + facts|list, cls) }}
+{%- endmacro %}
+
 {#- Status pill. tone: neutral | accent | up | down | warn | danger. -#}
 {% macro badge(text, tone='neutral', icon_name=None) -%}
 <span class="badge badge-{{ tone }}">{% if icon_name %}{{ icon(icon_name) }}{% endif %}{{ text }}</span>

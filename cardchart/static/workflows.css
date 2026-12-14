@@ -156,12 +156,15 @@
   .applied-table { min-width: 0; }
   .applied-table .num { width: 5.5rem; }
 }
+/* A six-column file fits the narrow page at 1024 and wider; a long identifier is cut to one line. */
 .sample-table { min-width: 560px; }
 .sample-table th,
-.sample-table td { min-width: 7.5rem; max-width: 280px; overflow-wrap: break-word; }
-.sample-id { display: block; max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Shown only on phones, where the sample table scrolls sideways. */
+.sample-table td { min-width: 4.5rem; max-width: 280px; overflow-wrap: break-word; }
+.sample-id { display: block; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sample-caption { margin: 0 0 var(--s-2); color: var(--text-2); font-size: var(--fs-13); }
+/* Shown whenever the table overflows its wrap (reconciliation.js measures it); without scripts on phones only. */
 .table-scroll-hint { display: none; align-items: center; gap: 6px; margin-bottom: var(--s-2); color: var(--text-2); font-size: var(--fs-14); }
+.table-scroll-hint.is-measured:not([hidden]) { display: flex; }
 .table-scroll-hint > .icon { width: 1.1em; height: 1.1em; color: var(--text-3); }
 
 /* Reconcile: row review --------------------------------------------------------- */
@@ -250,10 +253,11 @@
   /* Every count column and its header share one alignment (left, like the quantity input). */
   .review-table :is(th, td).num { text-align: left; }
   .review-table td { vertical-align: middle; }
-  .review-table .review-card { min-width: 12rem; }
-  .review-table .review-note { min-width: 9rem; }
-  /* The printing column is the widest; the select shows the full label as a tooltip. */
-  .review-table .review-printing { width: 28rem; min-width: 22rem; }
+  .review-table .review-card { min-width: 14rem; }
+  /* The review note takes the free width, so it does not wrap while other columns have room. */
+  .review-table .review-note { width: 100%; min-width: 12rem; }
+  /* The printing column has a fixed width; the select shows the full label as a tooltip. */
+  .review-table .review-printing { width: 24rem; min-width: 22rem; }
   .review-table select { width: 100%; min-width: 220px; }
   html:not(.js) .review-table select { width: auto; max-width: none; }
 }
@@ -299,6 +303,9 @@
 .panel .workflow-action-bar { margin-top: var(--s-2); }
 .reconcile-secondary-actions { justify-content: space-between; margin-top: var(--s-5); }
 .apply-effect { margin: 0; color: var(--text-2); font-size: var(--fs-14); }
+/* The apply status has two lines (count and hint), so it wraps at word breaks when a line is wider than
+   the bar (enlarged text on a phone) instead of keeping the shared one-line status and widening the page. */
+.apply-bar .apply-summary { white-space: normal; }
 .apply-summary strong { font-weight: var(--fw-semibold); }
 /* Second status line, shown while rows are selected but the confirmation is not ticked. */
 .apply-hint { display: block; color: var(--text-2); font-size: var(--fs-14); }
@@ -324,7 +331,7 @@
   .history-table .history-summary { display: block; flex: 1 1 100%; color: var(--text-2); font-size: var(--fs-14); }
   .history-table .history-status { flex: 1 1 auto; padding-top: var(--s-1); }
   .history-table .history-action { flex: 0 1 auto; margin-left: auto; }
-  .table-scroll-hint { display: flex; }
+  .table-scroll-hint:not([hidden]) { display: flex; }
 }
 
 /* Add goal: choose cards -------------------------------------------------------- */
@@ -515,6 +522,8 @@
 /* Ownership editor --------------------------------------------------------------- */
 .save-bar { display: grid; gap: var(--s-3); margin-top: var(--s-2); padding-top: var(--s-4); border-top: 1px solid var(--border); }
 .save-bar .form-actions { margin-top: 0; }
+/* Ownership editor: group legends are field labels of the same level, so they share the label size. */
+.ownership-form .choice-group > legend { color: var(--text-2); font-size: var(--fs-14); }
 /* Ownership editor: the copy fields and the deletion warning follow the chosen status, without scripts. */
 .copy-unused-note { display: none; align-items: center; gap: var(--s-2); margin: 0; color: var(--text-2); font-size: var(--fs-14); }
 .copy-unused-note svg { flex: none; width: 16px; height: 16px; }
@@ -535,8 +544,10 @@
 @media (max-width: 720px) {
   /* Columns keep a gap between labels; the connector is sized in rem from the marker, so it keeps
      its spacing from both circles when text is enlarged. */
+  /* Labels are capped at 4vw (the bottom navigation's method), so with enlarged text four labels still
+     fit their columns with a visible gap; normal text (13px) is below the cap at every phone width. */
   .workflow-stepper {
-    --step-gap: var(--s-2);
+    --step-gap: var(--s-3);
     --step-marker: 1.625rem;
     display: grid;
     grid-auto-columns: minmax(0, 1fr);
@@ -548,9 +559,11 @@
     position: relative;
     flex-direction: column;
     gap: var(--s-1);
-    font-size: var(--fs-13);
+    font-size: min(var(--fs-13), 4vw);
     text-align: center;
     white-space: normal;
+    overflow-wrap: anywhere;
+    hyphens: auto;
   }
   .workflow-stepper .step + .step::before {
     position: absolute;
@@ -568,7 +581,8 @@
   .reconcile-secondary-actions > .btn { width: 100%; }
   .reconcile-actions > .btn-quiet:first-child { margin-right: 0; }
 
-  .bulk-status { padding: var(--s-2) var(--s-2) var(--s-2) var(--s-3); }
+  /* The same padding as the panels below it (shared phone panel padding). */
+  .bulk-status { padding: var(--s-4); }
   /* Two tiles per row; with enlarged text a tile keeps a rem-based minimum and the grid drops to one column. */
   .preview-card-grid { grid-template-columns: repeat(auto-fit, minmax(max(8rem, calc((100% - var(--s-3)) / 2)), 1fr)); }
   /* The two selection buttons (Select visible, Deselect visible) share a row as equal halves, or stack
