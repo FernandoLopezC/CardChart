@@ -24,7 +24,7 @@ for ordinary upsert/import behavior and [goals](goals.md) for goal ownership rul
 | Upload, mapping, review, apply, history, export, local cache refresh | [reconciliation_routes.py](../../cardchart/reconciliation_routes.py); blueprint `reconciliation`, prefix `/reconcile` |
 | CSV validation, identity, preview, duplicate safety, atomic apply | [reconciliation.py](../../cardchart/reconciliation.py): `create_batch`, `map_batch`, `prepare_preview`, `apply_review` |
 | Persisted batch and transaction ledger | [models.py](../../cardchart/models.py): `ReconciliationBatch`, `ReconciliationEntry` |
-| Browser quantity preview, selected-row count, file-name display | [reconciliation.js](../../cardchart/static/reconciliation.js), also loaded by the import page |
+| Browser quantity preview, selected-row count, file-name display, full printing label under a select only when the select cuts it off | [reconciliation.js](../../cardchart/static/reconciliation.js), also loaded by the import page |
 | Pages and layout | `reconcile.html`, `reconcile_map.html`, `reconcile_review.html`; `workflows.css` (shared with import and goal authoring) |
 | Behavior tests | [test_reconciliation.py](../../tests/test_reconciliation.py), [reconciliation.test.cjs](../../tests/reconciliation.test.cjs), [test_workflow_pages.py](../../tests/test_workflow_pages.py) (each form posts the fields its route reads) |
 

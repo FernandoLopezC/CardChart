@@ -19,6 +19,8 @@ full-inventory totals.
 | `page` | page number |
 
 Links omit default values, and every control keeps the other parameters.
+The sort and set selects submit on change (`data-auto-submit`); a `<noscript>`
+Apply button submits without scripts. The filter panel starts closed on phones.
 Collection totals keep full-inventory scope; `matching_total` covers the lines
 that pass the search and filters. Facet counts apply the search and the other
 active filters. Unpriced lines sort after priced lines for both price sorts.
@@ -55,13 +57,13 @@ conversion; inventory route helpers own search, sort, pagination and inventory t
 
 | Concern | Authority / callers |
 | --- | --- |
-| Upload and rollback boundary | [routes.upload](../../cardchart/routes.py#L1236-L1260), [upload.html](../../cardchart/templates/upload.html) |
-| CSV contract, identity, upsert and enrichment | [importer.py](../../cardchart/importer.py#L15-L286); `REQUIRED_HEADERS` is the executable header authority; [README](../../README.md#csv-format) is the user format |
+| Upload and rollback boundary | [routes.upload](../../cardchart/routes.py#L1244-L1269), [upload.html](../../cardchart/templates/upload.html) |
+| CSV contract, identity, upsert and enrichment | [importer.py](../../cardchart/importer.py#L14-L276); `REQUIRED_HEADERS` is the executable header authority; [README](../../README.md#csv-format) is the user format |
 | Persisted inventory and legacy snapshots | [Card / PriceSnapshot](../../cardchart/models.py#L9-L48); `Card.scryfall_id` is unique |
 | Scryfall download, format, lookup and set catalog | [scryfall_bulk.py](../../cardchart/scryfall_bulk.py#L17-L181); consumers are importer and goal UI/CLI; pricing has its own streaming projection reader |
 | Existing-inventory UUID normalization | [ownership.canonical_inventory_scryfall_id](../../cardchart/ownership.py#L6-L15), consumed by goal reconciliation |
-| Search, filters, sort, pagination, guide total | [inventory and its helpers](../../cardchart/routes.py#L357-L646), [index.html](../../cardchart/templates/index.html), `collection.css` |
-| Card detail: history, lots, goal links | [card_detail](../../cardchart/routes.py#L1263-L1308), [card_detail.html](../../cardchart/templates/card_detail.html) |
+| Search, filters, sort, pagination, guide total | [inventory and its helpers](../../cardchart/routes.py#L358-L647), [index.html](../../cardchart/templates/index.html), `collection.css` |
+| Card detail: history, lots, goal links | [card_detail](../../cardchart/routes.py#L1272-L1317), [card_detail.html](../../cardchart/templates/card_detail.html) |
 | Reviewed dated snapshots and disposals | [Reconciliation guide](reconciliation.md), [reconciliation.py](../../cardchart/reconciliation.py), [reconciliation_routes.py](../../cardchart/reconciliation_routes.py); uses a separate ledger and exact-printing review |
 
 ## Flow and invariants
@@ -77,12 +79,12 @@ at least 100 rows request a refresh; smaller imports read the existing cache onl
 Bulk failures warn and fall back to live lookups. Live requests retry bounded network,
 HTTP and throttling failures; exhausted/not-found enrichment leaves a warning and
 CSV-based data. These are existing fallback behaviors, not permission to add new ones.
-See [importer](../../cardchart/importer.py#L45-L105) and
-[live fetch](../../cardchart/importer.py#L193-L254).
+See [importer](../../cardchart/importer.py#L46-L111) and
+[live fetch](../../cardchart/importer.py#L185-L235).
 
 Inventory IDs may be canonical UUIDs, finish-suffixed IDs for another finish of the
 same printing, or synthetic `csv:` IDs when identity cannot be resolved. Never send
-a synthetic ID to goal matching as a verified UUID. [find_card_for_row](../../cardchart/importer.py#L153-L173)
+a synthetic ID to goal matching as a verified UUID. [find_card_for_row](../../cardchart/importer.py#L145-L162)
 owns finish collision handling; goal printing records retain canonical identities.
 
 The separate reconciliation workflow stages CSV observations and completed

@@ -59,7 +59,7 @@ Completed implementation is reflected in the product documentation and code rath
 ## Show a "from" price on missing goal cards
 
 - **Status:** Optional presentation improvement; not started.
-- **Evidence:** [goal_card_view](../cardchart/routes.py#L966-L994) selects the first listed version unless an owned printing matches, so a missing card's tile and inspector show the first version's guide price. [goal_price_summary](../cardchart/routes.py#L997-L1023) values a missing card at its cheapest accepted version through `cheapest_price_for_versions` in [pricing.py](../cardchart/pricing.py#L238-L246). A tile price can therefore exceed that card's share of the missing cost.
+- **Evidence:** [goal_card_view](../cardchart/routes.py#L967-L995) selects the first listed version unless an owned printing matches, so a missing card's tile and inspector show the first version's guide price. [goal_price_summary](../cardchart/routes.py#L998-L1024) values a missing card at its cheapest accepted version through `cheapest_price_for_versions` in [pricing.py](../cardchart/pricing.py#L238-L246). A tile price can therefore exceed that card's share of the missing cost.
 - **Required work:** Add the cheapest priced version (or `None`) to the goal card view for missing cards. Show "from ≈ £X" on the tile and keep the inspector's selected-version price. Add a `test_goal_pages.py` case with two priced versions where the first is not the cheapest.
 - **Upstream dependencies:** None; reuse `cheapest_price_for_versions`.
 - **Downstream effects:** Goals guide; tile copy in `goal_detail.html`.

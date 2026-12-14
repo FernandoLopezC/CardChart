@@ -25,9 +25,20 @@ Shared production owners:
   `chart.css` (pages with a value chart), `collection.css` (Collection, card
   detail), `goals.css` (Goals library, goal detail) and `workflows.css` (import,
   reconcile, goal authoring and editing).
-- `cardchart/templates/_ui.html` owns shared macros: icon, badge, delta,
-  progress, empty state, trust line, pagination and the guide refresh form.
+- `cardchart/templates/_ui.html` owns shared macros: icon, badge, `gbp` (the
+  "≈" estimate rule), delta, progress, empty state, trust line, pagination and the
+  guide refresh form. `pagination(page, total_pages, endpoint, params, label,
+  anchor, cls, step_cls)` serves Collection, goal Cards and Binder; its steps name
+  their destination and are omitted, not disabled, on the first and last page.
   `_history_chart.html` owns the value chart and `_goal_card.html` one goal card.
+  At rest the chart readout shows the date range; it shows a value only while a
+  point is inspected.
+- `base.html` renders flash messages as toasts (`[data-toast-region]`) with a
+  dismiss button; without scripts they stay in the page flow. Form pages set the
+  `page_class` block to `page-narrow`. Tile rows use the shared `.stat-row` rule.
+- `collector.js` owns shared hooks: `select[data-auto-submit]` (pair it with a
+  `<noscript>` submit button), `details[data-collapse-on-phone]`, toast
+  dismissal, dialog inspectors and pending submit buttons.
 - Jinja filters in `cardchart/__init__.py` format money, signed money and
   percentages, short dates and trend direction. Unreadable amounts render as
   "Unavailable", never zero.
@@ -143,6 +154,11 @@ complete goals. Paid feeds, advertising and subscription upsells are out of scop
 Guide estimates are not UK sale proceeds, condition-specific offers or checkout
 totals. Keep estimate labels, meaningful freshness warnings and priced coverage
 visible. Put detailed source/FX dates and identifiers in the price inspector.
+
+Every GBP amount derived from guide prices is an estimate and shows "≈". Render it
+with `ui.gbp(amount, unavailable='Unavailable')`; do not write "≈" by hand.
+Exceptions: signed changes (`ui.delta`), chart axis ticks, percentages, EUR source
+prices and observed archive listing prices.
 
 Unknown is not zero. Partial totals must say they are partial. Full-goal and
 full-inventory totals retain their scope when a view is filtered or paginated.

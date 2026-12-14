@@ -74,11 +74,11 @@ workflow reference. Do not duplicate the schema or checklist data here.
 | --- | --- |
 | Membership, versions, purchase defaults | [Reviewed manifests](../../cardchart/goals/); [parser and typed definitions](../../cardchart/goal_definitions.py#L22-L350) validate shape and identities |
 | Loading and runtime lookup | [load_goal_manifests](../../cardchart/goal_definitions.py#L81-L97), [registry access](../../cardchart/goal_definitions.py#L396-L438) |
-| Preview, draft, review, activation | [goal_authoring.py](../../cardchart/goal_authoring.py#L57-L229); [UI routes](../../cardchart/routes.py#L655-L871), [CLI](../../cardchart/goal_cli.py#L24-L187) |
+| Preview, draft, review, activation | [goal_authoring.py](../../cardchart/goal_authoring.py#L57-L229); [UI routes](../../cardchart/routes.py#L656-L872), [CLI](../../cardchart/goal_cli.py#L24-L187) |
 | Checklist upsert / existing inventory reconciliation | [synchronize_goals](../../cardchart/goal_definitions.py#L441-L477) calls [reconcile_goal_collection](../../cardchart/ownership.py#L18-L67) |
-| New CSV ownership matches | [importer.match_goal_printings / goal_card_accepts_printing](../../cardchart/importer.py#L107-L150); coordinate changes with [inventory](inventory.md) |
+| New CSV ownership matches | [importer.match_goal_printings / goal_card_accepts_printing](../../cardchart/importer.py#L113-L142); coordinate changes with [inventory](inventory.md) |
 | Ownership identity and progress | [models.py](../../cardchart/models.py#L51-L136): goal slug, per-goal stable key, printing UUID/finish/language, positive quantity |
-| Checklist, edits and export | [goal routes](../../cardchart/routes.py#L874-L1233); [goal_detail.html](../../cardchart/templates/goal_detail.html), [edit_goal_card.html](../../cardchart/templates/edit_goal_card.html) |
+| Checklist, edits and export | [goal routes](../../cardchart/routes.py#L875-L1241); [goal_detail.html](../../cardchart/templates/goal_detail.html), [edit_goal_card.html](../../cardchart/templates/edit_goal_card.html) |
 | Library and goal cards | [goals / goal_views](../../cardchart/routes.py#L290-L320), [goals.html](../../cardchart/templates/goals.html), [_goal_card.html](../../cardchart/templates/_goal_card.html), `goals.css` |
 | Authoring browser interactions | [goal_authoring.js](../../cardchart/static/goal_authoring.js), [new_goal.html](../../cardchart/templates/new_goal.html), [review_goal.html](../../cardchart/templates/review_goal.html) |
 
