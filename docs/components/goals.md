@@ -64,7 +64,8 @@ which names its destination ("Previous: page 2") and keeps `view` and `filter`.
 The binder keeps three columns on phones at normal text size. On phones the
 three stats form one compact block. Below 481px Export and Refresh share one
 row at equal height, and Export's sub-line shortens to "N missing" (the
-accessible name keeps Cardmarket). From 1100px the binder sits in a 720px column
+accessible name keeps Cardmarket). "Refresh guides" stays on one line from
+390px and wraps to two lines only below 390px; at 200% text the buttons stack. From 1100px the binder sits in a 720px column
 beside a sticky aside; its "Missing on this page" list links each missing
 pocket's name (with a chevron) and shows its guide price (or "No guide price");
 each link opens that pocket's inspector. The page-info line is hidden when the filter
@@ -100,7 +101,9 @@ in `collector.js` opens a closed disclosure that holds an invalid field.
 
 **New goal.** POST validation errors pass `form_error` (`message`, `fields`) to
 `new_goal.html`, which shows them at the named fields and in a summary. A preview
-error returns JSON `{"error", "fields"}` with status 400.
+error returns JSON `{"error", "fields"}` with status 400. The collector-number
+"From" and "To" fields sit side by side under the "Collector numbers" legend and
+its example, and stack at enlarged text.
 
 **Scope:** current working tree, 2026-10-18; parser, registry, synchronization,
 authoring/CLI, ownership, routes, relevant models/tests and sampled UI inspected.

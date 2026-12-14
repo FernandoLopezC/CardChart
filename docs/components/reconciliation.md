@@ -101,7 +101,8 @@ the printing column is 29rem, the quantity input 80px, and each row keeps one
 vertical alignment. The mapping sample has one lede, "The first rows of
 <filename>, to help you match each column." (`sample-lede`, the table's
 `aria-describedby`; `sample-title` names it). Samples truncate long identifiers
-to one line with the full value in `title`; on phones long text cells keep a
+to one line with the full value in `title`. The default language help reads
+"Scryfall language code. For example: ja (Japanese)"; on phones long text cells keep a
 minimum width (`.sample-text`). The scroll hint shows at any width while the
 table overflows. Review rows identify the matched
 printing as "LTR · #246 · Foil" (`ui.card_identity`), and the apply summary may

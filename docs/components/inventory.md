@@ -36,7 +36,8 @@ The phone Filters badge counts only filters inside the panel, not the search.
 The list, inspector and card detail label a line's value "Line value, N
 copy/copies". Phone list rows also label "Since added" and show the unit price
 for multi-copy lines. On phones the sort select and Filters button are styled as
-a pair.
+a pair. When "Clear all" or "Clear search" wraps to its own line, it starts at
+the chips' left edge. Keyboard focus rings the whole Collection tile, 6px out.
 Card detail holdings columns are Added, Copies held, Guide value when added,
 Guide value now and Change. In the Collection inspector a starting guide value
 reads "recorded <date>"; on card detail the since-added sub-label reads "from
@@ -49,7 +50,8 @@ Card detail adds the recorded guide price history, quantity lots and goal links.
 Read helpers in [performance.py](../../cardchart/performance.py) supply them:
 `card_movement`, `card_lots`, `card_observation_history` and `lot_is_comparable`.
 Page reads never write history. Tile inspectors expose guide details; the card-detail page
-separates current guides from archived scraper records. Scrapers are retired;
+separates current guides from archived scraper records; between 721px and
+1023px the archived amount's note wraps so the table fits its wrap. Scrapers are retired;
 imports no longer generate scraper queries or guessed marketplace URLs. Existing
 columns and saved records are retained. Scryfall downloads, enrichment and exact
 purchase links remain available. Import and reconciliation

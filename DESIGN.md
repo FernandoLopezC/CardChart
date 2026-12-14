@@ -72,12 +72,16 @@ Shared rules in the implementation:
   padding and pulls back only its first line (negative `text-indent`).
 - `.delta` keeps amount and percentage on one line where they fit. Otherwise the
   percentage moves to a second line at the amount's left edge, and the arrow
-  stays on the first line.
+  stays on the first line. Column exception: in a mover row's right-hand value
+  column (Home, Performance), when the row is narrower than 25em (container
+  query), the percentage stacks under the amount and both lines end on the
+  column's right edge.
 - Counts read cards first, then lines ("133 cards · 64 lines"; filtered: "9
   matching cards · 6 lines"; chart readout: "133 cards · 59 of 64 lines priced").
 - "Line value, N copy/copies" is the one label for a line's value on the
-  Collection list, the inspector and card detail. Mover rows on Home and
-  Performance use `ui.delta` ("+£x (+y%)").
+  Collection list, the inspector and card detail; a non-breaking space keeps the
+  count and noun together. Mover rows on Home and Performance use `ui.delta`
+  ("+£x (+y%)").
 - Card identity: `ui.card_identity(set_code, number, facts, cls, lead)` renders
   "HOC · #13", then further facts with the shared separator. Goal tiles, the
   inspector ("HOC · #26 · Qty 1"), the ownership editor, goal review ("#14 · 1
@@ -93,8 +97,10 @@ Shared rules in the implementation:
   off. The example is the last sentence of the help text, "For example: X", with
   no final period; each field has its own example. A group of fields uses a
   `fieldset.field-group` with one example under the legend (new goal:
-  "Collector numbers", fields "From" and "To"). Placeholders remain only on
-  search boxes (Collection "Search cards", set search "Name or code").
+  "Collector numbers", fields "From" and "To" side by side, stacking at enlarged
+  text). Code in help-text examples may wrap anywhere (`overflow-wrap:
+  anywhere`). Placeholders remain only on search boxes (Collection "Search
+  cards", set search "Name or code").
 - Card names hyphenate (`hyphens: auto`, with `overflow-wrap: anywhere` as the
   last resort); other text opts in with `.hyphenate`.
 - Goal cards (Home, Goals), Collection grid tiles (art, name, identity, holding,
@@ -114,9 +120,13 @@ Shared rules in the implementation:
   first rows of <filename>, to help you match each column." (`aria-labelledby=
   "sample-title"`, `aria-describedby="sample-lede"`); on phones long text cells
   keep a minimum width (`.sample-text`).
-- The shared select chevron and search-field icon inset are sized so they hold
-  at 200% text. Keyboard focus rings the whole Collection tile and the whole
-  binder pocket (2px offset).
+- The select chevron, disclosure chevrons (`.details > summary::after`) and the
+  search-field icon are 1.125rem, so they scale with text. At enlarged text the
+  search insets shrink (to 8px; right padding 4px) so placeholders fit. Keyboard
+  focus rings the whole Collection tile (6px offset) and the whole binder pocket
+  (2px offset). At narrow container widths the snapshot-table summary is a
+  two-column grid: the label wraps, the chevron keeps its own column, and the
+  count goes below.
 - Sticky action bars (`.action-bar`) are opaque. The status never wraps inside
   itself (exception: the reconcile apply summary, `.apply-bar .apply-summary`); when status and actions do not fit, the actions wrap to a full-width
   second row. From 900px the bar has a complete border and radius, and the strip
@@ -135,11 +145,13 @@ Shared rules in the implementation:
   stays); controls take two rows (search with Grid/List, then sort with Filters)
   and fall back to one per row when text does not fit (container query). The
   sort select and Filters button are styled as a pair (same fill, weight and
-  chevron).
+  chevron). When "Clear all" or "Clear search" wraps to its own line, it starts
+  at the chips' left edge.
 - Goal detail: below 481px Export and Refresh share one row at equal height;
   Export's sub-line shortens to "16 missing" ("16 missing for Cardmarket" from
-  481px; the accessible name keeps Cardmarket), "Refresh guides" may wrap to two
-  lines, and at 200% text the row may stack. From 1100px the binder uses a 720px
+  481px; the accessible name keeps Cardmarket). "Refresh guides" stays on one
+  line from 390px and may wrap to two lines only below 390px. At 200% text the
+  buttons stack and need not be equal height. From 1100px the binder uses a 720px
   column beside a sticky aside that lists "Missing on this page" (linked name
   with a chevron and guide price or "No guide price"; each link opens the
   pocket's inspector; no totals).
