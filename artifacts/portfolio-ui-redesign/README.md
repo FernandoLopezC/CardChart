@@ -38,17 +38,17 @@ each at high effort) scored rendered screenshots on eight categories from 0 to 1
 The target was a mean of 9.5 in every category with no seat below 9.0. Each cell
 lists the seats in that order, then the mean.
 
-| Category | Baseline (`main`) | Round 1 (`fda6975`) | Round 2 (`9c5f757`) | Round 3 (`dfc11dd`) | Round 4 (`9df4cbc`) |
-| --- | --- | --- | --- | --- | --- |
-| Typography | 7.0 / 5.5 / 6.0 = 6.17 | 7.0 / 8.5 / 8.5 = 8.00 | 9.0 / 9.5 / 9.5 = 9.33 | 10 / 9.5 / 9.5 = 9.67 | 10 / 9.5 / 9.5 = 9.67 |
-| Hierarchy | 6.0 / 5.0 / 6.0 = 5.67 | 8.0 / 9.0 / 9.0 = 8.67 | 10 / 9.5 / 9.0 = 9.50 | 10 / 9.5 / 9.5 = 9.67 | 9.5 / 9.5 / 9.5 = 9.50 |
-| Spacing and density | 5.5 / 4.5 / 5.5 = 5.17 | 8.0 / 7.5 / 8.0 = 7.83 | 9.0 / 9.5 / 9.0 = 9.17 | 9.5 / 9.0 / 9.5 = 9.33 | 9.5 / 9.5 / 9.5 = 9.50 |
-| Colour and contrast | 7.0 / 4.5 / 5.5 = 5.67 | 10 / 9.5 / 9.5 = 9.67 | 10 / 10 / 9.5 = 9.83 | 10 / 10 / 9.5 = 9.83 | 10 / 10 / 9.5 = 9.83 |
-| Iconography | 9.0 / 6.5 / 7.0 = 7.50 | 10 / 9.5 / 9.5 = 9.67 | 10 / 10 / 9.5 = 9.83 | 10 / 10 / 9.5 = 9.83 | 10 / 9.5 / 9.5 = 9.67 |
-| Consistency | 6.5 / 4.5 / 5.0 = 5.33 | 8.0 / 8.5 / 8.5 = 8.33 | 9.0 / 9.0 / 9.0 = 9.00 | 10 / 9.0 / 9.5 = 9.50 | 9.5 / 9.5 / 9.5 = 9.50 |
-| Polish | 5.5 / 4.0 / 5.0 = 4.83 | 8.0 / 7.5 / 7.5 = 7.67 | 9.0 / 9.0 / 8.5 = 8.83 | 9.0 / 9.0 / 9.0 = 9.00 | 9.5 / 9.5 / 9.5 = 9.50 |
-| Clarity | 6.5 / 5.5 / 6.5 = 6.17 | 8.0 / 8.5 / 8.5 = 8.33 | 9.0 / 9.5 / 9.0 = 9.17 | 9.0 / 9.5 / 9.5 = 9.33 | 9.0 / 9.5 / 9.5 = 9.33 |
-| Overall mean | 5.81 | 8.52 | 9.33 | 9.52 | 9.56 |
+| Category | Baseline (`main`) | Round 1 (`fda6975`) | Round 2 (`9c5f757`) | Round 3 (`dfc11dd`) | Round 4 (`9df4cbc`) | Final (`a26b6cf` delta) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Typography | 7.0 / 5.5 / 6.0 = 6.17 | 7.0 / 8.5 / 8.5 = 8.00 | 9.0 / 9.5 / 9.5 = 9.33 | 10 / 9.5 / 9.5 = 9.67 | 10 / 9.5 / 9.5 = 9.67 | 10 / 9.5 / 9.5 = 9.67 |
+| Hierarchy | 6.0 / 5.0 / 6.0 = 5.67 | 8.0 / 9.0 / 9.0 = 8.67 | 10 / 9.5 / 9.0 = 9.50 | 10 / 9.5 / 9.5 = 9.67 | 9.5 / 9.5 / 9.5 = 9.50 | 9.5 / 9.5 / 9.5 = 9.50 |
+| Spacing and density | 5.5 / 4.5 / 5.5 = 5.17 | 8.0 / 7.5 / 8.0 = 7.83 | 9.0 / 9.5 / 9.0 = 9.17 | 9.5 / 9.0 / 9.5 = 9.33 | 9.5 / 9.5 / 9.5 = 9.50 | 9.5 / 9.5 / 9.5 = 9.50 |
+| Colour and contrast | 7.0 / 4.5 / 5.5 = 5.67 | 10 / 9.5 / 9.5 = 9.67 | 10 / 10 / 9.5 = 9.83 | 10 / 10 / 9.5 = 9.83 | 10 / 10 / 9.5 = 9.83 | 10 / 10 / 9.5 = 9.83 |
+| Iconography | 9.0 / 6.5 / 7.0 = 7.50 | 10 / 9.5 / 9.5 = 9.67 | 10 / 10 / 9.5 = 9.83 | 10 / 10 / 9.5 = 9.83 | 10 / 9.5 / 9.5 = 9.67 | 10 / 9.5 / 9.5 = 9.67 |
+| Consistency | 6.5 / 4.5 / 5.0 = 5.33 | 8.0 / 8.5 / 8.5 = 8.33 | 9.0 / 9.0 / 9.0 = 9.00 | 10 / 9.0 / 9.5 = 9.50 | 9.5 / 9.5 / 9.5 = 9.50 | 9.5 / 9.5 / 9.5 = 9.50 |
+| Polish | 5.5 / 4.0 / 5.0 = 4.83 | 8.0 / 7.5 / 7.5 = 7.67 | 9.0 / 9.0 / 8.5 = 8.83 | 9.0 / 9.0 / 9.0 = 9.00 | 9.5 / 9.5 / 9.5 = 9.50 | 9.5 / 9.5 / 9.5 = 9.50 |
+| Clarity | 6.5 / 5.5 / 6.5 = 6.17 | 8.0 / 8.5 / 8.5 = 8.33 | 9.0 / 9.5 / 9.0 = 9.17 | 9.0 / 9.5 / 9.5 = 9.33 | 9.0 / 9.5 / 9.5 = 9.33 | 10 / 9.5 / 9.5 = 9.67 |
+| Overall mean | 5.81 | 8.52 | 9.33 | 9.52 | 9.56 | 9.60 |
 
 Round 3 hit 9.52 overall with five categories passing; `631bb7e` fixed the four
 defects holding down Spacing, Polish and Clarity. With owner approval, Round 4
@@ -65,9 +65,13 @@ separate factual copy defect (`R4D-01`, `merge`, Clarity): saying "Recorded
 while cards were held" and "track holdings again" is inaccurate when
 reconciliation records a trailing 0-card observation (`reconciliation.py:400`)
 or a goal guide refresh records a 0-card observation before any inventory is
-imported (`routes.py:341`). The follow-up commit switches both pages to neutral
-copy and adds a regression test covering a trailing 0-card observation. No seat
-has re-scored that follow-up commit yet.
+imported (`routes.py:341`). Commit `a26b6cf` switched both pages to neutral copy
+and added a regression test covering a trailing 0-card observation. In an
+owner-authorized final GPT Astra delta confirmation on `a26b6cf`, Astra
+confirmed `R4D-01` closed with zero findings and raised Clarity to 10 (Astra
+mean 9.75). Combined with Gemini Neon (9.56) and Claude Opus 5.5 (9.50), the
+redesign passes all eight categories at or above 9.5 (overall mean **9.60**, no
+seat below 9.5 on any category).
 
 ## Code review
 
