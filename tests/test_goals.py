@@ -414,8 +414,10 @@ class GoalTests(unittest.TestCase):
 
             self.assertIn(b"Non-foil", hoc_page.data)
             self.assertIn(b">Foil</option>", hoc_page.data)
-            self.assertIn(b"Surge foil (special)", hoc_page.data)
-            self.assertIn(b"Silver Scroll foil (special)", soa_page.data)
+            # "(special)" is explained in a tooltip instead of shown in the option text.
+            self.assertIn(b">Surge foil</option>", hoc_page.data)
+            self.assertIn(b">Silver Scroll foil</option>", soa_page.data)
+            self.assertNotIn(b"(special)</option>", hoc_page.data)
 
     def test_missing_card_image_links_to_selected_cardmarket_printing(self):
         with self.app.app_context():
@@ -763,9 +765,18 @@ class GoalTests(unittest.TestCase):
             self.assertIn("≈ £25.50", response.text)
             self.assertIn("≈ £20.40", response.text)
             self.assertIn("2 of 3 inventory lines priced", response.text)
+            # Price order: the Non-foil line of 3 sorts before the Foil line of 2. Each inspector
+            # shows the finish as a badge next to the quantity held.
+            from bs4 import BeautifulSoup
+
+            held = [
+                [badge.get_text(strip=True) for badge in row.select(".badge")]
+                for row in BeautifulSoup(response.data, "html.parser").select(
+                    "dialog.inspector .badge-row"
+                )
+            ]
             self.assertLess(
-                response.text.index("Non-foil · Qty 3"),
-                response.text.index("Foil · Qty 2"),
+                held.index(["Non-foil", "×3 held"]), held.index(["Foil", "×2 held"])
             )
             self.assertEqual(
                 {card.scryfall_id for card in Card.query.all()},

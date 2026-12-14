@@ -10,7 +10,7 @@
 <ul class="bar-list" aria-labelledby="{{ title_id }}">
 {%- for item in items %}
 <li class="bar-item">
-<span class="bar-label">{{ item.label }}{% if item.group_count %} <span class="text-3">({{ item.group_count }} sets)</span>{% endif %}</span>
+<span class="bar-label">{{ ui.keep_hyphens(item.label) }}{% if item.group_count %} <span class="text-3">({{ item.group_count }} sets)</span>{% endif %}</span>
 <span class="bar-value"><strong>{{ ui.gbp(item.gbp) }}</strong> · {{ item.share }}%</span>
 <span class="bar-track" aria-hidden="true"><span class="bar-fill{% if item.group_count %} is-muted{% endif %}" style="--value: {{ item.share }}%"></span></span>
 <span class="bar-meta">{{ item.line_count }} {{ 'line' if item.line_count == 1 else 'lines' }}</span>
@@ -22,50 +22,45 @@
 
 {% block content %}
 {%- set partial = portfolio.priced_count < portfolio.inventory_count %}
-<header class="page-header performance-header">
+{%- set stale = guide_metadata.stale %}
+{%- set here = request.full_path if request.query_string else request.path %}
+<header class="page-header">
   <div class="page-header-main">
     <h1 class="page-title">Performance</h1>
-    <p class="page-lede">How your collection's guide value has moved.</p>
+    <p class="page-lede">How your collection's guide value has moved over time and since you added each card.</p>
   </div>
-  {%- if portfolio.inventory_count %}<div class="page-actions">{{ ui.refresh_guides_form(request.full_path if request.query_string else request.path, 'Refresh guides') }}</div>{% endif %}
+  {%- if portfolio.inventory_count and not stale %}<div class="page-actions">{{ ui.refresh_guides_form(here, 'Refresh guides') }}</div>{% endif %}
 </header>
 
 {%- if not portfolio.inventory_count %}
 {{ ui.empty_state('No cards to measure yet', 'Import your collection first. Performance then shows guide value over time, what has moved since you added each card and where the value sits.', 'performance', url_for('main.upload'), 'Import cards', 'import') }}
 {%- else %}
-<section class="hero-value hero-value-sm" aria-label="Collection guide value">
-  <p class="hero-value-label">Collection guide value</p>
-  <p class="hero-value-amount{% if portfolio.gbp is none %} is-unavailable{% endif %}">{% if portfolio.gbp is not none %}{{ ui.gbp(portfolio.gbp) }}{% else %}Unavailable{% endif %}</p>
-  {{ charts.period_delta(period) }}
-  <p class="hero-value-meta"><span>{{ portfolio.quantity }} cards</span><span aria-hidden="true">·</span><span>{{ portfolio.priced_count }} of {{ portfolio.inventory_count }} lines priced</span>{% if partial %} {{ ui.badge('Partial estimate', 'warn', 'warning') }}{% endif %}</p>
+{%- if stale %}{{ ui.stale_banner(guide_metadata.source_updated_at, here) }}{% endif %}
+<section class="performance-summary" aria-label="Collection guide value and change">
+  <div class="stat-row performance-stats">
+    <div class="stat">
+      <p class="stat-label">Collection guide value</p>
+      <p class="stat-value{% if portfolio.gbp is none %} is-unavailable{% endif %}">{% if portfolio.gbp is not none %}{{ ui.gbp(portfolio.gbp) }}{% else %}Unavailable{% endif %}</p>
+      <p class="stat-meta"><span class="nowrap">{{ portfolio.quantity }} cards</span><span aria-hidden="true">·</span><span class="nowrap">{{ portfolio.priced_count }} of {{ portfolio.inventory_count }} lines priced</span>{% if partial %} {{ ui.badge('Partial estimate', 'warn', 'warning') }}{% endif %}</p>
+    </div>
+    {{ charts.period_delta(period, 'stat') }}
+    <a class="stat" href="#since-title">
+      <p class="stat-label">Since added{{ ui.icon('chevron-down') }}</p>
+      <p class="stat-value{% if performance.change_gbp is none %} is-unavailable{% endif %}">{{ ui.delta(performance.change_gbp, performance.percent) }}</p>
+      <p class="stat-meta"><span>{% if performance.baseline_gbp is not none %}{{ performance.comparable_quantity }} of {{ performance.total_quantity }} cards, <span class="nowrap">{{ ui.gbp(performance.baseline_gbp) }} →</span> {{ ui.gbp(performance.current_gbp) }}. Not profit.{% else %}No cards with a starting and a current guide price yet{% endif %}</span></p>
+    </a>
+  </div>
   {{ ui.trust_line(guide_metadata, rate_info) }}
 </section>
 
 {{ charts.chart(history, history_rows, '#hero-period') }}
 
-<section class="section" aria-labelledby="since-title">
+<section class="section" aria-labelledby="since-title" id="movers">
   <div class="section-head">
-    <h2 class="section-title" id="since-title">Since added</h2>
-    <p class="section-sub">Guide value change for the cards you still hold, measured from the guide price recorded when each card was added.</p>
+    <h2 class="section-title" id="since-title">Movers since added</h2>
+    <p class="section-sub">Guide value change for the cards you still hold, measured from the guide price recorded when each card was added. Largest change first, in either direction.</p>
   </div>
-  <div class="stat-row since-stats">
-    <div class="stat">
-      <p class="stat-label">Change</p>
-      <p class="stat-value">{{ ui.delta(performance.change_gbp) }}</p>
-      <p class="stat-meta">{% if performance.baseline_gbp is not none %}{{ ui.gbp(performance.baseline_gbp) }} → {{ ui.gbp(performance.current_gbp) }}{% else %}No cards with a starting and a current guide price yet{% endif %}</p>
-    </div>
-    <div class="stat">
-      <p class="stat-label">Change %</p>
-      <p class="stat-value{% if performance.percent is none %} is-unavailable{% endif %}">{% if performance.percent is not none %}<span class="text-{{ performance.percent|trend }}">{{ performance.percent|signed_percent }}</span>{% else %}Unavailable{% endif %}</p>
-      <p class="stat-meta">Of the combined starting value</p>
-    </div>
-    <div class="stat">
-      <p class="stat-label">Cards measured</p>
-      <p class="stat-value">{{ performance.comparable_quantity }} <span class="stat-unit">of {{ performance.total_quantity }}</span></p>
-      <p class="stat-meta">Cards with a starting and a current guide price</p>
-    </div>
-  </div>
-  <details class="details details-quiet">
+  <details class="details details-quiet since-guide">
     <summary>How this is measured</summary>
     <div class="details-body">
       <p>{{ performance.comparable_quantity }} of {{ performance.total_quantity }} cards have both a recorded starting guide price and a current guide price. Cards without either are left out of both sides.</p>
@@ -73,18 +68,15 @@
       <p>This is guide movement, not purchase profit. The value-over-time chart above is different: it also moves when cards are added or removed and when priced coverage or exchange rates change.</p>
     </div>
   </details>
-</section>
-
-<section class="section" aria-labelledby="movers-title" id="movers">
-  <div class="section-head">
-    <h2 class="section-title" id="movers-title">Movers</h2>
-    <p class="section-sub">Largest change first, in either direction. Change since each card was added.</p>
+  {%- set unchanged = mover_counts['all'] - mover_counts['gainers'] - mover_counts['fallers'] %}
+  <div class="mover-filters">
+    <nav class="chip-row" aria-label="Mover filters">
+      {%- for value, label in (('all', 'All'), ('gainers', 'Gainers'), ('fallers', 'Fallers')) %}
+      <a class="chip" href="{{ url_for('main.performance', movers=value, show='all' if show_all else None, _anchor='movers') }}"{% if selected_movers == value %} aria-current="page"{% endif %}>{% if value == 'gainers' %}{{ ui.icon('arrow-up') }}{% elif value == 'fallers' %}{{ ui.icon('arrow-down') }}{% endif %}{{ label }}{% if value != 'all' %} <span class="chip-count">{{ mover_counts[value] }}</span>{% endif %}</a>
+      {%- endfor %}
+    </nav>
+    {%- if unchanged > 0 %}<p class="mover-unchanged">{{ unchanged }} unchanged</p>{% endif %}
   </div>
-  <nav class="chip-row" aria-label="Mover filters">
-    {%- for value, label in (('all', 'All'), ('gainers', 'Gainers'), ('fallers', 'Fallers')) %}
-    <a class="chip" href="{{ url_for('main.performance', movers=value, show='all' if show_all else None, _anchor='movers') }}"{% if selected_movers == value %} aria-current="page"{% endif %}>{{ label }} <span class="chip-count">{{ mover_counts[value] }}</span></a>
-    {%- endfor %}
-  </nav>
   {%- if mover_rows %}
   <ol class="rank-list mover-list">
     {%- for mover in mover_rows %}
@@ -92,7 +84,7 @@
       <span class="rank-num">{{ loop.index }}</span>
       <span class="card-art rank-thumb">{% if mover.card.image_url %}<img src="{{ mover.card.image_url }}" alt="" loading="lazy">{% endif %}</span>
       <span class="rank-main">
-        <a class="rank-label" href="{{ url_for('main.card_detail', card_id=mover.card.id) }}">{{ mover.card.name }}</a>
+        <a class="rank-label" href="{{ url_for('main.card_detail', card_id=mover.card.id) }}">{{ ui.keep_hyphens(mover.card.name) }}</a>
         <span class="rank-meta">{{ mover.identity }}</span>
         <span class="rank-meta mover-values">×{{ mover.quantity }} · {{ ui.gbp(mover.baseline_gbp) }} → {{ ui.gbp(mover.current_gbp) }}</span>
       </span>
@@ -102,7 +94,7 @@
     {%- endfor %}
   </ol>
   <div class="mover-footer">
-    <p class="mover-note">{{ ui.icon('info') }}<span>Showing {{ mover_rows|length }} of {{ performance.movers|length }}. Bar length uses a square-root scale of the change, so small movers stay visible next to large ones.</span></p>
+    <p class="mover-note">{{ ui.icon('info') }}<span>Showing {{ mover_rows|length }} of {{ performance.movers|length }}. Bar length is compressed so small changes stay visible.</span></p>
     {%- if performance.movers|length > mover_preview_size %}
     {%- if show_all %}
     <a class="btn btn-secondary" href="{{ url_for('main.performance', movers=selected_movers, _anchor='movers') }}">Show top {{ mover_preview_size }}</a>
@@ -124,8 +116,10 @@
   {%- if breakdown.line_count %}
   <div class="breakdown">
     {{ bar_list(breakdown.set, 'By set', 'breakdown-set') }}
-    {{ bar_list(breakdown.rarity, 'By rarity', 'breakdown-rarity') }}
-    {{ bar_list(breakdown.finish, 'By finish', 'breakdown-finish') }}
+    <div class="breakdown-side">
+      {{ bar_list(breakdown.rarity, 'By rarity', 'breakdown-rarity') }}
+      {{ bar_list(breakdown.finish, 'By finish', 'breakdown-finish') }}
+    </div>
   </div>
   {%- else %}
   {{ ui.empty_state('No priced lines yet', 'Refresh guides to load guide prices for your cards.', 'tag', heading_level=3) }}

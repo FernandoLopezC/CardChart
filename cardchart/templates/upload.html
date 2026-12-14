@@ -4,6 +4,10 @@
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='workflows.css') }}"><script defer src="{{ url_for('static', filename='reconciliation.js') }}"></script>{% endblock %}
 {% block page_class %} page-narrow{% endblock %}
 {% block content %}
+{#- An import error is shown at the file field: upload_error comes from a failed import on this
+    request; a missing file arrives as an error message after the redirect. -#}
+{%- set error = upload_error or (get_flashed_messages(category_filter=['error'])|first) -%}
+{%- set headers = required_headers or [] -%}
 <header class="page-header workflow-header">
   <div class="page-header-main">
     <ol class="stepper workflow-stepper" aria-label="Import progress">
@@ -15,30 +19,33 @@
   </div>
 </header>
 <div class="workflow-body">
-<form method="post" enctype="multipart/form-data" class="panel form-stack import-form" data-import-form>
+<form method="post" enctype="multipart/form-data" class="panel form-stack import-form" data-import-form{% if error %} aria-describedby="csv_file-error"{% endif %}>
   <h2 class="panel-title">Choose your export</h2>
+  {% if error %}<div class="notice notice-error form-error-summary" role="alert">{{ ui.icon('error') }}<div class="notice-body"><p class="notice-title">No cards were imported</p><p>{{ error }} Choose a corrected file, then select Import cards again.</p></div></div>{% endif %}
   <ol class="workflow-steps-list">
-    <li><span>Export your collection as a CSV file.</span></li>
+    <li><span>Get a CSV file with the columns listed below. <strong>Export CSV</strong> on the Collection page makes one from CardChart.</span></li>
     <li><span>Choose the file below, then select <strong>Import cards</strong>.</span></li>
     <li><span>Read the import summary on the Collection page. A card you already have takes the quantity in the file.</span></li>
   </ol>
   <div class="field">
     <label class="field-label" for="csv_file">CSV file <span class="field-flag">Required</span></label>
-    <div class="file-picker" data-file-picker>
-      <input class="file-picker-input" id="csv_file" name="csv_file" type="file" accept=".csv" required aria-describedby="csv_file-hint csv_file-name">
+    <div class="file-picker{% if error %} is-invalid{% endif %}" data-file-picker>
+      <input class="file-picker-input" id="csv_file" name="csv_file" type="file" accept=".csv" required{% if error %} aria-invalid="true"{% endif %} aria-describedby="{% if error %}csv_file-error {% endif %}csv_file-hint csv_file-name">
       <span class="file-picker-face" aria-hidden="true">{{ ui.icon('file') }}<span class="file-picker-button">Choose file</span></span>
       <span class="file-picker-name" id="csv_file-name" data-file-name data-empty-text="No file chosen">No file chosen</span>
     </div>
-    <p class="field-hint" id="csv_file-hint">Accepted format: .csv with the same columns as Export inventory CSV (Scryfall ID, name, set, collector number, rarity, finish and quantity).</p>
+    {% if error %}<p class="field-error" id="csv_file-error">{{ ui.icon('error') }}<span>{{ error }}</span></p>{% endif %}
+    <p class="field-hint" id="csv_file-hint">Accepted format: .csv with these column headers{% if headers %}: <span class="csv-headers">{% for header in headers %}<code>{{ header }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</span>{% endif %}.</p>
   </div>
-  <div class="form-actions">
-    <button class="btn btn-primary" type="submit" data-pending-label="Importing…">{{ ui.icon('import') }}<span class="btn-label">Import cards</span></button>
+  <div class="action-bar workflow-action-bar">
+    <p class="action-bar-status">Step 1 of 2</p>
+    <div class="action-bar-actions"><button class="btn btn-primary" type="submit" data-pending-label="Importing…">{{ ui.icon('import') }}<span class="btn-label">Import cards</span></button></div>
   </div>
   <div class="import-progress" data-pending-show hidden>
     <div class="progress is-indeterminate" aria-hidden="true"><span class="progress-fill"></span></div>
     <p class="field-hint" role="status">Importing cards and checking Scryfall. This can take a moment if requests are throttled.</p>
   </div>
 </form>
-<div class="notice notice-info upload-reconcile">{{ ui.icon('reconcile') }}<div class="notice-body"><p class="notice-title">Combining several trackers?</p><p>Reconcile Collectr, Deckcheck, eBay or buylist exports to review quantities row by row and recognise activity you already recorded.</p><a class="notice-action" href="{{ url_for('reconciliation.index') }}">Reconcile exports{{ ui.icon('chevron-right') }}</a></div></div>
+<div class="notice notice-info upload-reconcile">{{ ui.icon('reconcile') }}<div class="notice-body"><p class="notice-title">Combining several trackers?</p><p>Reconcile Collectr, Deckcheck, eBay or buylist exports to review quantities row by row and recognise activity you already recorded.</p><a class="notice-action" href="{{ url_for('reconciliation.index') }}">Open Reconcile{{ ui.icon('chevron-right') }}</a></div></div>
 </div>
 {% endblock %}

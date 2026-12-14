@@ -4,7 +4,7 @@
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='workflows.css') }}">{% endblock %}
 {% block page_class %} page-narrow{% endblock %}
 {% block content %}
-{%- set finish_labels = {'nonfoil': 'Non-foil', 'foil': 'Foil', 'etched': 'Etched'} -%}
+{%- set finish_labels = {'nonfoil': 'Non-foil', 'foil': 'Foil', 'etched': 'Etched foil'} -%}
 {%- set language_labels = {'en': 'English', 'ja': 'Japanese', 'de': 'German', 'fr': 'French', 'it': 'Italian', 'es': 'Spanish', 'pt': 'Portuguese', 'ko': 'Korean', 'zhs': 'Simplified Chinese', 'zht': 'Traditional Chinese'} -%}
 <header class="page-header workflow-header">
   <div class="page-header-main">
@@ -28,7 +28,7 @@
   <fieldset class="choice-group">
     <legend>Accepted version <span class="field-flag">Required when owned</span></legend>
     {% for version in versions %}
-    <label class="choice-row"><input type="radio" name="version" value="{{ version.key }}" {{ 'checked' if version.key == selected_version }}><span class="choice-text"><span class="choice-title">{{ version.label }}</span><span class="choice-hint">{{ (version.set_code or goal_card.expected_set_code)|upper }} #{{ version.collector_number }} · {{ finish_labels.get(version.finish, version.finish) }} · {{ language_labels.get(version.language, version.language) }}</span></span></label>
+    <label class="choice-row"><input type="radio" name="version" value="{{ version.key }}" {{ 'checked' if version.key == selected_version }}><span class="choice-text"><span class="choice-title"{% if version.label.endswith(' (special)') %} title="A special foil treatment listed by Scryfall"{% endif %}>{{ version.label[:-10] if version.label.endswith(' (special)') else version.label }}</span><span class="choice-hint">{{ (version.set_code or goal_card.expected_set_code)|upper }} #{{ version.collector_number }} · {{ finish_labels.get(version.finish, version.finish) }} · {{ language_labels.get(version.language, version.language) }}</span></span></label>
     {% else %}
     <p class="field-hint">This goal card has no accepted versions to choose from.</p>
     {% endfor %}
@@ -45,7 +45,7 @@
   </div>
   <div class="field"><label class="field-label" for="notes">Notes <span class="field-flag">Optional</span></label><textarea id="notes" name="notes">{{ printing.notes if printing and printing.notes else '' }}</textarea></div>
   <div class="save-bar">
-    <p class="notice notice-info save-consequence" id="save-consequence">{{ ui.icon('info') }}<span class="notice-body">Saving Missing removes all ownership links for this goal card. Imported inventory is unaffected.</span></p>
+    <p class="notice notice-info save-consequence" id="save-consequence">{{ ui.icon('info') }}<span class="notice-body">Saving as Missing removes this card from your owned count for this goal. Your collection is not changed.</span></p>
     <div class="form-actions">
       <a class="btn btn-quiet" href="{{ url_for('main.goal_detail', slug=goal.slug) }}">Cancel</a>
       <button class="btn btn-primary" type="submit" data-pending-label="Saving…" aria-describedby="save-consequence">{{ ui.icon('check') }}<span class="btn-label">Save ownership</span></button>

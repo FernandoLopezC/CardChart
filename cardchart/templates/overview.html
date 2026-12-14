@@ -8,7 +8,7 @@
 <li class="rank-item">
 <span class="rank-num">{{ index }}</span>
 <span class="card-art rank-thumb">{% if mover.card.image_url %}<img src="{{ mover.card.image_url }}" alt="" loading="lazy">{% endif %}</span>
-<span class="rank-main"><a class="rank-label" href="{{ url_for('main.card_detail', card_id=mover.card.id) }}">{{ mover.card.name }}</a><span class="rank-meta">{{ mover.identity }}</span></span>
+<span class="rank-main"><a class="rank-label" href="{{ url_for('main.card_detail', card_id=mover.card.id) }}">{{ ui.keep_hyphens(mover.card.name) }}</a><span class="rank-meta">{{ mover.identity }}</span></span>
 <span class="rank-value">{{ ui.delta(mover.change_gbp) }}{% if mover.percent is not none %}<small>{{ mover.percent|signed_percent }}</small>{% endif %}</span>
 </li>
 {%- endmacro %}
@@ -54,32 +54,24 @@
 </section>
 
 {%- else %}
+{%- if stale %}{{ ui.stale_banner(guide_metadata.source_updated_at, request.path) }}{% endif %}
 <section class="hero-value home-hero" aria-labelledby="home-title">
-  <div class="hero-head">
+  <div class="home-hero-main">
     <h1 class="hero-value-label" id="home-title">Collection guide value</h1>
+    <p class="hero-value-amount{% if portfolio.gbp is none %} is-unavailable{% endif %}">{% if portfolio.gbp is not none %}{{ ui.gbp(portfolio.gbp) }}{% else %}Unavailable{% endif %}</p>
+    {{ charts.period_delta(period) }}
+    <p class="hero-value-meta"><span class="nowrap">{{ portfolio.quantity }} cards</span><span aria-hidden="true">·</span><span class="nowrap">{{ portfolio.priced_count }} of {{ portfolio.inventory_count }} lines priced</span>{% if partial %} {{ ui.badge('Partial estimate', 'warn', 'warning') }}{% endif %}</p>
+  </div>
+  <div class="home-hero-side">
+    {{ ui.trust_line(guide_metadata, rate_info) }}
     {%- if not stale %}{{ ui.refresh_guides_form(request.path, cls='hero-refresh') }}{% endif %}
   </div>
-  <p class="hero-value-amount{% if portfolio.gbp is none %} is-unavailable{% endif %}">{% if portfolio.gbp is not none %}{{ ui.gbp(portfolio.gbp) }}{% else %}Unavailable{% endif %}</p>
-  {{ charts.period_delta(period) }}
-  {%- if stale %}
-  <div class="notice notice-warning stale-notice" role="status">
-    {{ ui.icon('warning') }}
-    <div class="notice-body">
-      <p class="notice-title">Guide prices may be out of date</p>
-      <p>{% if guide_metadata.source_updated_at %}Scryfall guide last updated {{ guide_metadata.source_updated_at|shortdate }}, over two days ago.{% else %}No guide date is recorded.{% endif %}</p>
-    </div>
-    {{ ui.refresh_guides_form(request.path, cls='stale-refresh') }}
-  </div>
-  {%- endif %}
-  <p class="hero-value-meta"><span>{{ portfolio.quantity }} cards</span><span aria-hidden="true">·</span><span>{{ portfolio.priced_count }} of {{ portfolio.inventory_count }} lines priced</span>{% if partial %} {{ ui.badge('Partial estimate', 'warn', 'warning') }}{% endif %}</p>
-  {{ ui.trust_line(guide_metadata, rate_info) }}
 </section>
 
-{{ charts.chart(history, history_rows, '#hero-period') }}
-
 {%- set comparable_goals = goal_views|selectattr('drop_count', 'ne', none)|list %}
+{%- set drop_goals = comparable_goals|selectattr('drop_count')|list %}
 {%- set drop_total = comparable_goals|sum(attribute='drop_count') %}
-<section class="section" aria-labelledby="summary-title">
+<section class="section home-summary" aria-labelledby="summary-title">
   <h2 class="visually-hidden" id="summary-title">Summary</h2>
   <div class="stat-row home-stats">
     <a class="stat" href="{{ url_for('main.performance') }}#since-title">
@@ -92,31 +84,33 @@
       <p class="stat-value">{{ portfolio.quantity }} <span class="stat-unit">cards</span></p>
       <p class="stat-meta">{{ portfolio.inventory_count }} lines{% if partial %} · {{ portfolio.inventory_count - portfolio.priced_count }} without a guide price{% endif %}</p>
     </a>
-    <div class="stat">
+    {%- if drop_goals %}
+    <a class="stat home-drops" href="{% if drop_goals|length == 1 %}{{ url_for('main.goal_detail', slug=drop_goals[0].goal.slug, filter='drops') }}{% else %}#goals-title{% endif %}">
+      <p class="stat-label">Price drops on missing goal cards{{ ui.icon('chevron-right') }}</p>
+      <p class="stat-value"><span class="text-flat">{{ ui.icon('trend-down') }}</span> {{ drop_total }}</p>
+      <p class="stat-meta">{% if drop_goals|length == 1 %}On {{ drop_goals[0].goal.name }}{% else %}On {{ drop_goals|length }} of {{ goal_views|length }} goals{% endif %}, since the previous guide refresh</p>
+    </a>
+    {%- else %}
+    <div class="stat home-drops">
       <p class="stat-label">Price drops on missing goal cards</p>
       {%- if comparable_goals %}
-      <p class="stat-value">{% if drop_total %}<span class="text-up">{{ ui.icon('trend-down') }}</span> {% endif %}{{ drop_total }}</p>
-      {%- if drop_total %}
-      <ul class="drop-links">
-        {%- for view in comparable_goals if view.drop_count %}
-        <li><a href="{{ url_for('main.goal_detail', slug=view.goal.slug, filter='drops') }}"><span class="drop-goal">{{ view.goal.name }}</span><span class="drop-count">{{ view.drop_count }}</span>{{ ui.icon('chevron-right') }}</a></li>
-        {%- endfor %}
-      </ul>
-      {%- else %}
+      <p class="stat-value">0</p>
       <p class="stat-meta">No lower guide prices since the previous refresh.</p>
-      {%- endif %}
       {%- else %}
       <p class="stat-value is-unavailable">Unavailable</p>
       <p class="stat-meta">Price drops need two guide refreshes with current prices to compare.</p>
       {%- endif %}
     </div>
+    {%- endif %}
   </div>
 </section>
+
+{{ charts.chart(history, history_rows, '#hero-period') }}
 
 <section class="section" aria-labelledby="movers-title">
   <div class="section-head">
     <h2 class="section-title" id="movers-title">Biggest movers</h2>
-    <a class="section-link" href="{{ url_for('main.performance') }}#movers-title">All movers{{ ui.icon('chevron-right') }}</a>
+    <a class="section-link" href="{{ url_for('main.performance') }}#since-title">All movers{{ ui.icon('chevron-right') }}</a>
     <p class="section-sub">Guide change since each card was added, for cards you still hold.</p>
   </div>
   {%- if mover_preview.gainers or mover_preview.fallers %}
@@ -149,7 +143,7 @@
     <li class="rank-item">
       <span class="rank-num">{{ loop.index }}</span>
       <span class="card-art rank-thumb">{% if view.card.image_url %}<img src="{{ view.card.image_url }}" alt="" loading="lazy">{% endif %}</span>
-      <span class="rank-main"><a class="rank-label" href="{{ url_for('main.card_detail', card_id=view.card.id) }}">{{ view.card.name }}</a><span class="rank-meta">{{ view.identity }} · ×{{ view.card.quantity }}</span></span>
+      <span class="rank-main"><a class="rank-label" href="{{ url_for('main.card_detail', card_id=view.card.id) }}">{{ ui.keep_hyphens(view.card.name) }}</a><span class="rank-meta">{{ view.identity }} · ×{{ view.card.quantity }}</span></span>
       <span class="rank-value"><span>{{ ui.gbp(view.line_gbp) }}</span>{% if view.card.quantity > 1 %}<small>{{ ui.gbp(view.price.gbp) }} each</small>{% endif %}</span>
     </li>
     {%- endfor %}

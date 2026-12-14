@@ -9,6 +9,15 @@
 .workflow-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-6); }
 .workflow-body > .workflow-section { margin-top: var(--s-4); }
 .workflow-subtitle { margin-top: var(--s-2); }
+/* Visually hidden labels inside a scrolling table are absolutely positioned; a positioned wrap keeps
+   them inside the scroll box instead of widening the page. */
+.workflow-body .table-wrap { position: relative; }
+
+/* Form errors: a summary at the top of the form; the message itself sits at its field (.field-error). */
+.form-error-summary { margin: 0; }
+/* Controls inside a disclosure keep the standard control text size (the disclosure body text is smaller). */
+.details-body :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea) { font-size: var(--fs-16); }
+.file-picker.is-invalid { border-style: solid; border-color: var(--danger); }
 
 /* File being processed, shown under the page title. */
 .workflow-file {
@@ -26,6 +35,7 @@
 
 /* Stepper: inline on desktop; equal columns with labels under the markers on phone. */
 .workflow-stepper { flex-wrap: wrap; margin-bottom: var(--s-3); }
+.workflow-header > .workflow-stepper { flex-basis: 100%; margin-bottom: var(--s-1); }
 .step-label { line-height: var(--lh-snug); }
 
 /* Numbered instructions. */
@@ -101,6 +111,7 @@
 
 /* Import ---------------------------------------------------------------------- */
 .import-progress { display: grid; gap: var(--s-2); }
+.csv-headers code { color: var(--text); font-family: inherit; font-weight: var(--fw-semibold); white-space: nowrap; }
 
 /* Reconcile: upload and mapping ------------------------------------------------ */
 .reconcile-fields {
@@ -112,10 +123,14 @@
 .reconcile-basis > .field { margin-bottom: var(--s-2); }
 .reconcile-filename { max-width: 280px; overflow-wrap: anywhere; }
 .reconcile-table { min-width: 680px; }
+.applied-table { min-width: 0; }
+.applied-table .num { width: 5.5rem; }
 .sample-table { min-width: 560px; }
 .sample-table th,
 .sample-table td { min-width: 7.5rem; max-width: 280px; overflow-wrap: break-word; }
-.reconcile-export { margin-right: calc(-1 * var(--s-3)); }
+/* Shown only on phones, where the sample table scrolls sideways. */
+.table-scroll-hint { display: none; align-items: center; gap: 6px; margin-bottom: var(--s-2); color: var(--text-2); font-size: var(--fs-14); }
+.table-scroll-hint > .icon { width: 1.1em; height: 1.1em; color: var(--text-3); }
 
 /* Reconcile: row review --------------------------------------------------------- */
 .review-table { min-width: 1080px; }
@@ -124,13 +139,12 @@
 .review-table .review-note { min-width: 9rem; }
 /* The printing column is the widest: most labels fit, and reconciliation.js repeats a label
    underneath only when the select still cuts it off. Without scripts the select sizes to its content. */
-.review-table .review-printing { width: 26rem; min-width: 22rem; }
+.review-table .review-printing { width: 28rem; min-width: 22rem; }
 .review-table select { width: 100%; min-width: 220px; }
 html:not(.js) .review-table select { width: auto; max-width: none; }
 .review-identity { color: var(--text-2); }
-.review-table input[type="number"] { width: 96px; }
+.review-table input[type="number"] { width: 88px; }
 .review-table .details { margin-top: var(--s-2); }
-.review-printing-full { margin-top: var(--s-1); color: var(--text-2); font-size: var(--fs-13); line-height: var(--lh-snug); overflow-wrap: anywhere; }
 .review-card-inner { display: flex; align-items: flex-start; gap: var(--s-3); }
 .review-thumb {
   flex: none;
@@ -166,21 +180,11 @@ html:not(.js) .review-table select { width: auto; max-width: none; }
 
 .reconcile-confirmation { display: grid; gap: var(--s-3); margin-top: var(--s-5); }
 .reconcile-guidance { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: var(--s-2) var(--s-6); }
-.apply-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s-3) var(--s-5);
-  margin-top: var(--s-5);
-  padding: var(--s-4) var(--s-5);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  background: var(--surface-1);
-}
-.apply-summary { flex: 1 1 320px; max-width: 60ch; color: var(--text-2); font-size: var(--fs-14); }
-.apply-summary strong { color: var(--text); }
-.apply-bar .form-actions { margin-top: 0; }
+/* Inside a form panel the sticky footer sits flush with the panel content. */
+.panel .workflow-action-bar { margin-top: var(--s-2); }
+.reconcile-secondary-actions { justify-content: space-between; margin-top: var(--s-5); }
+.apply-effect { margin: 0; color: var(--text-2); font-size: var(--fs-14); }
+.apply-summary strong { font-weight: var(--fw-semibold); }
 .reconcile-actions { justify-content: flex-end; }
 .reconcile-actions > .btn-quiet:first-child { margin-right: auto; }
 .workflow-body > .reconcile-actions { margin-top: 0; }
@@ -231,8 +235,10 @@ html:not(.js) .review-table select { width: auto; max-width: none; }
   .stack-table tbody tr:hover td { background: transparent; }
 
   .review-table td.review-printing,
-  .review-table td.review-note { grid-template-columns: 1fr; gap: var(--s-1); }
-  .review-table select { min-width: 0; }
+  .review-table td.review-note { grid-template-columns: minmax(0, 1fr); gap: var(--s-1); }
+  .review-table .review-printing { width: 100%; }
+  .review-table select { width: 100%; min-width: 0; max-width: 100%; }
+  html:not(.js) .review-table select { width: 100%; max-width: 100%; }
   .review-table .review-apply { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); padding-bottom: var(--s-2); }
   .review-table .review-apply .badge { margin-top: 0; }
   .reconcile-check { justify-content: flex-start; margin: 0; padding-right: var(--s-2); }
@@ -243,6 +249,26 @@ html:not(.js) .review-table select { width: auto; max-width: none; }
   .review-table tr.row-blocked { background: var(--warn-surface); box-shadow: inset 3px 0 0 var(--warn); }
   .review-table tr.row-blocked td { background: transparent; box-shadow: none; }
   .review-wrap { overflow-x: visible; }
+
+  /* History: each upload is a compact summary: file name, then date · source · type, then status and action. */
+  .history-table tbody tr {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    grid-template-areas: "file file file" "date source type" "status status action";
+    align-items: center;
+    gap: 2px var(--s-2);
+  }
+  .history-table td { display: block; width: auto; padding: 0; }
+  .history-table td[data-label]::before { content: none; }
+  .history-table .reconcile-filename { grid-area: file; max-width: none; color: var(--text); font-weight: var(--fw-semibold); }
+  .history-table .history-date { grid-area: date; }
+  .history-table .history-source { grid-area: source; }
+  .history-table .history-type { grid-area: type; }
+  .history-table :is(.history-date, .history-source, .history-type) { color: var(--text-2); font-size: var(--fs-14); }
+  .history-table :is(.history-date, .history-source)::after { content: "·"; margin-left: var(--s-2); color: var(--text-3); }
+  .history-table .history-status { grid-area: status; padding-top: var(--s-1); }
+  .history-table .history-action { grid-area: action; justify-self: end; }
+  .table-scroll-hint { display: flex; }
 }
 
 /* Add goal: choose cards -------------------------------------------------------- */
@@ -318,26 +344,6 @@ html:not(.js) .review-table select { width: auto; max-width: none; }
 .treatment-hint { color: var(--text-2); font-size: var(--fs-14); }
 .treatment-filters { margin-top: calc(-1 * var(--s-1)); }
 .treatment-filters + * { margin-top: 0; }
-.selection-preview-wrap { padding: var(--s-3); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); }
-.selection-preview-title { color: var(--text-2); font-size: var(--fs-13); font-weight: var(--fw-semibold); }
-/* Selected so far: chips wrap onto new lines, so none is cut off at the panel edge. */
-.selected-card-preview { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-2); }
-.selected-card-preview > span {
-  display: inline-flex;
-  flex: 0 1 auto;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  max-width: min(200px, 100%);
-  padding: 4px var(--s-2) 4px 4px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-sm);
-  background: var(--surface-1);
-  font-size: var(--fs-13);
-}
-.selected-card-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.selected-card-preview img { flex: none; width: 26px; height: 36px; border-radius: 2px; object-fit: cover; }
-.selected-card-preview .selected-card-more { align-self: center; padding: 0 var(--s-2); border-color: transparent; background: none; color: var(--accent-strong); font-weight: var(--fw-semibold); }
 .preview-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); }
 .preview-toolbar > span { color: var(--text-2); font-size: var(--fs-14); }
 .preview-toolbar-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
@@ -359,24 +365,23 @@ html:not(.js) .review-table select { width: auto; max-width: none; }
 .preview-card:hover { border-color: var(--border-hover); }
 .preview-card.selected { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .preview-card:has(.preview-card-check:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
-.preview-card .preview-card-check { position: absolute; z-index: 2; top: 0; left: 2px; margin: 0; }
+/* The check box and its state pill sit at the top of the tile body, under the art, so the card
+   name on the art stays visible. The check box overlays the pill's left padding. */
+.preview-card-state-row { position: relative; display: flex; margin-bottom: 2px; }
+.preview-card .preview-card-check { position: absolute; z-index: 2; top: 50%; left: 0; margin: 0; transform: translateY(-50%); }
 .preview-card-state {
-  position: absolute;
-  z-index: 1;
-  top: 6px;
-  left: 6px;
   display: inline-flex;
   align-items: center;
   min-height: 32px;
   padding: 0 12px 0 40px;
   border-radius: var(--r-pill);
-  background: rgb(9 11 11 / 0.9);
+  background: var(--surface-1);
   box-shadow: inset 0 0 0 1px var(--border-strong);
   color: var(--text-2);
   font-size: var(--fs-13);
   font-weight: var(--fw-semibold);
 }
-.preview-card.selected .preview-card-state { background: rgb(15 43 38 / 0.96); box-shadow: inset 0 0 0 1px var(--accent-border); color: var(--accent-strong); }
+.preview-card.selected .preview-card-state { background: var(--accent-surface); box-shadow: inset 0 0 0 1px var(--accent-border); color: var(--accent-strong); }
 .preview-card-art { display: block; aspect-ratio: 63 / 88; background: var(--surface-3); transition: opacity var(--dur) var(--ease); }
 .preview-card:not(.selected) .preview-card-art { opacity: 0.5; }
 .preview-card-art img { width: 100%; height: 100%; object-fit: cover; }
@@ -387,23 +392,9 @@ html:not(.js) .review-table select { width: auto; max-width: none; }
 .treatment-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
 .treatment-badges:empty { display: none; }
 
-/* Selected count and the primary action stay in view while the gallery scrolls. */
-.sticky-actions {
-  position: sticky;
-  z-index: 15;
-  bottom: 0;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--s-3);
-  margin-top: var(--s-5);
-  padding: var(--s-3) var(--s-3) var(--s-3) var(--s-5);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-md);
-  background: rgb(16 20 19 / 0.97);
-}
-.sticky-count { flex: 1 1 auto; min-width: 0; color: var(--text); font-size: var(--fs-16); }
-.sticky-actions .btn { flex: none; }
+/* Selected count and the primary action stay in view while the gallery scrolls (.action-bar from styles.css). */
+.goal-action-bar .action-bar-status strong { font-weight: var(--fw-semibold); }
+.goal-form-error { margin-bottom: var(--s-5); }
 
 /* Add goal: review --------------------------------------------------------------- */
 .review-facts { color: var(--text-2); font-size: var(--fs-14); }
@@ -425,7 +416,6 @@ html:not(.js) .review-table select { width: auto; max-width: none; }
 .candidate-head-text { display: grid; gap: 2px; min-width: 0; }
 .candidate-name { font-size: var(--fs-18); }
 .candidate-metadata { color: var(--text-2); font-size: var(--fs-14); }
-.candidate-key { color: var(--text-3); font-size: var(--fs-13); overflow-wrap: anywhere; }
 .candidate-card-body { display: grid; gap: var(--s-3); }
 .candidate-card:has(.candidate-select input:not(:checked)) .candidate-card-body { opacity: 0.55; }
 .version-list { display: grid; gap: var(--s-2); margin: 0; padding: 0; border: 0; }
@@ -433,7 +423,10 @@ html:not(.js) .review-table select { width: auto; max-width: none; }
 .candidate-version { display: grid; gap: var(--s-2); padding: var(--s-3); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); }
 .candidate-version .choice-row { background: var(--surface-1); }
 .version-meta { display: flex; flex-wrap: wrap; gap: 2px 6px; color: var(--text-2); font-size: var(--fs-13); }
-.version-id { flex-basis: 100%; min-width: 0; color: var(--text-3); font-family: var(--font-mono); font-size: var(--fs-12); overflow-wrap: anywhere; }
+.candidate-ids .details-body { padding-top: var(--s-2); }
+.candidate-id-list { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--s-1) var(--s-3); font-size: var(--fs-13); }
+.candidate-id-list dt { color: var(--text-2); }
+.candidate-id-list dd { margin: 0; color: var(--text-2); font-family: var(--font-mono); font-size: var(--fs-12); overflow-wrap: anywhere; }
 
 .activation-panel {
   display: flex;
@@ -498,28 +491,25 @@ html:not(.js) .review-table select { width: auto; max-width: none; }
   .workflow-body .form-actions > .btn { flex: 1 1 auto; }
   .reconcile-fields { grid-template-columns: 1fr; }
   .file-picker-name { flex-basis: 100%; }
-  .reconcile-actions { flex-direction: column-reverse; align-items: stretch; }
-  .reconcile-actions > .btn { width: 100%; }
+  .reconcile-actions,
+  .reconcile-secondary-actions { flex-direction: column-reverse; align-items: stretch; }
+  .reconcile-actions > .btn,
+  .reconcile-secondary-actions > .btn { width: 100%; }
   .reconcile-actions > .btn-quiet:first-child { margin-right: 0; }
-  .apply-bar { padding: var(--s-4); }
-  .apply-bar .form-actions { width: 100%; }
 
   .bulk-status { padding: var(--s-2) var(--s-2) var(--s-2) var(--s-3); }
   .preview-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .preview-toolbar-actions { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
   .preview-toolbar-actions > #toggle-selected-only { grid-column: 1 / -1; }
-  /* The whole tile is the checkbox label, so the pill can stay compact and clear of the tile edge. */
-  .preview-card-state { right: auto; max-width: calc(100% - 12px); min-height: 36px; padding: 0 10px 0 36px; }
-  .preview-card .preview-card-check { top: 2px; left: 0; }
+  .preview-card-state { min-height: 36px; padding: 0 10px 0 36px; }
   .preview-state { min-height: 220px; padding: var(--s-5); }
-  .sticky-actions {
-    bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom));
-    margin-inline: calc(-1 * var(--s-2));
-    padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4);
-  }
-  .sticky-actions > .btn-quiet { display: none; }
-  .sticky-count { font-size: var(--fs-14); line-height: var(--lh-snug); }
-  .sticky-actions > .btn-primary { padding: 0 var(--s-3); }
+  /* Phone footer: one line of status and one button; Cancel stays reachable through Goals in the nav. */
+  .action-bar { padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4); }
+  .action-bar .action-bar-status { font-size: var(--fs-14); }
+  .goal-action-bar .btn-quiet,
+  .workflow-action-bar .btn-quiet { display: none; }
+  .bulk-status > form { width: 100%; }
+  .bulk-status > form .btn { width: 100%; }
   .candidate-grid { grid-template-columns: 1fr; }
   .activation-panel > .btn,
   .discard-draft-form > .btn { width: 100%; }

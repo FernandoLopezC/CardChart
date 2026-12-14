@@ -48,6 +48,15 @@
 </svg>
 {%- endmacro %}
 
+{#- A name that wraps at spaces but keeps a hyphenated word ("Middle-earth") on one line.
+    A single over-long word is left free to break. -#}
+{% macro keep_hyphens(text) -%}
+{%- for word in (text|string).split(' ') -%}
+{%- if not loop.first %} {% endif -%}
+{%- if '-' in word and word|length <= 24 %}<span class="nowrap">{{ word }}</span>{% else %}{{ word }}{% endif -%}
+{%- endfor -%}
+{%- endmacro %}
+
 {#- Status pill. tone: neutral | accent | up | down | warn | danger. -#}
 {% macro badge(text, tone='neutral', icon_name=None) -%}
 <span class="badge badge-{{ tone }}">{% if icon_name %}{{ icon(icon_name) }}{% endif %}{{ text }}</span>
@@ -96,10 +105,10 @@
 <p class="trust-line">
 {{ icon('info') }}<span class="trust-items"><span class="trust-list">
 <span class="trust-item">{{ source }}</span>
-{%- if guide_metadata and guide_metadata.source_updated_at %}<span class="trust-item">Updated <time datetime="{{ guide_metadata.source_updated_at }}">{{ guide_metadata.source_updated_at|shortdate }}</time></span>{% else %}<span class="trust-item">Guide date unavailable</span>{% endif %}
+{%- set stale_badge = badge('Stale', 'warn', 'clock') if guide_metadata and guide_metadata.stale else '' %}
+{%- if guide_metadata and guide_metadata.source_updated_at %}<span class="trust-item">Updated <span class="nowrap"><time datetime="{{ guide_metadata.source_updated_at }}">{{ guide_metadata.source_updated_at|shortdate }}</time>{% if stale_badge %} {{ stale_badge }}{% endif %}</span></span>{% else %}<span class="trust-item">Guide date unavailable{% if stale_badge %} {{ stale_badge }}{% endif %}</span>{% endif %}
 {%- if rate_info %}<span class="trust-item">ECB rate <time datetime="{{ rate_info.rate_date }}">{{ rate_info.rate_date|shortdate }}</time></span>{% else %}<span class="trust-item">ECB rate unavailable</span>{% endif %}
 {%- if note %}<span class="trust-item">{{ note }}</span>{% endif %}
-{%- if guide_metadata and guide_metadata.stale %}<span class="trust-item">{{ badge('Stale', 'warn', 'clock') }}</span>{% endif %}
 </span></span>
 </p>
 {%- endmacro %}
@@ -134,4 +143,21 @@
 <input type="hidden" name="return_to" value="{{ return_to }}">
 <button class="btn btn-{{ variant }}" type="submit" data-pending-label="Refreshing guides…">{{ icon('refresh') }}<span class="btn-label">{{ label }}</span></button>
 </form>
+{%- endmacro %}
+
+{#- Stale guide prices banner: the one stale presentation on every priced page. Place it above the
+    page's value block, only when guide_metadata.stale is true:
+      {% if guide_metadata.stale %}{{ ui.stale_banner(guide_metadata.source_updated_at) }}{% endif %}
+    updated_at: the guide's source_updated_at (ISO string, date or None). None says no date is recorded.
+    return_to: where the refresh returns; defaults to the current path and query.
+    Renders .notice.notice-warning.stale-banner with the secondary Refresh guides button. -#}
+{% macro stale_banner(updated_at, return_to=None) -%}
+<div class="notice notice-warning stale-banner" role="status">
+{{ icon('warning') }}
+<div class="notice-body">
+<p class="notice-title">Guide prices may be out of date</p>
+<p>{% if updated_at %}Guide prices were last updated on <time datetime="{{ updated_at }}">{{ updated_at|shortdate }}</time>.{% else %}No guide price date is recorded.{% endif %} Refresh guides to update the values on this page.</p>
+</div>
+{{ refresh_guides_form(return_to or (request.full_path if request.query_string else request.path)) }}
+</div>
 {%- endmacro %}

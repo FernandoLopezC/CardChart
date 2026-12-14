@@ -39,7 +39,7 @@ from .goal_definitions import (
     goal_entry_versions,
     parse_goal_manifest,
 )
-from .importer import import_cards
+from .importer import REQUIRED_HEADERS, import_cards
 from .goal_prices import record_goal_prices, goal_price_drops
 from .models import Card, CollectionGoal, GoalCard, GoalCardPrinting, PriceSnapshot, db
 from .ownership import canonical_inventory_scryfall_id
@@ -351,7 +351,7 @@ def refresh_guides():
     else:
         outcome = "Guide prices checked: Scryfall has no newer prices." if previous == load_bulk_metadata() else "Guide prices updated from Scryfall."
         rate_date = current_app.jinja_env.filters["shortdate"](rates["rate_date"])
-        flash(f"{outcome} ECB exchange rate from {rate_date}. Today's collection value was added to the chart.", "success")
+        flash(f"{outcome} ECB exchange rate from {rate_date}. Today's collection value is recorded on the chart.", "success")
     return redirect(destination)
 
 
@@ -482,8 +482,16 @@ def inventory_view_passes(view, search_query, filters, skip=None):
 
 
 def finish_group_label(cards):
-    """"Foil", or "Foil and etched" when other treatments are grouped with foil, so the chip says what it holds."""
-    extras = sorted({card.finish.lower() for card in cards if finish_group(card) == "foil"} - {"foil"})
+    """"Foil", or "Foil and etched foil" when other treatments are grouped with foil.
+
+    The extra treatments use the same words as their finish badges (finish_display), so the chip,
+    the badge and the list name a finish the same way.
+    """
+    extras = sorted({
+        (card.finish_display or card.finish).lower()
+        for card in cards
+        if finish_group(card) == "foil" and card.finish.lower() != "foil"
+    })
     return "Foil and " + ", ".join(extras) if extras else "Foil"
 
 
@@ -656,13 +664,15 @@ def goals():
 @bp.route("/goals/new", methods=["GET", "POST"])
 def new_goal():
     form_values = request.form if request.method == "POST" else {}
+    form_error = None
     if request.method == "POST":
         try:
             manifest = build_goal_candidate_from_form(request.form)
             parse_goal_manifest(manifest)
             draft_id = create_goal_draft(manifest)
         except (GoalManifestError, ValueError, OSError) as exc:
-            flash(str(exc), "error")
+            # Shown at the fields it concerns and in a summary at the top of the form.
+            form_error = {"message": str(exc), "fields": new_goal_error_fields(str(exc))}
         else:
             return redirect(url_for("main.review_goal_draft", draft_id=draft_id))
 
@@ -673,7 +683,35 @@ def new_goal():
         bulk_metadata=load_bulk_metadata(),
         set_catalog=lookup.set_catalog() if lookup else (),
         form_values=form_values,
+        form_error=form_error,
     )
+
+
+# Form control names for each "Complete these fields" label, in the wording that message uses.
+NEW_GOAL_REQUIRED_LABELS = {
+    "slug": "slug", "title": "title", "description": "description",
+    "set code": "set_code", "language": "language",
+}
+
+
+def new_goal_error_fields(message):
+    """Names of the new-goal form controls an error message concerns (presentation only)."""
+    if message.startswith("Complete these fields:"):
+        listed = message.split(":", 1)[1].strip().rstrip(".").split(", ")
+        return [NEW_GOAL_REQUIRED_LABELS[label] for label in listed if label in NEW_GOAL_REQUIRED_LABELS]
+    if "slug" in message and "already exists" in message:
+        return ["slug"]
+    if message.startswith("Collector From"):
+        return ["collector_from"]
+    if message.startswith("Collector To"):
+        return ["collector_to"]
+    if message.startswith("Collector number from"):
+        return ["collector_from", "collector_to"]
+    if "Cardmarket" in message:
+        return ["cardmarket_expansion", "cardmarket_version"]
+    if message.startswith(("Invalid filter", "Invalid Scryfall field name")):
+        return ["metadata_filters"]
+    return []
 
 
 @bp.route("/goals/new/preview")
@@ -682,9 +720,14 @@ def preview_goal_cards():
     language = request.args.get("language", "en").strip()
     if not set_code or not language:
         return jsonify({"error": "Choose a set and language first."}), 400
+    # "fields" names the form controls an error concerns, so the page can show it at those fields.
+    error_fields = []
     try:
+        error_fields = ["collector_from"]
         collector_from = optional_form_integer(request.args, "collector_from")
+        error_fields = ["collector_to"]
         collector_to = optional_form_integer(request.args, "collector_to")
+        error_fields = ["collector_from", "collector_to"]
         if (
             collector_from is not None
             and collector_to is not None
@@ -693,10 +736,12 @@ def preview_goal_cards():
             raise GoalManifestError(
                 "Collector number from cannot exceed collector number to."
             )
+        error_fields = ["metadata_filters"]
         filter_lines = request.args.get("metadata_filters", "").splitlines()
         filters = tuple(
             parse_filter(line.strip()) for line in filter_lines if line.strip()
         )
+        error_fields = []
         lookup = load_bulk_lookup(refresh=False)
         if lookup is None:
             raise GoalManifestError(
@@ -713,7 +758,7 @@ def preview_goal_cards():
         if not cards:
             raise GoalManifestError("No Scryfall cards matched those filters.")
     except (GoalManifestError, ValueError) as exc:
-        return jsonify({"error": str(exc)}), 400
+        return jsonify({"error": str(exc), "fields": error_fields}), 400
     return jsonify(build_candidate_preview(cards, set_code))
 
 
@@ -1264,9 +1309,10 @@ def upload():
             return redirect(url_for("main.inventory"))
         except Exception as exc:
             db.session.rollback()
-            flash(str(exc), "error")
+            # Shown at the file field on the page itself, not as a toast.
+            return render_template("upload.html", upload_error=str(exc), required_headers=REQUIRED_HEADERS)
 
-    return render_template("upload.html")
+    return render_template("upload.html", upload_error=None, required_headers=REQUIRED_HEADERS)
 
 
 @bp.route("/cards/<int:card_id>")

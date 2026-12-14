@@ -13,7 +13,7 @@
 <div class="goal-card-body">
 <div class="goal-card-head">
 <h{{ level }} class="goal-card-title"><a href="{{ url_for('main.goal_detail', slug=goal.slug) }}">{{ goal.name }}</a></h{{ level }}>
-{{ ui.badge(goal_view.state, 'accent' if goal_view.state == 'Complete' else 'neutral', 'check-circle' if goal_view.state == 'Complete' else 'circle-dashed' if goal_view.state == 'Not started' else None) }}
+{{ ui.badge(goal_view.state, 'accent' if goal_view.state == 'Complete' else 'neutral', 'check-circle' if goal_view.state == 'Complete' else 'circle-dashed' if goal_view.state == 'Not started' else 'goals') }}
 </div>
 {{ ui.progress(goal_view.percentage, goal.name ~ ' progress', text=goal_view.owned_count ~ ' of ' ~ goal_view.total_count ~ ' owned') }}
 <p class="goal-card-meta"><span><strong>{{ goal_view.owned_count }}</strong> of {{ goal_view.total_count }} owned</span><span class="goal-card-percent">{{ goal_view.percentage }}%</span></p>
@@ -30,7 +30,7 @@
 {%- else %}Owned value unavailable{% endif -%}
 </p>
 <div class="goal-card-foot">
-{%- if goal_view.drop_count %}{{ ui.badge(goal_view.drop_count ~ (' price drop' if goal_view.drop_count == 1 else ' price drops'), 'up', 'trend-down') }}{% endif %}
+{%- if goal_view.drop_count %}{{ ui.badge(goal_view.drop_count ~ (' price drop' if goal_view.drop_count == 1 else ' price drops'), 'neutral', 'trend-down') }}{% endif %}
 <span class="goal-card-action" aria-hidden="true">{{ action_label }}{{ ui.icon('arrow-right') }}</span>
 </div>
 </div>

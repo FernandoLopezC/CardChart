@@ -3,6 +3,18 @@
 {% block title %}Add goal · CardChart{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='workflows.css') }}"><script defer src="{{ url_for('static', filename='goal_authoring.js') }}"></script>{% endblock %}
 {% block content %}
+{#- Field errors. form_error = {message, fields} after a failed submit; fields are form control names.
+    goal_authoring.js uses the same .field-error lines (data-field-error) for preview errors. -#}
+{%- set err_fields = form_error.fields if form_error else [] -%}
+{%- macro invalid(name) -%}{% if name in err_fields %} aria-invalid="true"{% endif %}{%- endmacro -%}
+{%- macro described(names, error_id, hint_id='') -%}
+{%- set shown = names.split()|select('in', err_fields)|list -%}
+{%- if shown or hint_id %} aria-describedby="{% if shown %}{{ error_id }}{% if hint_id %} {% endif %}{% endif %}{{ hint_id }}"{% endif -%}
+{%- endmacro -%}
+{%- macro field_error(names, error_id) -%}
+{%- set shown = names.split()|select('in', err_fields)|list -%}
+<p class="field-error" id="{{ error_id }}" data-field-error="{{ names }}"{% if not shown %} hidden{% endif %}>{{ ui.icon('error') }}<span data-field-error-text>{% if shown %}{{ form_error.message }}{% endif %}</span></p>
+{%- endmacro -%}
 <header class="page-header workflow-header">
   <div class="page-header-main">
     <a class="back-link" href="{{ url_for('main.goals') }}">{{ ui.icon('chevron-left') }}Goals</a>
@@ -20,33 +32,37 @@
   <div class="bulk-status-text">
     <h2 class="bulk-status-title" id="bulk-title">Scryfall card data</h2>
     {% if bulk_available %}
-      <p>{{ ui.badge('Ready', 'accent', 'check-circle') }}{% if bulk_metadata and bulk_metadata.updated_at %}<span>Updated {{ bulk_metadata.updated_at|shortdate }}</span>{% endif %}</p>
+      <p>{{ ui.badge('Ready', 'neutral', 'check-circle') }}{% if bulk_metadata and bulk_metadata.updated_at %}<span>Updated {{ bulk_metadata.updated_at|shortdate }}</span>{% endif %}</p>
     {% else %}
       <p>{{ ui.badge('Not downloaded yet', 'warn', 'warning') }}<span>Download it to list sets and cards.</span></p>
     {% endif %}
   </div>
   <form method="post" action="{{ url_for('main.refresh_goal_bulk') }}">
-    <button class="btn {% if bulk_available %}btn-quiet{% else %}btn-primary{% endif %}" type="submit" data-pending-label="Downloading…">{{ ui.icon('refresh') }}<span class="btn-label">{% if bulk_available %}Refresh card data{% else %}Download card data{% endif %}</span></button>
+    <button class="btn {% if bulk_available %}btn-secondary{% else %}btn-primary{% endif %}" type="submit" data-pending-label="Downloading…">{{ ui.icon('refresh') }}<span class="btn-label">{% if bulk_available %}Refresh card data{% else %}Download card data{% endif %}</span></button>
   </form>
 </section>
 
-<form id="goal-authoring-form" class="goal-authoring-form" method="post" data-preview-url="{{ url_for('main.preview_goal_cards') }}">
+<form id="goal-authoring-form" class="goal-authoring-form" method="post" data-preview-url="{{ url_for('main.preview_goal_cards') }}"{% if form_error %} aria-describedby="goal-form-error"{% endif %}>
+  {% if form_error %}<div class="notice notice-error form-error-summary goal-form-error" id="goal-form-error" role="alert">{{ ui.icon('error') }}<div class="notice-body"><p class="notice-title">The goal draft was not created</p><p>{{ form_error.message }}</p></div></div>{% endif %}
   <div class="builder-layout">
     <section class="panel builder-controls" aria-labelledby="details-title">
       <div class="form-stack">
         <h2 class="panel-title" id="details-title">Goal details</h2>
         <div class="field">
           <label class="field-label" for="goal-title">Goal title <span class="field-flag">Required</span></label>
-          <input id="goal-title" name="title" required value="{{ form_values.get('title', '') }}" placeholder="Spider-Man source material">
+          <input id="goal-title" name="title" required value="{{ form_values.get('title', '') }}" placeholder="For example: Spider-Man source material"{{ invalid('title') }}{{ described('title', 'goal-title-error') }}>
+          {{ field_error('title', 'goal-title-error') }}
         </div>
         <div class="field">
           <label class="field-label" for="goal-slug">Short name for the web address <span class="field-flag">Required</span></label>
-          <input id="goal-slug" name="slug" required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" value="{{ form_values.get('slug', '') }}" placeholder="spider-man-source-material" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="goal-slug-hint">
+          <input id="goal-slug" name="slug" required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" value="{{ form_values.get('slug', '') }}" placeholder="spider-man-source-material" autocomplete="off" autocapitalize="none" spellcheck="false"{{ invalid('slug') }}{{ described('slug', 'goal-slug-error', 'goal-slug-hint') }}>
+          {{ field_error('slug', 'goal-slug-error') }}
           <p class="field-hint" id="goal-slug-hint">Lowercase letters, numbers and single hyphens only. It cannot change after the goal is created.</p>
         </div>
         <div class="field">
           <label class="field-label" for="goal-description">Description <span class="field-flag">Required</span></label>
-          <textarea id="goal-description" name="description" required placeholder="The complete source-material treatment.">{{ form_values.get('description', '') }}</textarea>
+          <textarea id="goal-description" name="description" required placeholder="For example: every source-material card"{{ invalid('description') }}{{ described('description', 'goal-description-error') }}>{{ form_values.get('description', '') }}</textarea>
+          {{ field_error('description', 'goal-description-error') }}
         </div>
       </div>
 
@@ -59,56 +75,61 @@
         </div>
         <div class="field">
           <label class="field-label" for="set-code">Set <span class="field-flag">Required</span></label>
-          <select id="set-code" name="set_code" required {% if not bulk_available %}disabled aria-describedby="set-code-hint"{% endif %}>
+          <select id="set-code" name="set_code" required{% if not bulk_available %} disabled{% endif %}{{ invalid('set_code') }}{{ described('set_code', 'set-code-error', 'set-code-hint' if not bulk_available else '') }}>
             <option value="">Choose a set…</option>
             {% for set_item in set_catalog %}
               <option value="{{ set_item.code }}" data-search="{{ set_item.name|lower }} {{ set_item.code|lower }}" {% if form_values.get('set_code') == set_item.code %}selected{% endif %}>{{ set_item.name }} ({{ set_item.code|upper }}) · {{ set_item.card_count }} cards</option>
             {% endfor %}
           </select>
+          {{ field_error('set_code', 'set-code-error') }}
           {% if not bulk_available %}<p class="field-hint" id="set-code-hint">Download the Scryfall card data first.</p>{% endif %}
         </div>
         <div class="field">
           <label class="field-label" for="goal-language">Language <span class="field-flag">Required</span></label>
-          <select id="goal-language" name="language" required>
+          <select id="goal-language" name="language" required{{ invalid('language') }}{{ described('language', 'goal-language-error') }}>
             {% for code, label in [('en', 'English'), ('ja', 'Japanese'), ('de', 'German'), ('fr', 'French'), ('it', 'Italian'), ('es', 'Spanish'), ('pt', 'Portuguese'), ('ko', 'Korean'), ('zhs', 'Simplified Chinese'), ('zht', 'Traditional Chinese')] %}
               <option value="{{ code }}" {% if form_values.get('language', 'en') == code %}selected{% endif %}>{{ label }}</option>
             {% endfor %}
           </select>
+          {{ field_error('language', 'goal-language-error') }}
         </div>
 
         <div class="builder-disclosures">
-          <details class="details advanced-goal-options">
+          <details class="details advanced-goal-options"{% if err_fields|select('in', ['collector_from', 'collector_to', 'metadata_filters'])|list %} open{% endif %}>
             <summary>Advanced filters<span class="details-meta">Optional</span></summary>
             <div class="details-body form-stack">
               <div class="field-row">
                 <div class="field">
                   <label class="field-label" for="collector-from">Collector number from</label>
-                  <input id="collector-from" name="collector_from" inputmode="numeric" value="{{ form_values.get('collector_from', '') }}" placeholder="1">
+                  <input id="collector-from" name="collector_from" inputmode="numeric" value="{{ form_values.get('collector_from', '') }}" placeholder="1"{{ invalid('collector_from') }}{{ described('collector_from', 'collector-error') }}>
                 </div>
                 <div class="field">
                   <label class="field-label" for="collector-to">Collector number to</label>
-                  <input id="collector-to" name="collector_to" inputmode="numeric" value="{{ form_values.get('collector_to', '') }}" placeholder="300">
+                  <input id="collector-to" name="collector_to" inputmode="numeric" value="{{ form_values.get('collector_to', '') }}" placeholder="300"{{ invalid('collector_to') }}{{ described('collector_to', 'collector-error') }}>
                 </div>
               </div>
+              {{ field_error('collector_from collector_to', 'collector-error') }}
               <div class="field">
                 <label class="field-label" for="metadata-filters">Scryfall field filters</label>
-                <textarea id="metadata-filters" name="metadata_filters" placeholder="promo_types=sourcematerial" aria-describedby="metadata-filters-hint">{{ form_values.get('metadata_filters', '') }}</textarea>
+                <textarea id="metadata-filters" name="metadata_filters" placeholder="promo_types=sourcematerial"{{ invalid('metadata_filters') }}{{ described('metadata_filters', 'metadata-filters-error', 'metadata-filters-hint') }}>{{ form_values.get('metadata_filters', '') }}</textarea>
+                {{ field_error('metadata_filters', 'metadata-filters-error') }}
                 <p class="field-hint" id="metadata-filters-hint">One exact <code>field=value</code> filter per line.</p>
               </div>
             </div>
           </details>
-          <details class="details advanced-goal-options">
+          <details class="details advanced-goal-options"{% if err_fields|select('in', ['cardmarket_expansion', 'cardmarket_version'])|list %} open{% endif %}>
             <summary>Cardmarket Wants List<span class="details-meta">Optional</span></summary>
             <div class="details-body form-stack">
               <p id="cardmarket-hint">Fill in both fields to export missing cards to Cardmarket, or leave both blank.</p>
               <div class="field">
                 <label class="field-label" for="cardmarket-expansion">Expansion name</label>
-                <input id="cardmarket-expansion" name="cardmarket_expansion" value="{{ form_values.get('cardmarket_expansion', '') }}" placeholder="Marvel Universe" aria-describedby="cardmarket-hint">
+                <input id="cardmarket-expansion" name="cardmarket_expansion" value="{{ form_values.get('cardmarket_expansion', '') }}" placeholder="Marvel Universe"{{ invalid('cardmarket_expansion') }}{{ described('cardmarket_expansion', 'cardmarket-error', 'cardmarket-hint') }}>
               </div>
               <div class="field">
                 <label class="field-label" for="cardmarket-version">Version</label>
-                <input id="cardmarket-version" name="cardmarket_version" value="{{ form_values.get('cardmarket_version', '') }}" placeholder="V.1" aria-describedby="cardmarket-hint">
+                <input id="cardmarket-version" name="cardmarket_version" value="{{ form_values.get('cardmarket_version', '') }}" placeholder="V.1"{{ invalid('cardmarket_version') }}{{ described('cardmarket_version', 'cardmarket-error', 'cardmarket-hint') }}>
               </div>
+              {{ field_error('cardmarket_expansion cardmarket_version', 'cardmarket-error') }}
             </div>
           </details>
         </div>
@@ -144,15 +165,10 @@
         </div>
         <div id="treatment-filters" class="chip-row treatment-filters" role="group" aria-labelledby="treatment-title"></div>
 
-        <div class="selection-preview-wrap">
-          <p class="selection-preview-title">Selected so far</p>
-          <div id="selected-card-preview" class="selected-card-preview"></div>
-        </div>
-
         <div class="preview-toolbar">
           <span id="visible-count"></span>
           <div class="preview-toolbar-actions">
-            <button id="toggle-selected-only" class="btn btn-quiet btn-sm" type="button" aria-pressed="false">Show selected only</button>
+            <button id="toggle-selected-only" class="btn btn-secondary btn-sm" type="button" aria-pressed="false">Show selected only</button>
             <button id="select-visible" class="btn btn-secondary btn-sm" type="button">Select visible</button>
             <button id="deselect-visible" class="btn btn-secondary btn-sm" type="button">Deselect visible</button>
           </div>
@@ -162,10 +178,12 @@
     </section>
   </div>
 
-  <div class="sticky-actions">
-    <strong id="selection-count" class="sticky-count" aria-live="polite">Choose a set</strong>
-    <a class="btn btn-quiet" href="{{ url_for('main.goals') }}">Cancel</a>
-    <button id="review-selected" class="btn btn-primary" type="submit" disabled data-pending-label="Preparing review…"><span class="btn-label">Review selected cards</span>{{ ui.icon('arrow-right') }}</button>
+  <div class="action-bar goal-action-bar">
+    <p class="action-bar-status"><strong id="selection-count" class="sticky-count" aria-live="polite">Choose a set</strong></p>
+    <div class="action-bar-actions">
+      <a class="btn btn-quiet" href="{{ url_for('main.goals') }}">Cancel</a>
+      <button id="review-selected" class="btn btn-primary" type="submit" disabled data-pending-label="Preparing review…"><span class="btn-label">Review selected cards</span>{{ ui.icon('arrow-right') }}</button>
+    </div>
   </div>
 </form>
 {% endblock %}

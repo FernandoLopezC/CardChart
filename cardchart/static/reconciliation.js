@@ -17,18 +17,8 @@
   if (!form) return;
   const rows = Array.from(form.querySelectorAll("[data-reconcile-row]"));
   const applyCount = form.querySelector("[data-apply-count]");
-  let measure = null;
-
-  // True when the select is too narrow to show its chosen label, so the browser cuts it off.
-  function cutOff(select, text) {
-    if (!text || typeof getComputedStyle !== "function") return false;
-    const style = getComputedStyle(select);
-    measure = measure || document.createElement("canvas").getContext("2d");
-    if (!measure) return false;
-    measure.font = style.font || `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-    const room = select.clientWidth - parseFloat(style.paddingLeft || 0) - parseFloat(style.paddingRight || 0);
-    return room > 0 && measure.measureText(text).width > room;
-  }
+  const applyButton = form.querySelector("[data-apply-button]");
+  const confirmed = form.querySelector('input[name="confirmed"]');
 
   function updatePreview() {
     const remaining = new Map();
@@ -38,14 +28,8 @@
       const printing = row.querySelector("select");
       const choice = printing.selectedOptions[0];
       const identity = printing.value || row.dataset.newIdentity;
-      // Repeat the chosen label in full under the select only when the select cuts it off.
-      const full = row.querySelector("[data-printing-full]");
-      if (full) {
-        const text = printing.value && choice ? choice.textContent.trim() : "";
-        const show = cutOff(printing, text);
-        full.textContent = show ? text : "";
-        full.hidden = !show;
-      }
+      // A long printing label can be cut off by the select; the tooltip carries it in full.
+      printing.title = printing.value && choice ? (choice.textContent || "").trim() : "";
       const before = printing.value ? Number(choice.dataset.quantity) : identity ? 0 : null;
       const current = identity && remaining.has(identity) ? remaining.get(identity) : before;
       row.querySelector("[data-current]").textContent = current ?? "—";
@@ -67,12 +51,14 @@
     }
     if (applyCount) {
       const total = applyCount.dataset.total || String(rows.length);
-      applyCount.textContent = `${selectedRows} of ${total} row${total === "1" ? "" : "s"} selected.`;
+      applyCount.textContent = `${selectedRows} of ${total} row${total === "1" ? "" : "s"} selected`;
     }
+    // Apply stays disabled until the confirmation is ticked and a row is selected. The server
+    // checks both again; without scripts the button stays enabled.
+    if (applyButton) applyButton.disabled = !(confirmed && confirmed.checked && selectedRows > 0);
   }
 
   form.addEventListener("change", updatePreview);
   form.addEventListener("input", updatePreview);
-  if (typeof window !== "undefined" && window.addEventListener) window.addEventListener("resize", updatePreview);
   updatePreview();
 })();

@@ -3,12 +3,13 @@
    arranges them for these two pages. */
 
 /* Collection header ------------------------------------------------------- */
-.collection-header { margin-bottom: var(--s-5); }
+.collection-header { margin-bottom: var(--s-3); }
 .collection-summary {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 2px var(--s-3);
+  margin-bottom: var(--s-4);
   color: var(--text-2);
   font-size: var(--fs-14);
 }
@@ -21,9 +22,6 @@
 .collection-summary-counts { display: inline-flex; gap: var(--s-2); }
 .collection-summary .badge { align-self: center; }
 
-.collection-stale { align-items: center; flex-wrap: wrap; margin-bottom: var(--s-4); }
-.collection-stale .notice-body { flex: 1 1 260px; }
-.collection-stale .refresh-form { margin-left: auto; }
 
 /* Toolbar: search, sort and layout ---------------------------------------- */
 .collection-toolbar { align-items: center; margin-bottom: 0; }
@@ -63,7 +61,8 @@
 .filter-group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); min-width: 0; }
 .filter-label { color: var(--text-3); font-size: var(--fs-13); font-weight: var(--fw-semibold); }
 .filter-set { display: flex; align-items: center; gap: var(--s-3); min-width: 0; }
-.filter-set select { width: 280px; max-width: 100%; }
+/* The set select takes the width of its longest set name, so names are not cut off. */
+.filter-set select { width: auto; max-width: 100%; }
 
 .active-filters {
   display: flex;
@@ -74,13 +73,13 @@
 }
 .active-filters > .chip-row + * { margin-top: 0; }
 .chip-remove { color: var(--text); }
-.chip-remove .icon { width: 16px; height: 16px; color: var(--text-3); }
+.chip-remove .icon { width: 1.15em; height: 1.15em; color: var(--text-3); }
 .chip-remove:hover .icon { color: var(--text); }
 .chip-kind { color: var(--text-3); font-weight: var(--fw-regular); }
 .clear-all {
   display: inline-flex;
   align-items: center;
-  min-height: 36px;
+  min-height: 2.25rem;
   font-size: var(--fs-14);
   font-weight: var(--fw-semibold);
 }
@@ -94,22 +93,26 @@
 .collection-results > p { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s-2); }
 .collection-results strong { color: var(--text); }
 .results-note { color: var(--text-3); font-size: var(--fs-13); }
-.results-note .icon { width: 16px; height: 16px; }
+.results-note .icon { width: 1.15em; height: 1.15em; }
 .results-page { margin-left: auto; color: var(--text-3); }
+/* Without a results line (unfiltered first page) the grid or list still keeps clear of the filters. */
+.filter-panel + :is(.collection-grid, .collection-list, .empty-state) { margin-top: var(--s-6); }
 
 /* Grid tile ----------------------------------------------------------------- */
 .summary-break { display: none; }
 .card-tile-link { display: grid; gap: 4px; min-height: var(--tap); color: inherit; text-decoration: none; border-radius: var(--r-xs); }
 .card-tile-link:hover { color: inherit; }
 .card-tile-link:hover .card-tile-name { color: var(--accent-strong); text-decoration: underline; }
+/* Hovering anywhere on the tile's links lifts the art, the same response as the goal cards. */
+.card-tile:has(.card-tile-link:hover) button.card-art { box-shadow: 0 0 0 2px var(--border-hover), 0 10px 24px rgb(0 0 0 / 0.45); transform: translateY(-2px); }
 .tile-holding { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); min-height: 22px; }
 .tile-qty { color: var(--text-2); font-size: var(--fs-14); font-weight: var(--fw-semibold); }
 .collection-grid .card-tile-price { margin-top: 2px; }
+/* "since added" always takes its own line, so every tile has the same rows. */
 .since-added {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px var(--s-2);
+  display: grid;
+  justify-items: start;
+  gap: 2px;
   font-size: var(--fs-13);
 }
 .since-added-label { color: var(--text-3); }
@@ -118,11 +121,18 @@
 .card-row-link { min-height: var(--tap); align-content: center; color: inherit; text-decoration: none; border-radius: var(--r-xs); }
 .card-row-link:hover { color: inherit; }
 .card-row-link:hover .card-row-name { color: var(--accent-strong); text-decoration: underline; }
-.row-inline { display: none; }
+.row-inline { display: none; grid-area: inline; align-items: center; gap: var(--s-2); }
+.row-none { color: var(--text-3); font-size: var(--fs-13); }
+/* Desktop list: the card column is capped so the value columns stay close to the name. */
+.collection-list .card-list-head,
+.collection-list .card-row {
+  grid-template-columns: var(--thumb) minmax(14rem, 1.7fr) minmax(6.5rem, 0.6fr) 3.5rem minmax(6rem, 0.6fr) minmax(7rem, 0.7fr) minmax(8.5rem, 0.8fr);
+}
 .collection-list .card-row-unit,
 .collection-list .card-row-value,
 .collection-list .card-row-qty { white-space: nowrap; }
-.row-unpriced { color: var(--text-3); font-weight: var(--fw-regular); }
+.row-unpriced,
+.card-row-unit .text-3 { color: var(--text-3); font-size: var(--fs-14); font-weight: var(--fw-regular); }
 .collection-list .card-row-delta .delta { font-size: var(--fs-14); }
 
 /* Inspector details ------------------------------------------------------- */
@@ -130,6 +140,9 @@
 .inspector-label { color: var(--text-2); font-size: var(--fs-14); font-weight: var(--fw-semibold); }
 .facts-sub { color: var(--text-3); font-size: var(--fs-13); font-weight: var(--fw-regular); }
 .inspector .facts { margin-top: var(--s-1); }
+.inspector-price.is-unavailable { color: var(--text-3); }
+.inspector-why { color: var(--text-2); font-size: var(--fs-14); }
+.inspector-facts .badge-row { margin-top: 2px; }
 
 /* Foot: provenance and refresh -------------------------------------------- */
 .collection-foot {
@@ -169,14 +182,19 @@
   border-bottom: 1px solid var(--border);
   font-size: var(--fs-16);
 }
-.card-detail-facts dt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s-2); }
+.card-detail-facts dt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s-2); color: var(--text-2); font-weight: var(--fw-semibold); }
+.card-detail-facts .is-unavailable { color: var(--text-3); }
+.facts-note { display: block; color: var(--text-3); font-size: var(--fs-13); font-weight: var(--fw-regular); }
+/* Finish and quantity use the larger badge size beside the page title. */
+.card-detail-badges { margin-top: 2px; }
+.card-detail-badges .badge { min-height: 1.75rem; padding: 2px 10px; font-size: var(--fs-14); }
 .card-detail-summary { display: grid; gap: var(--s-4); min-width: 0; }
 /* Desktop: line value and since-added sit beside the unit value as two facts, and the summary's
    divider runs to the same right edge as the sections below. */
 @media (min-width: 1024px) {
   .card-detail-summary {
     grid-template-columns: minmax(0, auto) minmax(0, 1fr);
-    align-items: end;
+    align-items: start;
     gap: var(--s-8);
     padding-bottom: var(--s-5);
     border-bottom: 1px solid var(--border);
@@ -204,11 +222,20 @@
 .goal-link-main { display: grid; flex: 1 1 auto; gap: 2px; min-width: 0; }
 .goal-link-name { font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
 .goal-link-meta { color: var(--text-2); font-size: var(--fs-13); overflow-wrap: anywhere; }
-.goal-link-chevron { width: 18px; height: 18px; color: var(--text-3); }
+.goal-link-chevron { width: 1.25em; height: 1.25em; color: var(--text-3); }
 
-.stack-table tbody tr:last-child th { border-bottom: 0; }
-.stack-table tbody th { background: none; color: var(--text); font-size: var(--fs-14); font-weight: var(--fw-regular); white-space: nowrap; }
-.stack-table .delta { justify-content: flex-end; }
+/* Tablet list: finish and quantity move under the name, so the card column has room. */
+@media (min-width: 721px) and (max-width: 1023px) {
+  .collection-list .card-list-head,
+  .collection-list .card-row { grid-template-columns: var(--thumb) minmax(0, 1fr) 6.5rem 7rem 8.5rem; }
+  .collection-list .card-row { grid-template-areas: "thumb main unit value delta" "thumb inline unit value delta"; row-gap: 4px; }
+  .collection-list .card-row-main { align-self: end; }
+  .collection-list .row-inline { display: flex; align-self: start; }
+  .collection-list .card-row-finish,
+  .collection-list .card-row-qty,
+  .collection-list .card-list-finish,
+  .collection-list .card-list-qty { display: none; }
+}
 
 @media (max-width: 720px) {
   .collection-header { margin-bottom: var(--s-4); }
@@ -217,7 +244,7 @@
   .collection-header .page-actions .btn { flex: 1 1 0; padding: 0 var(--s-3); }
   .collection-summary-value { font-size: var(--fs-18); }
 
-  .collection-toolbar > .collection-sort { flex: 1 1 0; }
+  .collection-toolbar > .collection-sort { flex: 1 1 8rem; }
   .collection-views .segmented-option { min-width: var(--tap); padding: 0 var(--s-2); }
   .collection-views .segmented-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
@@ -238,8 +265,14 @@
 
   .summary-break { display: block; flex-basis: 100%; height: 0; }
   /* Phone rows put finish and quantity on their own line, so no separator dangles at a wrap. */
-  .row-inline { display: block; }
-  .collection-list .card-row { grid-template-areas: "thumb main value" "thumb main delta"; align-items: center; }
+  .collection-list .card-row {
+    grid-template-columns: var(--thumb) minmax(0, 1fr) auto;
+    grid-template-areas: "thumb main value" "thumb inline delta";
+    align-items: center;
+    row-gap: 4px;
+  }
+  .collection-list .card-row-main { align-self: end; }
+  .collection-list .row-inline { display: flex; align-self: start; }
   .collection-list .card-row-unit { display: none; }
   .collection-list .card-row-value { align-self: end; }
   .collection-list .card-row-delta { align-self: start; }
@@ -264,39 +297,6 @@
   .card-detail-actions .refresh-form { flex: 1 1 auto; }
   .card-detail-sections { margin-top: var(--s-6); }
 
-  /* Tables become one card per record so nothing is clipped. */
-  .stack-table-wrap { overflow: visible; border: 0; background: none; }
-  .stack-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .stack-table,
-  .stack-table tbody,
-  .stack-table tr { display: block; }
-  .stack-table tr {
-    margin-bottom: var(--s-2);
-    padding: var(--s-1) var(--s-4);
-    border: 1px solid var(--border);
-    border-radius: var(--r-md);
-    background: var(--surface-1);
-  }
-  .stack-table tbody tr:hover td { background: none; }
-  .stack-table tbody th,
-  .stack-table td {
-    display: grid;
-    grid-template-columns: minmax(7.5rem, 40%) minmax(0, 1fr);
-    align-items: baseline;
-    gap: 2px var(--s-3);
-    padding: 6px 0;
-    border-bottom: 0;
-    text-align: left;
-    white-space: normal;
-  }
-  .stack-table tbody th::before,
-  .stack-table td::before { content: attr(data-label); color: var(--text-3); font-size: var(--fs-13); font-weight: var(--fw-regular); }
-  .stack-table td > *,
-  .stack-table th > * { grid-column: 2; }
-  .stack-table .num { text-align: left; }
-  .stack-table .delta { justify-content: flex-start; }
-  .stack-table .cell-wide { min-width: 0; }
-  .stack-table td small { margin-top: 0; }
 }
 
 @media (max-width: 380px) {

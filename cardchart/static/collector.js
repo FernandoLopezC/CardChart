@@ -50,18 +50,50 @@
       window.scrollTo(scrollX, scrollY);
       button.focus({preventScroll: true});
     });
+    // The price-drop panel lists drops per version; only the selected version's drop is shown,
+    // and the panel hides when that version has none. Without scripts every drop stays listed.
+    const dropPanel = dialog.querySelector('[data-drop-panel]');
+    const showDrops = version => {
+      if (!dropPanel) return;
+      let shown = 0;
+      dropPanel.querySelectorAll('[data-drop-version]').forEach(item => {
+        item.hidden = item.dataset.dropVersion !== version;
+        if (!item.hidden) shown += 1;
+      });
+      dropPanel.hidden = shown === 0;
+    };
+    // The consequence note appears only once the status or version changes, and says what saving
+    // the chosen status does. Without scripts it is always shown, with both statuses explained.
+    const consequence = dialog.querySelector('[data-consequence]');
+    const status = dialog.querySelector('[data-status]');
+    const explain = () => {
+      if (!consequence || !status) return;
+      consequence.querySelectorAll('[data-consequence-for]').forEach(line => {
+        line.hidden = line.dataset.consequenceFor !== status.value;
+      });
+      consequence.hidden = false;
+    };
+    if (consequence && status) {
+      consequence.hidden = true;
+      status.addEventListener('change', explain);
+    }
     const select = dialog.querySelector('[data-version]');
-    if (select) select.addEventListener('change', () => {
-      const option = select.selectedOptions[0];
-      const {gbp, eur, cardmarketUrl} = option.dataset;
-      dialog.querySelector('[data-price]').textContent = gbp
-        ? `≈ £${formatAmount(gbp)}${eur ? ` (€${formatAmount(eur)})` : ''}`
-        : 'Price unavailable';
-      const link = dialog.querySelector('[data-market-link]');
-      link.hidden = !cardmarketUrl;
-      if (cardmarketUrl) link.href = cardmarketUrl;
-      else link.removeAttribute('href');
-    });
+    if (select) {
+      showDrops(select.value);
+      select.addEventListener('change', () => {
+        const option = select.selectedOptions[0];
+        const {gbp, eur, cardmarketUrl} = option.dataset;
+        dialog.querySelector('[data-price]').textContent = gbp
+          ? `≈ £${formatAmount(gbp)}${eur ? ` (€${formatAmount(eur)})` : ''}`
+          : 'Price unavailable';
+        const link = dialog.querySelector('[data-market-link]');
+        link.hidden = !cardmarketUrl;
+        if (cardmarketUrl) link.href = cardmarketUrl;
+        else link.removeAttribute('href');
+        showDrops(select.value);
+        if (consequence && status) explain();
+      });
+    }
   });
 
   // Auto-submit: a select with data-auto-submit applies its choice at once. The form keeps a

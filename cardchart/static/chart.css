@@ -46,21 +46,29 @@
   transform: translateY(-50%);
 }
 .chart-body svg { grid-area: plot; }
-.history-chart .chart-dates { grid-area: dates; padding: 0; }
+.history-chart .chart-dates { position: relative; grid-area: dates; padding: 0; }
+.history-chart .chart-dates > span { white-space: nowrap; }
+/* Intermediate date ticks sit at their own x position between the first and last date. */
+.chart-dates-mid { position: absolute; inset: 0; pointer-events: none; }
+.chart-dates-mid > span { position: absolute; top: 0; left: var(--x); transform: translateX(-50%); }
 .chart-tick { stroke: var(--border-strong); }
 .chart-ranges[hidden] { display: none; }
 .chart-ranges .segmented-option { min-width: var(--tap); }
+/* Keyboard focus rings the whole chart (axis, plot and dates), clear of the date labels. */
+.history-chart svg:focus-visible { outline: none; }
+.chart-body { border-radius: var(--r-sm); }
+.chart-body:has(svg:focus-visible) { outline: 2px solid var(--focus); outline-offset: var(--s-2); }
 .chart-table { margin-top: var(--s-3); }
-.chart-table .table-wrap { max-height: 420px; overflow-y: auto; }
 .chart-table .data-table th[scope="row"] { color: var(--text); background: none; font-size: var(--fs-14); font-weight: var(--fw-regular); }
-.chart-table thead th { position: sticky; top: 0; z-index: 1; }
 .chart-table .delta { justify-content: flex-end; }
+.snapshot-toggle { justify-self: start; }
+.snapshot-table:focus { outline: none; }
 
 @media (max-width: 720px) {
   .history-section { margin-top: var(--s-7); }
   .history-chart .chart-readout { min-height: 3rem; }
   .chart-readout-value { font-size: var(--fs-18); }
   .chart-axis { font-size: var(--fs-12); }
-  .chart-table .data-table th,
-  .chart-table .data-table td { padding: var(--s-2) var(--s-3); }
+  .chart-body:has(svg:focus-visible) { outline-offset: var(--s-1); }
+  .snapshot-toggle { width: 100%; }
 }

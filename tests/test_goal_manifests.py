@@ -331,7 +331,7 @@ class GoalManifestTests(unittest.TestCase):
                 review_url = candidate_response.location
                 review_page = client.get(review_url)
                 self.assertIn(b"Review UI Goal", review_page.data)
-                self.assertIn(b"1 candidate cards", review_page.data)
+                self.assertIn(b"1 card is ready to review", review_page.data)
                 self.assertNotIn(b"Other Card", review_page.data)
                 with patch(
                     "cardchart.routes.load_bulk_lookup", return_value=lookup

@@ -3,7 +3,7 @@
 {% block title %}Review {{ draft.title }} · CardChart{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='workflows.css') }}">{% endblock %}
 {% block content %}
-{%- set finish_labels = {'nonfoil': 'Non-foil', 'foil': 'Foil', 'etched': 'Etched'} -%}
+{%- set finish_labels = {'nonfoil': 'Non-foil', 'foil': 'Foil', 'etched': 'Etched foil'} -%}
 {%- set language_labels = {'en': 'English', 'ja': 'Japanese', 'de': 'German', 'fr': 'French', 'it': 'Italian', 'es': 'Spanish', 'pt': 'Portuguese', 'ko': 'Korean', 'zhs': 'Simplified Chinese', 'zht': 'Traditional Chinese'} -%}
 <header class="page-header workflow-header">
   <div class="page-header-main">
@@ -14,7 +14,7 @@
       <li class="step"><span class="step-marker">3</span><span class="step-label">Activate</span></li>
     </ol>
     <h1 class="page-title break-anywhere">Review {{ draft.title }}</h1>
-    <p class="page-lede">{{ draft.entries|length }} candidate cards were grouped by Oracle ID. Confirm every entry and printing before activation.</p>
+    <p class="page-lede">{{ draft.entries|length }} {{ 'card is' if draft.entries|length == 1 else 'cards are' }} ready to review. Check each card and its versions, then create the goal.</p>
   </div>
 </header>
 
@@ -49,7 +49,6 @@
           <div class="candidate-head-text">
             <h3 class="candidate-name break-anywhere" id="candidate-name-{{ entry_index }}">{{ entry.name }}</h3>
             <p class="candidate-metadata">Collector #{{ entry.collector_number }} · {{ entry.versions|length }} version{{ '' if entry.versions|length == 1 else 's' }}</p>
-            <p class="candidate-key">{{ entry.key }}</p>
           </div>
         </div>
         <label class="choice-row candidate-select">
@@ -76,7 +75,7 @@
                 <div class="field"><label class="field-label" for="version_label_{{ entry_index }}_{{ version_index }}">Version label <span class="field-flag">Required</span></label>
                   <input id="version_label_{{ entry_index }}_{{ version_index }}" name="version_label_{{ entry_index }}_{{ version_index }}" required value="{{ version.label }}">
                 </div>
-                <p class="version-meta" id="version_meta_{{ entry_index }}_{{ version_index }}"><span>{{ finish_labels.get(version.finish, version.finish) }}</span><span aria-hidden="true">·</span><span>#{{ version.collector_number }}</span><span class="version-id">Scryfall {{ version.scryfall_id }}</span></p>
+                <p class="version-meta" id="version_meta_{{ entry_index }}_{{ version_index }}"><span>{{ finish_labels.get(version.finish, version.finish) }}</span><span aria-hidden="true">·</span><span>#{{ version.collector_number }}</span></p>
                 {% if draft.cardmarket %}
                   <label class="choice-row choice-row-compact">
                     <input type="radio" name="wants_default_{{ entry_index }}" value="{{ version_index }}" {% if version.wants_list_default %}checked{% endif %} required>
@@ -86,6 +85,15 @@
               </div>
             {% endfor %}
           </fieldset>
+          <details class="details details-quiet candidate-ids">
+            <summary>Scryfall identifiers</summary>
+            <div class="details-body">
+              <dl class="candidate-id-list">
+                <dt>Goal entry</dt><dd>{{ entry.key }}</dd>
+                {% for version in entry.versions %}<dt>{{ finish_labels.get(version.finish, version.finish) }} #{{ version.collector_number }}</dt><dd>{{ version.scryfall_id }}</dd>{% endfor %}
+              </dl>
+            </div>
+          </details>
         </div>
       </article>
     {% endfor %}
@@ -94,10 +102,14 @@
   <section class="panel activation-panel" aria-labelledby="activate-title">
     <div>
       <h2 class="panel-title" id="activate-title">Ready to activate?</h2>
-      <p class="text-2">Activating creates the goal from the included cards and versions. They are checked against the saved Scryfall card data first; existing goals will not be overwritten. Cards you already own are marked owned straight away.</p>
+      <p class="text-2" id="activate-text">Activating creates the goal from the included cards and versions. They are checked against the saved Scryfall card data first; existing goals will not be overwritten. Cards you already own are marked owned straight away.</p>
     </div>
-    <button class="btn btn-primary" type="submit" data-pending-label="Validating…">{{ ui.icon('check') }}<span class="btn-label">Validate and create goal</span></button>
   </section>
+  {#- Sticky footer, as on the Choose cards step: one status line and the primary action. -#}
+  <div class="action-bar goal-action-bar">
+    <p class="action-bar-status">Step 2 of 3 · {{ draft.entries|length }} {{ 'card' if draft.entries|length == 1 else 'cards' }}</p>
+    <div class="action-bar-actions"><button class="btn btn-primary" type="submit" aria-describedby="activate-text" data-pending-label="Validating…">{{ ui.icon('check') }}<span class="btn-label">Validate and create goal</span></button></div>
+  </div>
 </form>
 
 <form class="discard-draft-form" method="post" action="{{ url_for('main.discard_goal_draft', draft_id=draft_id) }}">

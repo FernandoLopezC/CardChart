@@ -66,7 +66,9 @@ class CollectorRouteTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 200)
                 soup = BeautifulSoup(response.data, "html.parser")
                 content = soup.get_text()
-                self.assertEqual(soup.select_one(".hero-value-amount").get_text(strip=True), "≈ £17.00")
+                # Home leads with the hero value; Performance leads with the same value in its first stat tile.
+                value = soup.select_one(".hero-value-amount") or soup.select_one(".performance-stats .stat-value")
+                self.assertEqual(value.get_text(strip=True), "≈ £17.00")
                 self.assertNotIn("99999", content)
                 self.assertIn("No collection value snapshots yet", content)
 
@@ -127,7 +129,7 @@ class CollectorRouteTests(unittest.TestCase):
                     response = self.client.post("/guides/refresh", data={"csrf_token":token,"return_to":"/reconcile"}, follow_redirects=True)
                 self.assertIn(b"Guide refresh failed", response.data)
                 self.assertNotIn(b"Guide prices updated", response.data)
-                self.assertNotIn(b"collection value was added to the chart", response.data)
+                self.assertNotIn(b"collection value is recorded on the chart", response.data)
                 self.assertEqual((cache/CACHE_META).read_bytes(), old_meta)
                 self.assertEqual(bulk_cards_path(cache).read_bytes(), old_cards)
                 with self.app.app_context():
@@ -267,6 +269,30 @@ class DashboardContextTests(RouteContextCase):
         self.assertTrue(context["mover_rows"])
         self.assertTrue(all(Decimal(mover["change_gbp"]) < 0 for mover in context["mover_rows"]))
 
+    def test_performance_leads_with_one_stat_row_and_counts_unchanged_movers(self):
+        rows, _unpriced = self.seed_inventory()
+        response, context = self.get("/performance", prices=self.index(rows, "after"))
+        soup = BeautifulSoup(response.data, "html.parser")
+        stats = soup.select(".performance-stats > .stat")
+        self.assertEqual([stat.select_one(".stat-label").get_text(strip=True) for stat in stats],
+                         ["Collection guide value", "Period change", "Since added"])
+        self.assertIn("Not profit.", stats[2].get_text())
+        self.assertEqual(stats[2]["href"], "#since-title")
+        self.assertEqual(soup.select_one("#since-title").get_text(strip=True), "Movers since added")
+        # Card 06 keeps its starting guide price: it is neither a gainer nor a faller.
+        counts = context["mover_counts"]
+        self.assertEqual(counts["all"] - counts["gainers"] - counts["fallers"], 1)
+        self.assertEqual(soup.select_one(".mover-filters .mover-unchanged").get_text(strip=True), "1 unchanged")
+        chips = {chip.get_text(" ", strip=True).split(" ")[0]: chip for chip in soup.select(".mover-filters nav.chip-row a.chip")}
+        self.assertIsNone(chips["All"].select_one(".chip-count"), "the All chip carries no count")
+        self.assertEqual(chips["Gainers"].select_one(".chip-count").get_text(), str(counts["gainers"]))
+        self.assertEqual(chips["Fallers"].select_one(".chip-count").get_text(), str(counts["fallers"]))
+        self.assertIn("Bar length is compressed so small changes stay visible.", soup.get_text())
+        # Two-column breakdown: sets on one side, rarity and finish stacked on the other.
+        self.assertEqual(soup.select_one(".breakdown > .breakdown-group .breakdown-title").get_text(strip=True), "By set")
+        self.assertEqual([title.get_text(strip=True) for title in soup.select(".breakdown > .breakdown-side .breakdown-title")],
+                         ["By rarity", "By finish"])
+
     def test_goal_views_match_the_goal_page_summary(self):
         with self.app.app_context():
             goal = CollectionGoal.query.filter_by(slug="middle-earth-classic-artists").one()
@@ -303,14 +329,28 @@ class DashboardContextTests(RouteContextCase):
         stale = {"source_updated_at": "2026-12-10T05:30:00+00:00", "stale": True}
         response, _context = self.get("/", prices=self.index(rows, "after"), metadata=fresh)
         soup = BeautifulSoup(response.data, "html.parser")
-        self.assertIsNone(soup.select_one(".stale-notice"))
+        self.assertIsNone(soup.select_one(".stale-banner"))
+        self.assertIsNone(soup.select_one(".trust-line .badge-warn"))
         self.assertIsNotNone(soup.select_one(".hero-refresh"))
-        response, _context = self.get("/", prices=self.index(rows, "after"), metadata=stale)
-        notice = BeautifulSoup(response.data, "html.parser").select_one(".stale-notice")
-        self.assertIsNotNone(notice)
-        self.assertIn("10 Dec 2026", notice.get_text())
-        self.assertIsNotNone(notice.select_one("svg.icon-warning"))
-        self.assertIsNotNone(notice.select_one("form.refresh-form button[type=submit]"))
+        with self.app.app_context():
+            card_id = Card.query.filter_by(name="Card 05").one().id
+        # One stale presentation on every priced page: the banner above the value block with the exact
+        # date and one secondary Refresh guides button; the trust line keeps a Stale badge by the date.
+        for path in ("/", "/performance", "/inventory", f"/cards/{card_id}"):
+            with self.subTest(path=path):
+                response, _context = self.get(path, prices=self.index(rows, "after"), metadata=stale)
+                soup = BeautifulSoup(response.data, "html.parser")
+                banners = soup.select(".stale-banner")
+                self.assertEqual(len(banners), 1)
+                notice = banners[0]
+                self.assertIn("Guide prices were last updated on 10 Dec 2026.", notice.get_text())
+                self.assertIsNotNone(notice.select_one("svg.icon-warning"))
+                self.assertIsNotNone(notice.select_one("form.refresh-form button.btn-secondary[type=submit]"))
+                self.assertEqual(len(soup.select("main form.refresh-form")), 1, "the banner holds the only refresh button")
+                updated = soup.select_one(".trust-line .trust-item .nowrap")
+                self.assertIn("10 Dec 2026", updated.get_text())
+                self.assertIsNotNone(updated.select_one(".badge-warn"), "the Stale badge stays on the Updated date's line")
+                self.assertIsNone(soup.select_one(".stale-notice, .collection-stale"))
 
     def test_period_change_and_snapshot_table_follow_recorded_history(self):
         rows, _unpriced = self.seed_inventory()
@@ -325,7 +365,15 @@ class DashboardContextTests(RouteContextCase):
         self.assertEqual(context["history_rows"][0]["change_gbp"], f"{change:.2f}")
         self.assertIsNone(context["history_rows"][-1]["change_gbp"])
         soup = BeautifulSoup(response.data, "html.parser")
-        self.assertEqual(len(soup.select("details.chart-table tbody tr")), 2)
+        table_rows = soup.select("details.chart-table tbody[data-snapshot-rows] tr")
+        self.assertEqual(len(table_rows), 2)
+        # Every snapshot row is in the HTML with its date, so the script can filter by range and expand in place.
+        self.assertTrue(all(row.get("data-observed-at") for row in table_rows))
+        self.assertTrue(all(cell.get("data-label") for row in table_rows for cell in row.select("td")))
+        toggle = soup.select_one("details.chart-table button[data-snapshot-toggle]")
+        self.assertIsNotNone(toggle)
+        self.assertTrue(toggle.has_attr("hidden"), "the script shows the toggle only when there are more than 10 rows")
+        self.assertIn("2 snapshots", soup.select_one("[data-snapshot-count]").get_text())
         self.assertIsNone(soup.select_one(".chart-readout[aria-live], .chart-readout [aria-live]"), "the readout itself is not a live region")
         self.assertEqual([node.get("data-chart-status") for node in soup.select(".history-chart [aria-live]")], [""])
         # At rest the readout names the range only; the hero above already shows the value and change.
@@ -397,6 +445,14 @@ class CollectionPageTests(RouteContextCase):
         self.assertEqual(sets, {code: sum(1 for row in mythic if row["set_code"] == code) for code in ("ltr", "dmu", "neo")})
         self.assertEqual(context["facets"]["unpriced"], 0)
         self.assertEqual(context["filter_count"], 1)
+        # The All chips carry no count; every other chip shows its matching count.
+        for group in ("finish", "rarity"):
+            with self.subTest(group=group):
+                chips = _soup.select(f'#collection-filters [aria-labelledby="filter-{group}"] a.chip')
+                self.assertTrue(chips)
+                self.assertTrue(chips[0].get_text(strip=True).startswith("All"))
+                self.assertIsNone(chips[0].select_one(".chip-count"))
+                self.assertTrue(all(chip.select_one(".chip-count") for chip in chips[1:]))
 
         with self.app.app_context():
             db.session.add(Card(scryfall_id="00000000-0000-4000-8000-888888888888", name="Etched line", set_code="neo",
@@ -405,10 +461,13 @@ class CollectionPageTests(RouteContextCase):
             db.session.commit()
         soup, context = self.collection("?finish=foil")
         labels = {item["value"]: item["label"] for item in context["facets"]["finish"]}
-        self.assertEqual(labels["foil"], "Foil and etched", "etched groups with foil and the label says so")
+        self.assertEqual(labels["foil"], "Foil and etched foil", "etched groups with foil and the label uses the badge's words")
         self.assertIn("Etched line", {view["card"].name for view in context["card_views"]})
         chip = soup.select_one('.active-filters a[href="/inventory"]')
-        self.assertIn("Foil and etched", chip.get_text())
+        self.assertIn("Foil and etched foil", chip.get_text())
+        badges = {badge.get_text(strip=True) for badge in soup.select(".card-tile .tile-holding .badge")}
+        self.assertIn("Etched foil", badges)
+        self.assertEqual(soup.select(".card-tile .badge-accent"), [], "finish is a neutral badge, never teal")
 
     def test_filter_badge_counts_every_active_chip_and_controls_need_no_inline_script(self):
         soup, _context = self.collection("?q=a&finish=foil")
@@ -552,8 +611,11 @@ class CardDetailTests(RouteContextCase):
         self.assertEqual((lots[0]["original_quantity"], lots[0]["remaining_quantity"]), (quantity, quantity))
         self.assertEqual(Decimal(lots[0]["baseline_gbp"]), before)
         self.assertEqual(Decimal(lots[0]["change_gbp"]), change)
+        self.assertEqual([head.get_text(strip=True) for head in soup.select(".holdings-table thead th")],
+                         ["Added", "Copies held", "Guide value when added", "Guide value now", "Change"])
         cells = [cell.get_text(" ", strip=True) for cell in soup.select(".holdings-table tbody tr > *")]
-        self.assertIn(f"{quantity} of {quantity}", cells[1])
+        self.assertIn(f"{quantity} of {quantity} added", cells[1])
+        self.assertIn("each", cells[2])
         self.assertIn(f"£{before:.2f}", cells[2])
         self.assertIn(f"£{after:.2f}", cells[3])
         self.assertIn(f"£{abs(change):.2f}", cells[4])
@@ -585,7 +647,7 @@ class CardDetailTests(RouteContextCase):
         soup, context = self.detail(self.unpriced_id)
         self.assertIsNone(context["view"]["price"]["gbp"])
         self.assertIsNone(context["movement"])
-        self.assertEqual(soup.select_one(".hero-value-amount").get_text(strip=True), "Guide price unavailable")
+        self.assertEqual(soup.select_one(".hero-value-amount").get_text(strip=True), "Unavailable")
         self.assertIn("exact printing and finish", soup.select_one(".card-detail-why").get_text())
         self.assertNotIn("£0.00", soup.get_text())
 

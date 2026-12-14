@@ -7,19 +7,36 @@
     quantity); subject 'card' plots one card's unit guide value (points carry quantity held). -#}
 {% import "_ui.html" as ui with context %}
 
-{% macro period_delta(period) -%}
+{% macro period_delta(period, layout='hero') -%}
+{#- layout 'hero': one line under a hero value. layout 'stat': a whole stat tile ("Period change").
+    Both carry id="hero-period", the chart's data-period-target, so the range buttons update them. -#}
 {%- if period %}
 {%- set direction = period.change_gbp|trend %}
-<p class="hero-value-delta" id="hero-period">
-<span class="delta delta-{{ direction or 'none' }}" data-period-delta>
+{%- set delta_markup %}<span class="delta delta-{{ direction or 'none' }}" data-period-delta>
 <span class="delta-icon" data-dir="up"{% if direction != 'up' %} hidden{% endif %}>{{ ui.icon('arrow-up') }}</span>
 <span class="delta-icon" data-dir="down"{% if direction != 'down' %} hidden{% endif %}>{{ ui.icon('arrow-down') }}</span>
 <span class="delta-icon" data-dir="flat"{% if direction not in ('flat', none) %} hidden{% endif %}>{{ ui.icon('minus') }}</span>
 <span class="delta-amount" data-period-amount>{{ period.change_gbp|signed_money }}</span>
 <span class="delta-percent" data-period-percent{% if period.percent is none or direction is none %} hidden{% endif %}>{% if period.percent is not none %}{{ period.percent|signed_percent }}{% endif %}</span>
-</span>
-<span class="hero-value-delta-label">period change since <span data-period-since>{{ period.since|shortdate }}</span></span>
+</span>{% endset %}
+{%- if layout == 'stat' %}
+<div class="stat period-stat" id="hero-period">
+<p class="stat-label">Period change</p>
+<p class="stat-value">{{ delta_markup }}</p>
+<p class="stat-meta"><span>Since <span class="nowrap" data-period-since>{{ period.since|shortdate }}</span>, the first snapshot in the chart range</span></p>
+</div>
+{%- else %}
+<p class="hero-value-delta" id="hero-period">
+{{ delta_markup }}
+<span class="hero-value-delta-label">period change since <span class="nowrap" data-period-since>{{ period.since|shortdate }}</span></span>
 </p>
+{%- endif %}
+{%- elif layout == 'stat' %}
+<div class="stat period-stat">
+<p class="stat-label">Period change</p>
+<p class="stat-value is-unavailable">Unavailable</p>
+<p class="stat-meta">Needs two recorded snapshots</p>
+</div>
 {%- endif %}
 {%- endmacro %}
 
@@ -56,28 +73,33 @@
 <line class="chart-cursor"></line>
 <rect class="chart-marker" width="8" height="8"></rect>
 </svg>
-<div class="chart-dates" aria-hidden="true"><span data-chart-first>{{ history[0].observed_at|shortdate }}</span><span data-chart-last>{{ latest.observed_at|shortdate }}</span></div>
+<div class="chart-dates" aria-hidden="true"><span data-chart-first>{{ history[0].observed_at|shortdate }}</span><span class="chart-dates-mid" data-chart-mid></span><span data-chart-last>{{ latest.observed_at|shortdate }}</span></div>
 </div>
 <p class="chart-note">{% if card_subject %}One price for one copy, recorded at each guide refresh while you held this card. GBP values also move with the exchange rate.{% else %}Recorded at each guide refresh, so the line also moves when cards are added or removed and when priced coverage or exchange rates change.{% endif %}</p>
 </div>
+{#- No inner scroll box: the latest ten rows show, and "Show all N snapshots" expands the table in
+    place. Every row is in the HTML, so without scripts all rows show. Rows and counts follow the
+    chart's selected range. On phones each row is a stacked label/value group. -#}
+{%- set unit_label = 'Unit value' if card_subject else 'Value' %}
 <details class="details details-quiet chart-table">
-<summary>Show snapshots as a table<span class="details-meta">{{ history|length }} snapshots</span></summary>
+<summary>Show snapshots as a table<span class="details-meta" data-snapshot-count>{{ history|length }} snapshots</span></summary>
 <div class="details-body">
-<div class="table-wrap">
-<table class="data-table">
+<div class="table-wrap stack-table-wrap">
+<table class="data-table stack-table snapshot-table">
 <caption>Recorded {{ value_label|lower }}, newest first</caption>
 {%- if card_subject %}
-<thead><tr><th scope="col">Date</th><th scope="col" class="num">Unit value</th><th scope="col" class="num">Change</th><th scope="col" class="num">Held</th></tr></thead>
+<thead><tr><th scope="col">Date</th><th scope="col" class="num">Unit value</th><th scope="col" class="num">Change</th><th scope="col" class="num">Copies held</th></tr></thead>
 {%- else %}
 <thead><tr><th scope="col">Date</th><th scope="col" class="num">Value</th><th scope="col" class="num">Change</th><th scope="col" class="num">Lines priced</th><th scope="col" class="num">Cards</th></tr></thead>
 {%- endif %}
-<tbody>
+<tbody data-snapshot-rows>
 {%- for row in history_rows %}
-<tr><th scope="row"><time datetime="{{ row.observed_at }}">{{ row.observed_at|shortdate }}</time></th><td class="num">{{ ui.gbp(row.gbp) }}</td><td class="num">{% if loop.last %}<span class="text-3">First snapshot</span>{% else %}{{ ui.delta(row.change_gbp) }}{% endif %}</td>{% if card_subject %}<td class="num">{{ row.quantity }}</td>{% else %}<td class="num">{{ row.priced_count }} of {{ row.inventory_count }}</td><td class="num">{{ row.quantity }}</td>{% endif %}</tr>
+<tr data-observed-at="{{ row.observed_at }}"><th scope="row" data-label="Date"><time datetime="{{ row.observed_at }}">{{ row.observed_at|shortdate }}</time></th><td class="num" data-label="{{ unit_label }}">{{ ui.gbp(row.gbp) }}</td><td class="num" data-label="Change">{% if loop.last %}<span class="text-3">First snapshot</span>{% else %}{{ ui.delta(row.change_gbp) }}{% endif %}</td>{% if card_subject %}<td class="num" data-label="Copies held">{{ row.quantity }}</td>{% else %}<td class="num" data-label="Lines priced">{{ row.priced_count }} of {{ row.inventory_count }}</td><td class="num" data-label="Cards">{{ row.quantity }}</td>{% endif %}</tr>
 {%- endfor %}
 </tbody>
 </table>
 </div>
+<button type="button" class="btn btn-secondary snapshot-toggle" data-snapshot-toggle hidden>Show all {{ history_rows|length }} snapshots</button>
 </div>
 </details>
 <script src="{{ url_for('static', filename='history-chart.js') }}" defer></script>

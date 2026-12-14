@@ -39,6 +39,18 @@
     parent.append(line);
   }
   function clear(element) { if (element.replaceChildren) element.replaceChildren(); else element.children = []; }
+  // Rounded ("nice") axis: about four steps of 1, 2, 2.5 or 5 times a power of ten that cover low..high.
+  function niceScale(low, high) {
+    if (high === low) return {low, high, step: 0, ticks: [high]};
+    const raw = (high - low) / 4;
+    const power = 10 ** Math.floor(Math.log10(raw));
+    const step = [1, 2, 2.5, 5, 10].map(factor => factor * power).find(candidate => candidate >= raw - 1e-9);
+    const start = Math.floor(low / step + 1e-9) * step, end = Math.ceil(high / step - 1e-9) * step;
+    const ticks = [];
+    for (let value = end; value >= start - step / 2; value -= step) ticks.push(Number(value.toFixed(6)));
+    return {low: start, high: end, step, ticks};
+  }
+  const SNAPSHOT_PREVIEW = 10;
 
   document.querySelectorAll('[data-history-chart]').forEach(chart => {
     const all = JSON.parse(chart.dataset.points).map(point => {
@@ -57,7 +69,23 @@
       first: find('[data-chart-first]'), last: find('[data-chart-last]'),
     };
     const section = chart.closest ? chart.closest('.history-section') : null;
-    const switcher = section ? section.querySelector('[data-chart-ranges]') : find('[data-chart-ranges]');
+    const scope = section || chart;
+    const switcher = scope.querySelector('[data-chart-ranges]');
+    const mids = find('[data-chart-mid]');
+    const table = scope.querySelector('[data-snapshot-rows]');
+    const tableCount = scope.querySelector('[data-snapshot-count]');
+    const tableToggle = scope.querySelector('[data-snapshot-toggle]');
+    let expanded = false;
+    if (tableToggle) {
+      tableToggle.addEventListener('click', () => {
+        expanded = true;
+        syncTable();
+        // The button hides itself, so focus moves to the table it expanded.
+        const element = table.closest ? table.closest('table') : null;
+        if (element && element.focus) { element.setAttribute('tabindex', '-1'); element.focus({preventScroll: true}); }
+        if (status) status.textContent = `Showing all ${points.length} snapshots in the table.`;
+      });
+    }
     const hero = chart.dataset.periodTarget && document.querySelector ? document.querySelector(chart.dataset.periodTarget) : null;
     // 'collection' points are collection totals; 'card' points are one card's unit guide value.
     const cardSubject = chart.dataset.subject === 'card';
@@ -76,7 +104,8 @@
     function render() {
       clear(grid); clear(lines); if (axis) clear(axis);
       const valid = points.map(point => point.value).filter(value => value !== null);
-      const high = valid.length ? Math.max(...valid) : 0, low = valid.length ? Math.min(...valid) : 0;
+      const scale = niceScale(valid.length ? Math.min(...valid) : 0, valid.length ? Math.max(...valid) : 0);
+      const {high, low} = scale;
       const flat = high === low;
       const height = PLOT.bottom - PLOT.top;
       const yFor = value => flat ? PLOT.top + height / 2 : PLOT.bottom - (value - low) * height / (high - low);
@@ -87,9 +116,9 @@
           : PLOT.left + index * (PLOT.right - PLOT.left) / Math.max(1, points.length - 1),
         y: point.value === null ? null : yFor(point.value),
       }));
-      // Gridlines carry the axis: top is the high, bottom is the low, two even steps between.
-      const ticks = !valid.length ? [] : flat ? [high] : [0, 1, 2, 3].map(step => high - step * (high - low) / 3);
-      const places = high - low >= 30 || flat && high >= 100 ? 0 : 2;
+      // Gridlines carry the axis at rounded steps; the plot spans the first to the last gridline.
+      const ticks = valid.length ? scale.ticks : [];
+      const places = flat ? (high >= 100 ? 0 : 2) : Number.isInteger(scale.step) ? 0 : 2;
       let widest = 0;
       ticks.forEach(value => {
         const y = yFor(value);
@@ -117,8 +146,41 @@
       draw();
       if (out.first) out.first.textContent = timed ? shortDate(first) : points[0].observed_at;
       if (out.last) out.last.textContent = timed ? shortDate(last) : points[points.length - 1].observed_at;
+      // Intermediate date ticks: evenly spaced in time, as many as fit the plot width.
+      if (mids) {
+        clear(mids);
+        const width = svg.getBoundingClientRect().width || 0;
+        const count = !spread ? 0 : width >= 640 ? 3 : width >= 280 ? 1 : 0;
+        for (let index = 1; index <= count; index++) {
+          const fraction = index / (count + 1);
+          const tick = document.createElement('span');
+          tick.textContent = shortDate(first + (last - first) * fraction);
+          if (tick.style && tick.style.setProperty) tick.style.setProperty('--x', `${(fraction * 100).toFixed(2)}%`);
+          mids.append(tick);
+        }
+      }
       updateHero();
+      syncTable();
       rest();
+    }
+
+    // Snapshot table: all rows are in the HTML (without scripts all show). The rows follow the selected
+    // range; the latest ten show until "Show all N snapshots" expands the table in place.
+    function syncTable() {
+      if (!table) return;
+      const shown = new Set(points.map(point => point.observed_at));
+      const rows = Array.from(table.rows);
+      let visible = 0;
+      rows.forEach(row => {
+        const inRange = shown.has(row.dataset.observedAt);
+        if (inRange) visible += 1;
+        row.hidden = !inRange || (!expanded && visible > SNAPSHOT_PREVIEW);
+      });
+      if (tableCount) tableCount.textContent = `${visible} ${visible === 1 ? 'snapshot' : 'snapshots'}`;
+      if (tableToggle) {
+        tableToggle.hidden = expanded || visible <= SNAPSHOT_PREVIEW;
+        tableToggle.textContent = `Show all ${visible} snapshots`;
+      }
     }
 
     function label(point) { return timed ? shortDate(point.time) : point.observed_at; }

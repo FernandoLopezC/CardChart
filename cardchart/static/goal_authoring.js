@@ -46,6 +46,40 @@
   let requestController = null;
   let debounceTimer = null;
   let lastSetCode = "";
+  let markedFields = [];
+
+  // A preview error that concerns form fields (for example an inverted collector range) is also
+  // shown at those fields: aria-invalid on each control and the message in its .field-error line.
+  function showFieldErrors(fields, message) {
+    for (const {control, error} of markedFields) {
+      if (control) {
+        control.removeAttribute("aria-invalid");
+        const ids = (control.getAttribute("aria-describedby") || "").split(" ").filter((id) => id && id !== error?.id);
+        if (ids.length) control.setAttribute("aria-describedby", ids.join(" "));
+        else control.removeAttribute("aria-describedby");
+      }
+      if (error) error.hidden = true;
+    }
+    markedFields = [];
+    for (const name of fields || []) {
+      const control = form.querySelector(`[name="${name}"]`);
+      const error = form.querySelector(`[data-field-error~="${name}"]`);
+      if (!control && !error) continue;
+      if (error) {
+        const text = error.querySelector("[data-field-error-text]") || error;
+        text.textContent = message;
+        error.hidden = false;
+        const details = typeof error.closest === "function" ? error.closest("details") : null;
+        if (details) details.open = true;
+      }
+      if (control) {
+        control.setAttribute("aria-invalid", "true");
+        const ids = (control.getAttribute("aria-describedby") || "").split(" ").filter(Boolean);
+        if (error && error.id && !ids.includes(error.id)) control.setAttribute("aria-describedby", [error.id, ...ids].join(" "));
+      }
+      markedFields.push({control, error});
+    }
+  }
 
   function filterSetOptions() {
     const query = setSearch.value.trim().toLowerCase();
@@ -75,13 +109,19 @@
     if (requestController) requestController.abort();
     requestController = new AbortController();
     showState("loading");
+    selectionCount.textContent = "Loading cards…";
     try {
       const response = await fetch(
         `${form.dataset.previewUrl}?${previewParameters()}`,
         {signal: requestController.signal, headers: {Accept: "application/json"}},
       );
       const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || "Could not load cards.");
+      if (!response.ok) {
+        const failure = new Error(payload.error || "Could not load cards.");
+        failure.fields = Array.isArray(payload.fields) ? payload.fields : [];
+        throw failure;
+      }
+      showFieldErrors([], "");
 
       const setChanged = lastSetCode !== setSelect.value;
       const nextKeys = new Set(payload.entries.map((entry) => entry.key));
@@ -115,6 +155,7 @@
       if (error.name === "AbortError") return;
       entries = [];
       errorMessage.textContent = error.message;
+      showFieldErrors(error.fields, error.message);
       showState("error");
       updateSelection();
     }
@@ -221,11 +262,15 @@
         badge.textContent = treatment;
         badges.append(badge);
       }
-      body.append(heading, metadata, badges);
-      tile.append(checkbox, state, art, body);
+      // The check box and its state pill sit under the art, so they never cover the card name.
+      const stateRow = document.createElement("span");
+      stateRow.className = "preview-card-state-row";
+      stateRow.append(checkbox, state);
+      body.append(stateRow, heading, metadata, badges);
+      tile.append(art, body);
       cardGrid.append(tile);
     }
-    visibleCount.textContent = `${visible.length} visible of ${entries.length}`;
+    visibleCount.textContent = `Showing ${visible.length} of ${entries.length}`;
   }
 
   function updateSelection() {
@@ -235,6 +280,7 @@
       ? `${selected.length} of ${entries.length} selected`
       : setSelect.value ? "No cards selected" : "Choose a set";
     submitButton.disabled = selected.length === 0;
+    if (!selectedPreview) return;
     selectedPreview.replaceChildren();
     for (const entry of selected.slice(0, 8)) {
       const item = document.createElement("span");

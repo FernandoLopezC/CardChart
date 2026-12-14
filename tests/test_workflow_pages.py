@@ -189,7 +189,38 @@ class WorkflowPageTests(unittest.TestCase):
         self.assertIn("data-file-name", html)
         self.assertIn("Accepted format: .csv", html)
 
+    def test_upload_error_is_shown_at_the_file_field(self):
+        response = self.client.post("/upload", data={"csv_file": (io.BytesIO(b"Name,Qty\nTest,1\n"), "wrong.csv")})
+        self.assertEqual(response.status_code, 200)
+        page = parse(response.text)
+        self.assert_structure(page, "Upload", ["Upload", "Imported"])
+        field = next(control for control in page.controls if control.get("name") == "csv_file")
+        self.assertEqual(field.get("aria-invalid"), "true")
+        self.assertIn("csv_file-error", field.get("aria-describedby", "").split())
+        self.assertRegex(response.text, r'class="field-error" id="csv_file-error">.*Missing CSV headers: Card Scryfall ID')
+        # The hint lists the same header names the error uses; no toast repeats the message.
+        self.assertIn("<code>Card Scryfall ID</code>", response.text)
+        self.assertNotIn("data-toast-region", response.text)
+
     # Reconcile -----------------------------------------------------------------------
+    def test_reconcile_upload_error_is_shown_at_its_field_and_keeps_the_choices(self):
+        response = self.client.post("/reconcile", data={
+            "csrf_token": self.csrf, "source": "ebay", "kind": "disposal", "observed_on": "2026-01-01",
+            "csv_file": (io.BytesIO(b"Name,Qty\nTest Card,1\n"), "sales.csv"),
+        })
+        self.assertEqual(response.status_code, 200)
+        page = parse(response.text)
+        self.assert_structure(page, "Upload", ["Upload", "Map columns", "Review", "Applied"])
+        self.assertIn('id="form-error-summary" role="alert"', response.text)
+        basis = [control for control in page.controls if control.get("name") == "basis"]
+        self.assertTrue(basis and all(control.get("aria-invalid") == "true" for control in basis))
+        self.assertIn('id="form-error-field"', response.text)
+        self.assertIn("Choose whether these disposals are already removed", response.text)
+        # The submitted choices stay selected, so the basis question the message refers to is visible.
+        self.assertRegex(response.text, r'value="disposal" checked')
+        self.assertRegex(response.text, r'<option value="ebay" selected>')
+        self.assertNotIn("data-toast-region", response.text)
+
     def test_reconcile_upload_page_posts_every_field_the_route_reads(self):
         html, page = self.page("/reconcile")
         self.assert_structure(page, "Upload", ["Upload", "Map columns", "Review", "Applied"])
@@ -220,6 +251,17 @@ class WorkflowPageTests(unittest.TestCase):
         self.assertEqual(names, expected)
         self.assertIn("collectr-snapshot-with-a-long-file-name.csv", html)
 
+    def test_mapping_error_is_shown_at_the_quantity_column(self):
+        batch = self.upload()
+        response = self.client.post(f"/reconcile/{batch}/map", data={"csrf_token": self.csrf, "name": "Name"})
+        self.assertEqual(response.status_code, 200)
+        page = parse(response.text)
+        self.assert_structure(page, "Map columns", ["Upload", "Map columns", "Review", "Applied"])
+        quantity = next(control for control in page.controls if control.get("name") == "quantity")
+        self.assertEqual(quantity.get("aria-invalid"), "true")
+        self.assertEqual(quantity.get("aria-describedby"), "form-error-field")
+        self.assertIn('id="form-error-summary" role="alert"', response.text)
+
     def test_review_page_keeps_row_fields_and_shows_new_printing_thumbnail(self):
         batch = self.upload()
         with patch("cardchart.reconciliation.load_bulk_lookup", return_value=self.bulk_lookup()):
@@ -238,6 +280,8 @@ class WorkflowPageTests(unittest.TestCase):
         thumbnails = [image for image in page.images if "review-thumb" in image.get("class", "")]
         self.assertEqual([image["src"] for image in thumbnails], ["https://cards.example/new.jpg"])
         self.assertIn("data-apply-count", html)
+        self.assertIn("data-apply-button", html)
+        self.assertIn('name="confirmed"', html)
         self.assertIn("Applying sets each selected printing", html)
         for label in ("CSV row", "Inventory printing", "Current", "CSV quantity", "Proposed", "Review note"):
             self.assertIn(f'data-label="{label}"', html)
@@ -256,10 +300,12 @@ class WorkflowPageTests(unittest.TestCase):
         self.assertIn("Reconciliation saved", applied.text)
         page = parse(applied.text)
         self.assert_structure(page, "Applied", ["Upload", "Map columns", "Review", "Applied"])
-        # One confirmation only: the flash message, not a second notice repeating it.
-        self.assertEqual(applied.text.count("Selected rows recorded."), 1)
+        # One confirmation only: the applied page itself, with no toast repeating it.
+        self.assertEqual(applied.text.count("Your inventory and linked goal quantities are up to date."), 1)
+        self.assertNotIn("Selected rows recorded.", applied.text)
         self.assertNotIn("This reconciliation has been applied", applied.text)
-        self.assertIn('data-toast-region', applied.text)
+        self.assertNotIn('data-toast-region', applied.text)
+        self.assertIn("data-reconcile-applied", applied.text)
 
     # Add goal ------------------------------------------------------------------------
     def goal_patches(self):
@@ -290,6 +336,29 @@ class WorkflowPageTests(unittest.TestCase):
         self.assertNotRegex(html, r'id="preview-empty"[^>]*\shidden')
         self.assertIn('id="selection-count"', html)
         self.assertIn('id="preview-error-message"', html)
+
+    def test_new_goal_errors_are_shown_at_their_fields(self):
+        first, second, third = self.goal_patches()
+        with first, second, third:
+            response = self.client.post("/goals/new", data={
+                "slug": "range-goal", "title": "Range Goal", "description": "A goal.", "set_code": "tst",
+                "language": "en", "collector_from": "50", "collector_to": "1",
+            })
+            preview = self.client.get("/goals/new/preview?set_code=tst&language=en&collector_from=50&collector_to=1")
+        self.assertEqual(response.status_code, 200)
+        page = parse(response.text)
+        self.assert_structure(page, "Choose cards", ["Choose cards", "Review", "Activate"])
+        for name in ("collector_from", "collector_to"):
+            control = next(control for control in page.controls if control.get("name") == name)
+            self.assertEqual(control.get("aria-invalid"), "true")
+            self.assertEqual(control.get("aria-describedby"), "collector-error")
+        self.assertRegex(response.text, r'id="collector-error" data-field-error="collector_from collector_to">')
+        self.assertIn('id="goal-form-error" role="alert"', response.text)
+        self.assertRegex(response.text, r'<details class="details advanced-goal-options" open>')
+        self.assertNotIn("data-toast-region", response.text)
+        # The live preview names the same fields, so the page can mark them too.
+        self.assertEqual(preview.status_code, 400)
+        self.assertEqual(preview.get_json()["fields"], ["collector_from", "collector_to"])
 
     def test_goal_review_and_ownership_editor_keep_their_fields(self):
         first, second, third = self.goal_patches()
@@ -322,7 +391,9 @@ class WorkflowPageTests(unittest.TestCase):
         names = self.form_names(page, path)
         self.assertEqual(names, {"csrf_token", "printing_id", "status", "version", "card_id", "quantity", "acquired_at", "notes"})
         self.assertIn('type="radio" name="version"', html)
-        self.assertIn("Saving Missing removes all ownership links", html)
+        # The edit page and the goal inspector share one Save label and one consequence message.
+        self.assertIn("Saving as Missing removes this card from your owned count for this goal.", html)
+        self.assertIn("Save ownership", html)
         self.assertNotIn(" ? ", html)
 
 

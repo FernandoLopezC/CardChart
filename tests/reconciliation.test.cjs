@@ -4,7 +4,7 @@ const {test} = require("node:test");
 const assert = require("node:assert/strict");
 const script = readFileSync("cardchart/static/reconciliation.js", "utf8");
 
-function preview(kind, basis, inputs, {applyCount = null} = {}) {
+function preview(kind, basis, inputs, {applyCount = null, applyButton = null, confirmed = null} = {}) {
   const rows = inputs.map(({checked = true, disabled = false, quantity = 2, current = 5, id = "1", total}) => {
     const proposed = {textContent: ""};
     const currentCell = {textContent: ""};
@@ -20,7 +20,7 @@ function preview(kind, basis, inputs, {applyCount = null} = {}) {
   const form = {
     dataset: {kind, basis},
     querySelectorAll: () => rows,
-    querySelector: (selector) => (selector === "[data-apply-count]" ? applyCount : null),
+    querySelector: (selector) => ({"[data-apply-count]": applyCount, "[data-apply-button]": applyButton, 'input[name="confirmed"]': confirmed}[selector] ?? null),
     addEventListener(name, fn) { listeners[name] = fn; },
   };
   runInNewContext(script, {document: {querySelector: () => form, querySelectorAll: () => []}});
@@ -44,10 +44,10 @@ test("snapshots preview entered absolute totals and overselling is explicit", ()
 test("the apply summary counts selected rows and skips disabled duplicates", () => {
   const applyCount = {dataset: {total: "2"}, textContent: ""};
   const result = preview("disposal", "unreflected", [{checked: false}, {checked: true}, {checked: true, disabled: true}], {applyCount});
-  assert.equal(applyCount.textContent, "1 of 2 rows selected.");
+  assert.equal(applyCount.textContent, "1 of 2 rows selected");
   result.rows[0].querySelector('input[type="checkbox"]').checked = true;
   result.listeners.change();
-  assert.equal(applyCount.textContent, "2 of 2 rows selected.");
+  assert.equal(applyCount.textContent, "2 of 2 rows selected");
 });
 
 test("a file picker shows the chosen file name and resets when cleared", () => {
@@ -70,31 +70,35 @@ test("a file picker shows the chosen file name and resets when cleared", () => {
   assert.ok(!classes.has("has-file"));
 });
 
-test("the full printing label shows under its select only when the select cuts it off", () => {
-  // 8px per character; a 400px select with 48px of padding shows 44 characters.
-  const run = (label, {width = 400, styles = true} = {}) => {
-    const full = {textContent: "", hidden: true};
+test("Apply stays disabled until the confirmation is ticked and at least one row is selected", () => {
+  const applyButton = {disabled: false};
+  const confirmed = {checked: false};
+  const result = preview("snapshot", "", [{checked: false, total: 3}], {applyButton, confirmed});
+  assert.equal(applyButton.disabled, true, "nothing selected, nothing confirmed");
+  result.rows[0].querySelector('input[type="checkbox"]').checked = true;
+  result.listeners.change();
+  assert.equal(applyButton.disabled, true, "a row is selected but the confirmation is not ticked");
+  confirmed.checked = true;
+  result.listeners.change();
+  assert.equal(applyButton.disabled, false, "confirmed with a selected row");
+  result.rows[0].querySelector('input[type="checkbox"]').checked = false;
+  result.listeners.change();
+  assert.equal(applyButton.disabled, true, "confirmed but no row selected");
+});
+
+test("the printing select carries its full label as a tooltip, and none for a new printing", () => {
+  const run = (value, label) => {
+    const select = {value, title: "stale", selectedOptions: [{textContent: ` ${label} `, dataset: {quantity: "1"}}]};
     const controls = {
-      'input[type="checkbox"]': {checked: false, disabled: false},
-      select: {value: "7", clientWidth: width, selectedOptions: [{textContent: label, dataset: {quantity: "1"}}]},
-      'input[type="number"]': null,
-      "[data-current]": {textContent: ""}, "[data-proposed]": {textContent: ""}, "[data-printing-full]": full,
+      'input[type="checkbox"]': {checked: false, disabled: false}, select, 'input[type="number"]': null,
+      "[data-current]": {textContent: ""}, "[data-proposed]": {textContent: ""},
     };
     const row = {dataset: {quantity: "1", newIdentity: ""}, querySelector: (selector) => controls[selector]};
     const form = {dataset: {kind: "snapshot", basis: ""}, querySelectorAll: () => [row], querySelector: () => null, addEventListener() {}};
-    const canvas = {getContext: () => ({font: "", measureText: (text) => ({width: text.length * 8})})};
-    const context = {document: {querySelector: () => form, querySelectorAll: () => [], createElement: () => canvas}};
-    if (styles) context.getComputedStyle = () => ({font: "14px sans-serif", paddingLeft: "12px", paddingRight: "36px"});
-    runInNewContext(script, context);
-    return full;
+    runInNewContext(script, {document: {querySelector: () => form, querySelectorAll: () => []}});
+    return select.title;
   };
   const long = "Sheoldred, the Apocalypse · DMU #107 · Non-foil · Qty 1";
-  const cut = run(long);
-  assert.equal(cut.hidden, false);
-  assert.equal(cut.textContent, long);
-  const short = run("The One Ring · LTR #246 · Foil · Qty 1");
-  assert.equal(short.hidden, true);
-  assert.equal(short.textContent, "");
-  assert.equal(run(long, {width: 600}).hidden, true, "a wide select shows the whole label");
-  assert.equal(run(long, {styles: false}).hidden, true, "nothing extra without layout information");
+  assert.equal(run("7", long), long);
+  assert.equal(run("", "New printing from saved Scryfall card data"), "");
 });

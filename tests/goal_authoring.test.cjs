@@ -28,15 +28,23 @@ class Element {
   append(...children) { this.children.push(...children); }
   setAttribute(name, value) { this.attributes[name] = value; }
   getAttribute(name) { return this.attributes[name]; }
+  removeAttribute(name) { delete this.attributes[name]; }
 }
 
 const STATES = ["#preview-empty", "#preview-loading", "#preview-error", "#preview-results"];
 const visibleStates = (elements) => STATES.filter((selector) => !elements[selector].hidden);
-const findChild = (element, predicate) => element.children.find(
-  (child) => typeof child === "object" && predicate(child),
-);
+// Depth-first search through appended children (tiles nest the check box under the art).
+const findChild = (element, predicate) => {
+  for (const child of element.children) {
+    if (typeof child !== "object") continue;
+    if (predicate(child)) return child;
+    const nested = findChild(child, predicate);
+    if (nested) return nested;
+  }
+  return undefined;
+};
 
-async function mount(initial, responses, {fetchImpl} = {}) {
+async function mount(initial, responses, {fetchImpl, extra = {}} = {}) {
   const elements = Object.fromEntries([
     "#set-search", "#set-code", "#goal-language", "#collector-from",
     "#collector-to", "#metadata-filters", "#selected-entry-keys",
@@ -46,6 +54,7 @@ async function mount(initial, responses, {fetchImpl} = {}) {
     "#visible-count", "#select-visible", "#deselect-visible",
     "#toggle-selected-only", "#preview-error-message",
   ].map((selector) => [selector, new Element()]));
+  Object.assign(elements, extra);
   elements["#set-code"].value = "tst";
   elements["#set-code"].options = [new Element("")];
   elements["#goal-language"].value = "en";
@@ -174,6 +183,45 @@ test("treatment chips are pressed buttons that filter the gallery", async () => 
   chips[1].listeners.click();
   assert.equal(chips[1].getAttribute("aria-pressed"), "false");
   assert.equal(elements["#preview-card-grid"].children.length, 1);
-  assert.equal(elements["#visible-count"].textContent, "1 visible of 2");
+  assert.equal(elements["#visible-count"].textContent, "Showing 1 of 2");
   assert.deepEqual(JSON.parse(elements["#selected-entry-keys"].value), ["a", "b"]);
+});
+
+test("loading cards says so in the footer instead of asking for a set", async () => {
+  const {elements} = await mount("", [], {fetchImpl: () => new Promise(() => {})});
+  assert.equal(elements["#selection-count"].textContent, "Loading cards…");
+});
+
+test("a preview error about the collector range is shown at both range fields", async () => {
+  const from = new Element("50");
+  const to = new Element("1");
+  to.setAttribute("aria-describedby", "collector-hint");
+  const error = Object.assign(new Element(), {id: "collector-error", hidden: true});
+  const text = new Element();
+  error.querySelector = () => text;
+  const message = "Collector number from cannot exceed collector number to.";
+  const responses = [{ok: false, json: async () => ({error: message, fields: ["collector_from", "collector_to"]})},
+    {ok: true, json: async () => payload("a")}];
+  let call = 0;
+  const {elements} = await mount("", [], {
+    fetchImpl: async () => responses[call++],
+    extra: {
+      '[name="collector_from"]': from, '[name="collector_to"]': to,
+      '[data-field-error~="collector_from"]': error, '[data-field-error~="collector_to"]': error,
+    },
+  });
+  assert.deepEqual(visibleStates(elements), ["#preview-error"]);
+  assert.equal(from.getAttribute("aria-invalid"), "true");
+  assert.equal(to.getAttribute("aria-invalid"), "true");
+  assert.equal(from.getAttribute("aria-describedby"), "collector-error");
+  assert.equal(to.getAttribute("aria-describedby"), "collector-error collector-hint");
+  assert.equal(error.hidden, false);
+  assert.equal(text.textContent, message);
+
+  // A corrected range loads the gallery and clears the field errors.
+  await elements["#set-code"].listeners.change();
+  assert.deepEqual(visibleStates(elements), ["#preview-results"]);
+  assert.equal(from.getAttribute("aria-invalid"), undefined);
+  assert.equal(to.getAttribute("aria-describedby"), "collector-hint");
+  assert.equal(error.hidden, true);
 });

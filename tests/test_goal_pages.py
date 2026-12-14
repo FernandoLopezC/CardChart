@@ -110,12 +110,15 @@ class GoalPageTests(unittest.TestCase):
             chips = {re.search(r"filter=(\w+)", chip["href"]).group(1): chip for chip in page.select("nav.goal-chips a.chip")}
             self.assertEqual(set(chips), {"all", "missing", "owned", "drops"})
             self.assertIsNone(chips["drops"].select_one("[data-chip-count]"), "no comparison yet, so no count")
-            count = int(chips[selected].select_one("[data-chip-count]").get_text())
             shown = int(page.select_one(".goal-page-info").get_text().split()[0])
-            self.assertEqual(count, shown, selected)
+            if selected == "all":
+                self.assertIsNone(chips[selected].select_one("[data-chip-count]"), "the All chip carries no count")
+            else:
+                self.assertEqual(int(chips[selected].select_one("[data-chip-count]").get_text()), shown, selected)
             self.assertEqual(chips[selected].get("aria-current"), "page")
-        counts = [int(self.soup(f"/goals/{SOA}").select_one(f'nav.goal-chips a[href*="filter={value}"] [data-chip-count]').get_text()) for value in ("all", "missing", "owned")]
-        self.assertEqual(counts, [65, 62, 3])
+        counts = [int(self.soup(f"/goals/{SOA}").select_one(f'nav.goal-chips a[href*="filter={value}"] [data-chip-count]').get_text()) for value in ("missing", "owned")]
+        self.assertEqual(counts, [62, 3])
+        self.assertEqual(self.soup(f"/goals/{SOA}").select_one(".goal-page-info").get_text().split()[0], "65")
 
     def test_binder_keeps_nine_manifest_pockets_and_marks_non_matching_ones(self):
         self.own(HOC, [9, 11, 17])
@@ -175,9 +178,10 @@ class GoalPageTests(unittest.TestCase):
         self.assertEqual(set(fields), QUICK_FIELDS)
         self.assertEqual((fields["filter"]["value"], fields["page"]["value"], fields["view"]["value"]), ("missing", "1", "binder"))
         save = dialog.select_one(f'.inspector-foot button[type=submit][form="quick-{ids[2]}"]')
-        self.assertEqual(save.get_text(strip=True), "Save")
+        self.assertEqual(save.get_text(strip=True), "Save ownership")
         note = dialog.select_one(".inspector-foot .inspector-note").get_text(" ", strip=True)
-        self.assertIn("Saving Missing removes all ownership links", note)
+        self.assertIn("Saving as Missing removes this card from your owned count", note)
+        self.assertIn("Your collection is not changed.", note)
         self.assertEqual(len(dialog.select("[data-market-link]")), 1)
         self.assertEqual(len([a for a in dialog.select("a") if "Cardmarket" in a.get_text()]), 1)
 
@@ -248,7 +252,8 @@ class GoalPriceDropPageTests(unittest.TestCase):
         self.assertEqual([tile["id"] for tile in tiles], [f"card-{self.card.id}"])
         self.assertEqual(tiles[0].select_one(".goal-drop-flag").get_text(" ", strip=True), "Down £5.00 (25.0%)")
         drop = tiles[0].select_one("dialog .goal-price-drop").get_text(" ", strip=True)
-        self.assertIn(f"{self.foil.label} down £5.00 (25.0%)", drop)
+        self.assertIn(f"{self.foil.label.removesuffix(' (special)')}: down £5.00 (25.0%)", drop)
+        self.assertEqual(tiles[0].select_one("dialog [data-drop-panel] [data-drop-version]")["data-drop-version"], self.foil.key)
         self.assertIn("≈ £20.00 → ≈ £15.00 per copy", drop)
         chip = page.select_one('nav.goal-chips a[href*="filter=drops"] [data-chip-count]')
         self.assertEqual(chip.get_text(), "1")

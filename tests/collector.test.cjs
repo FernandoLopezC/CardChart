@@ -163,3 +163,42 @@ test('toasts reveal a dismiss button that removes the message and keeps focus on
  assert.equal(region.removed,true, 'the empty region is removed');
  assert.deepEqual({...main.focusOptions},{preventScroll:true});
 });
+
+function inspectorFixture() {
+ const button = new Element(), dialog = new Element(), close = new Element(), select = new Element(), price = new Element(), link = new Element();
+ const status = new Element(), consequence = new Element(), panel = new Element();
+ const drops = [Object.assign(new Element(), {dataset:{dropVersion:'nonfoil'}}), Object.assign(new Element(), {dataset:{dropVersion:'foil'}})];
+ panel.querySelectorAll = s => s === '[data-drop-version]' ? drops : [];
+ const lines = [Object.assign(new Element(), {dataset:{consequenceFor:'missing'}}), Object.assign(new Element(), {dataset:{consequenceFor:'owned'}})];
+ consequence.querySelectorAll = s => s === '[data-consequence-for]' ? lines : [];
+ button.dataset.openDialog = 'one';
+ dialog.querySelector = s => ({'[data-close-dialog]':close,'[data-version]':select,'[data-price]':price,'[data-market-link]':link,
+  '[data-drop-panel]':panel,'[data-consequence]':consequence,'[data-status]':status})[s];
+ select.value = 'nonfoil'; select.selectedOptions = [{dataset:{}}];
+ status.value = 'missing';
+ runInNewContext(readFileSync('cardchart/static/collector.js','utf8'), {document:{querySelectorAll:s=>s === "[data-open-dialog]" ? [button] : [],getElementById:()=>dialog}});
+ return {select, status, consequence, lines, panel, drops};
+}
+
+test('the price-drop panel shows only the selected version and hides when it has no drop', () => {
+ const {select, panel, drops} = inspectorFixture();
+ assert.deepEqual(drops.map(d => d.hidden), [false, true]);
+ assert.equal(panel.hidden, false);
+ select.value = 'foil'; select.listeners.change();
+ assert.deepEqual(drops.map(d => d.hidden), [true, false]);
+ select.value = 'surge'; select.listeners.change();
+ assert.equal(panel.hidden, true, 'a version without a recorded drop hides the panel');
+});
+
+test('the save consequence appears only after a change and explains the chosen status', () => {
+ const {select, status, consequence, lines} = inspectorFixture();
+ assert.equal(consequence.hidden, true, 'nothing changed yet');
+ status.value = 'owned'; status.listeners.change();
+ assert.equal(consequence.hidden, false);
+ assert.deepEqual(lines.map(l => l.hidden), [true, false]);
+ status.value = 'missing'; status.listeners.change();
+ assert.deepEqual(lines.map(l => l.hidden), [false, true]);
+ const fresh = inspectorFixture();
+ fresh.select.value = 'foil'; fresh.select.listeners.change();
+ assert.equal(fresh.consequence.hidden, false, 'a version change also shows it');
+});
