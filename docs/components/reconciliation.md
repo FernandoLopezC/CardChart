@@ -92,6 +92,11 @@ with a summary at the top (`error` context from `form_error()` with
 `UPLOAD_ERROR_FIELDS` / `MAPPING_ERROR_FIELDS` in
 [reconciliation_routes.py](../../cardchart/reconciliation_routes.py)); the form
 keeps the submitted values. Review errors and a printing-match update still flash.
+Step 1's button reads **Map columns**. The mapping and review pages have a back
+link to Reconcile above the stepper. The review table uses the stacked layout
+at widths up to 1180px (`max-width: 1180px`); the printing select and review note span the card
+(`stack-cell-full`). On phones, history rows show date, source and type as one
+summary line.
 A successful apply does not flash; the applied page confirms it. The script keeps
 **Apply selected rows** disabled until the confirmation box is ticked and a row is
 selected. Without scripts it stays enabled; the server check is unchanged.

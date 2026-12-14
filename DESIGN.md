@@ -56,9 +56,31 @@ Shared rules in the implementation:
 - Narrow pages (`.page-narrow`) are left-aligned; a child opts out with
   `.page-wide`.
 - Validation errors show at the field (`.field-error`, `aria-invalid`), with a
-  summary at the top of the form where a form has several fields.
-- Sticky action bars (`.action-bar`) are opaque.
-- The phone shell with bottom navigation applies below 900px.
+  summary at the top of the upload, reconcile and new-goal forms.
+- Separated facts use one component that never starts or ends a line with a
+  separator: `ui.sep_list(items, cls, wrap)` (`.sep-list`, `.sep-item`) inline,
+  and `.dot-facts` / `.dot-list` / `.dot-item` for block lists.
+- Stacked tables (`.stack-table`, at 720px and below) share one row rule: a fixed
+  label column from `data-label`, left-aligned values including numbers, and no
+  page-level cell widths. A cell without `data-label` spans the row;
+  `td.stack-cell-full` puts the label above a full-width value; `.stack-hide`
+  hides a repeated sub-line. The reconcile review table stacks up to 1180px.
+- Sticky action bars (`.action-bar`) are opaque. The status never wraps inside
+  itself; when status and actions do not fit, the actions wrap to a full-width
+  second row. Below 900px the bar sits flush on the bottom navigation, and the
+  strip under it is painted with `--action-bar-backdrop` (the panel surface
+  inside a `.panel`).
+- At 200% text, no page is wider than the screen. Grids use rem-based minimum
+  tracks, such as `minmax(min(100%, 9rem), 1fr)`, so they drop to one column.
+- A card or version without a guide price reads "No guide price" (the `ui.gbp`
+  default). A total that cannot be computed reads "Value unavailable".
+- The phone shell with bottom navigation, and phone control heights (`--control-h`
+  2.75rem), apply below 900px.
+- Page ledes are at most 60ch wide.
+- The phone Collection "Filters" badge counts only filters inside the panel.
+- Chart: the plot is the one `svg[role=img]`. Intermediate date ticks drop, then
+  end dates shorten, when they do not fit. The readout change carries the same
+  direction icon as `ui.delta`.
 
 On 8 November 2026 the user requested PP Scheduling's design guidance, preferred
 the supplied Collectr phone screenshots to the first CardChart mockup, and made
@@ -173,7 +195,7 @@ totals. Keep estimate labels, meaningful freshness warnings and priced coverage
 visible. Put detailed source/FX dates and identifiers in the price inspector.
 
 Every GBP amount derived from guide prices is an estimate and shows "≈". Render it
-with `ui.gbp(amount, unavailable='Unavailable')`; do not write "≈" by hand.
+with `ui.gbp(amount, unavailable='No guide price')`; do not write "≈" by hand.
 Exceptions: signed changes (`ui.delta`), chart axis ticks, percentages, EUR source
 prices and observed archive listing prices.
 

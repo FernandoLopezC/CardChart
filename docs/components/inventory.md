@@ -22,6 +22,9 @@ Links omit default values, and every control keeps the other parameters.
 The sort and set selects submit on change (`data-auto-submit`); a `<noscript>`
 Apply button submits without scripts. The filter panel starts closed on phones.
 The results line appears only when a search or filter is active or on page 2+.
+The phone Filters badge counts only filters inside the panel, not the search.
+Phone list rows label "Line value" (with the copy count) and "Since added", and
+show the unit price for multi-copy lines.
 Card detail holdings columns are Added, Copies held, Guide value when added,
 Guide value now and Change.
 Collection totals keep full-inventory scope; `matching_total` covers the lines
@@ -73,9 +76,11 @@ conversion; inventory route helpers own search, sort, pagination and inventory t
 
 `import_cards` decodes UTF-8 with BOM support, requires headers, materializes rows,
 loads the bulk lookup, upserts each row, links matching goal printings, then commits.
-The upload route rolls back on exceptions and shows the error at the file field
-(`upload_error`, with `required_headers` from `REQUIRED_HEADERS`) instead of a
-flash; a missing file is also shown there. Quantities are replaced by imported
+The upload route rolls back on exceptions and re-renders `upload.html` with
+`upload_error` and `required_headers` (from `REQUIRED_HEADERS`). A POST with no
+file also re-renders the page (status 200, no flash, no redirect) with
+`upload_missing`. The page shows one summary and one error at the file field.
+Required headers render as a list of chips. Quantities are replaced by imported
 values, not incremented. Metadata failure can still import CSV details with warnings;
 goal matching requires a canonical ID returned by enrichment.
 

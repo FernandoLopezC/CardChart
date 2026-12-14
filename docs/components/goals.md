@@ -45,8 +45,11 @@ cover the full goal. Stale guides show the shared `ui.stale_banner`. Filter chip
 appears only when a comparison is ready. Cards view filters the list and shows 20
 entries per page; each tile shows set code, collector number and a neutral finish
 badge for the shown version. Binder view keeps nine manifest pockets per page,
-highlights matching pockets in place and shows each pocket's guide price; pocket
-numbers are visually hidden. Pagination names its destination ("Previous: page 2")
+highlights matching pockets in place and fades filtered-out pockets as a whole; it
+shows each pocket's guide price, and pocket numbers are visually hidden. An empty
+filter has its own title ("No missing cards in this goal", "No owned cards in this
+goal", "No price drops in this goal"). One disclosure, "How guide prices and price
+drops work", holds the source, rate and drop rules. Pagination names its destination ("Previous: page 2")
 and keeps `view` and `filter`. The view switch keeps `filter` and passes `focus`
 for the first card shown.
 
@@ -55,10 +58,17 @@ focuses the title. The **Save ownership** button (the editor uses the same label
 sits in a fixed footer outside the form and attaches with `form="quick-<id>"`;
 `collector.js` disables it while saving. With scripts, the price-drop panel shows
 only the selected version's drop, and the consequence note appears after the
-status or version changes. Without scripts both stay fully visible. Quick-save
+status or version changes. The finish badge (`data-finish-badge`) and the
+`SET · #number` identity line (`data-identity`) follow the selected version from
+its option's `data-finish` and `data-identity`. Without scripts all drops and both
+consequences stay visible. Quick-save
 redirects to the same `view`, `filter` and `page` with the `#card-<id>` anchor.
 For a missing card, tiles, pockets and the inspector show the first listed
 version's price; see [remaining tasks](../remaining-tasks.md).
+
+**Goal review.** Each card's name, treatment note and version labels sit in a
+closed "Edit name, treatment and labels" disclosure. A shared `invalid` listener
+in `collector.js` opens a closed disclosure that holds an invalid field.
 
 **New goal.** POST validation errors pass `form_error` (`message`, `fields`) to
 `new_goal.html`, which shows them at the named fields and in a summary. A preview
