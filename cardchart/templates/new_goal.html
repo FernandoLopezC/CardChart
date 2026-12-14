@@ -1,31 +1,32 @@
 {% extends "base.html" %}
 {% import "_ui.html" as ui with context %}
 {% block title %}Add goal · CardChart{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='workflows.css') }}"><script defer src="{{ url_for('static', filename='goal_authoring.js') }}"></script>{% endblock %}
 {% block content %}
-<script defer src="{{ url_for('static', filename='goal_authoring.js') }}"></script>
-<header class="page-header">
+<header class="page-header workflow-header">
   <div class="page-header-main">
     <a class="back-link" href="{{ url_for('main.goals') }}">{{ ui.icon('chevron-left') }}Goals</a>
-    <ol class="stepper" aria-label="Add goal progress">
-      <li class="step" aria-current="step"><span class="step-marker">1</span>Choose cards</li>
-      <li class="step"><span class="step-marker">2</span>Review and activate</li>
+    <ol class="stepper workflow-stepper" aria-label="Add goal progress">
+      <li class="step" aria-current="step"><span class="step-marker">1</span><span class="step-label">Choose cards</span></li>
+      <li class="step"><span class="step-marker">2</span><span class="step-label">Review</span></li>
+      <li class="step"><span class="step-marker">3</span><span class="step-label">Activate</span></li>
     </ol>
     <h1 class="page-title">Choose the cards</h1>
-    <p class="page-lede">Pick a set, explore its treatments, and review your selection live. Nothing becomes active until the next step.</p>
+    <p class="page-lede">Pick a set, explore its treatments and choose the cards for your goal. Nothing becomes active until the next step.</p>
   </div>
 </header>
 
-<section class="panel bulk-status" aria-label="Scryfall bulk data">
+<section class="bulk-status" aria-labelledby="bulk-title">
   <div class="bulk-status-text">
-    <strong>Scryfall bulk data</strong>
+    <h2 class="bulk-status-title" id="bulk-title">Scryfall card data</h2>
     {% if bulk_available %}
-      <span>{{ ui.badge('Ready', 'accent', 'check-circle') }}{% if bulk_metadata and bulk_metadata.updated_at %} Updated {{ bulk_metadata.updated_at|shortdate }}{% endif %}</span>
+      <p>{{ ui.badge('Ready', 'accent', 'check-circle') }}{% if bulk_metadata and bulk_metadata.updated_at %}<span>Updated {{ bulk_metadata.updated_at|shortdate }}</span>{% endif %}</p>
     {% else %}
-      <span>{{ ui.badge('Not downloaded yet', 'warn', 'warning') }}</span>
+      <p>{{ ui.badge('Not downloaded yet', 'warn', 'warning') }}<span>Download it to list sets and cards.</span></p>
     {% endif %}
   </div>
   <form method="post" action="{{ url_for('main.refresh_goal_bulk') }}">
-    <button class="btn btn-secondary" type="submit" data-pending-label="Downloading…">{{ ui.icon('refresh') }}<span class="btn-label">{% if bulk_available %}Refresh bulk data{% else %}Download bulk data{% endif %}</span></button>
+    <button class="btn {% if bulk_available %}btn-quiet{% else %}btn-primary{% endif %}" type="submit" data-pending-label="Downloading…">{{ ui.icon('refresh') }}<span class="btn-label">{% if bulk_available %}Refresh bulk data{% else %}Download bulk data{% endif %}</span></button>
   </form>
 </section>
 
@@ -34,67 +35,80 @@
     <section class="panel builder-controls" aria-labelledby="details-title">
       <div class="form-stack">
         <h2 class="panel-title" id="details-title">Goal details</h2>
-        <label class="field"><span class="field-label">Goal title</span>
-          <input name="title" required value="{{ form_values.get('title', '') }}" placeholder="Spider-Man source material">
-        </label>
-        <label class="field"><span class="field-label">Stable slug</span>
-          <input name="slug" required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" value="{{ form_values.get('slug', '') }}" placeholder="spider-man-source-material">
-          <span class="field-hint">Lowercase letters, numbers, and hyphens.</span>
-        </label>
-        <label class="field"><span class="field-label">Description</span>
-          <textarea name="description" required placeholder="The complete source-material treatment.">{{ form_values.get('description', '') }}</textarea>
-        </label>
+        <div class="field">
+          <label class="field-label" for="goal-title">Goal title <span class="field-flag">Required</span></label>
+          <input id="goal-title" name="title" required value="{{ form_values.get('title', '') }}" placeholder="Spider-Man source material">
+        </div>
+        <div class="field">
+          <label class="field-label" for="goal-slug">Short name for the web address <span class="field-flag">Required</span></label>
+          <input id="goal-slug" name="slug" required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" value="{{ form_values.get('slug', '') }}" placeholder="spider-man-source-material" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="goal-slug-hint">
+          <p class="field-hint" id="goal-slug-hint">Lowercase letters, numbers and single hyphens only. It cannot change after the goal is created.</p>
+        </div>
+        <div class="field">
+          <label class="field-label" for="goal-description">Description <span class="field-flag">Required</span></label>
+          <textarea id="goal-description" name="description" required placeholder="The complete source-material treatment.">{{ form_values.get('description', '') }}</textarea>
+        </div>
       </div>
 
       <div class="form-stack">
         <h2 class="panel-title">Card source</h2>
-        <label class="field"><span class="field-label">Find a set</span>
-          <span class="search-field">{{ ui.icon('search') }}<input id="set-search" type="search" autocomplete="off" placeholder="Search set names or codes"></span>
-        </label>
-        <label class="field"><span class="field-label">Set</span>
-          <select id="set-code" name="set_code" required {% if not bulk_available %}disabled{% endif %}>
+        <div class="field">
+          <label class="field-label" for="set-search">Find a set <span class="field-flag">Optional</span></label>
+          <span class="search-field">{{ ui.icon('search') }}<input id="set-search" type="search" autocomplete="off" placeholder="Search set names or codes" aria-describedby="set-search-hint"></span>
+          <p class="field-hint" id="set-search-hint">Narrows the set list below.</p>
+        </div>
+        <div class="field">
+          <label class="field-label" for="set-code">Set <span class="field-flag">Required</span></label>
+          <select id="set-code" name="set_code" required {% if not bulk_available %}disabled aria-describedby="set-code-hint"{% endif %}>
             <option value="">Choose a set…</option>
             {% for set_item in set_catalog %}
               <option value="{{ set_item.code }}" data-search="{{ set_item.name|lower }} {{ set_item.code|lower }}" {% if form_values.get('set_code') == set_item.code %}selected{% endif %}>{{ set_item.name }} ({{ set_item.code|upper }}) · {{ set_item.card_count }} cards</option>
             {% endfor %}
           </select>
-        </label>
-        <label class="field"><span class="field-label">Language</span>
+          {% if not bulk_available %}<p class="field-hint" id="set-code-hint">Download the Scryfall card data first.</p>{% endif %}
+        </div>
+        <div class="field">
+          <label class="field-label" for="goal-language">Language <span class="field-flag">Required</span></label>
           <select id="goal-language" name="language" required>
             {% for code, label in [('en', 'English'), ('ja', 'Japanese'), ('de', 'German'), ('fr', 'French'), ('it', 'Italian'), ('es', 'Spanish'), ('pt', 'Portuguese'), ('ko', 'Korean'), ('zhs', 'Simplified Chinese'), ('zht', 'Traditional Chinese')] %}
-              <option value="{{ code }}" {% if form_values.get('language', 'en') == code %}selected{% endif %}>{{ label }} ({{ code }})</option>
+              <option value="{{ code }}" {% if form_values.get('language', 'en') == code %}selected{% endif %}>{{ label }}</option>
             {% endfor %}
           </select>
-        </label>
+        </div>
 
-        <div>
+        <div class="builder-disclosures">
           <details class="details advanced-goal-options">
-            <summary>Advanced filters</summary>
+            <summary>Advanced filters<span class="details-meta">Optional</span></summary>
             <div class="details-body form-stack">
               <div class="field-row">
-                <label class="field"><span class="field-label">Collector from</span>
-                  <input id="collector-from" name="collector_from" inputmode="numeric" value="{{ form_values.get('collector_from', '') }}" placeholder="Optional">
-                </label>
-                <label class="field"><span class="field-label">Collector to</span>
-                  <input id="collector-to" name="collector_to" inputmode="numeric" value="{{ form_values.get('collector_to', '') }}" placeholder="Optional">
-                </label>
+                <div class="field">
+                  <label class="field-label" for="collector-from">Collector number from</label>
+                  <input id="collector-from" name="collector_from" inputmode="numeric" value="{{ form_values.get('collector_from', '') }}" placeholder="1">
+                </div>
+                <div class="field">
+                  <label class="field-label" for="collector-to">Collector number to</label>
+                  <input id="collector-to" name="collector_to" inputmode="numeric" value="{{ form_values.get('collector_to', '') }}" placeholder="300">
+                </div>
               </div>
-              <label class="field"><span class="field-label">Scryfall metadata</span>
-                <textarea id="metadata-filters" name="metadata_filters" placeholder="promo_types=sourcematerial">{{ form_values.get('metadata_filters', '') }}</textarea>
-                <span class="field-hint">Optional: one exact <code>field=value</code> filter per line.</span>
-              </label>
+              <div class="field">
+                <label class="field-label" for="metadata-filters">Scryfall metadata filters</label>
+                <textarea id="metadata-filters" name="metadata_filters" placeholder="promo_types=sourcematerial" aria-describedby="metadata-filters-hint">{{ form_values.get('metadata_filters', '') }}</textarea>
+                <p class="field-hint" id="metadata-filters-hint">One exact <code>field=value</code> filter per line.</p>
+              </div>
             </div>
           </details>
           <details class="details advanced-goal-options">
-            <summary>Cardmarket Wants List</summary>
+            <summary>Cardmarket Wants List<span class="details-meta">Optional</span></summary>
             <div class="details-body form-stack">
-              <label class="field"><span class="field-label">Expansion name</span>
-                <input name="cardmarket_expansion" value="{{ form_values.get('cardmarket_expansion', '') }}" placeholder="Marvel Universe">
-              </label>
-              <label class="field"><span class="field-label">Version</span>
-                <input name="cardmarket_version" value="{{ form_values.get('cardmarket_version', '') }}" placeholder="V.1">
-              </label>
-              <span class="field-hint">Provide both fields or leave both blank.</span>
+              <p id="cardmarket-hint">Fill in both fields to export missing cards to Cardmarket, or leave both blank.</p>
+              <div class="field">
+                <label class="field-label" for="cardmarket-expansion">Expansion name</label>
+                <input id="cardmarket-expansion" name="cardmarket_expansion" value="{{ form_values.get('cardmarket_expansion', '') }}" placeholder="Marvel Universe" aria-describedby="cardmarket-hint">
+              </div>
+              <div class="field">
+                <label class="field-label" for="cardmarket-version">Version</label>
+                <input id="cardmarket-version" name="cardmarket_version" value="{{ form_values.get('cardmarket_version', '') }}" placeholder="V.1" aria-describedby="cardmarket-hint">
+              </div>
             </div>
           </details>
         </div>
@@ -105,43 +119,40 @@
 
     <section class="panel builder-preview" aria-labelledby="preview-title">
       <div class="preview-heading">
-        <div>
-          <p class="eyebrow">Live preview</p>
-          <h2 class="panel-title" id="preview-title">Your selected cards</h2>
-        </div>
-        <strong id="selection-count" aria-live="polite">Choose a set</strong>
+        <h2 class="panel-title" id="preview-title">Cards in this goal</h2>
+        <p class="preview-heading-hint">Select a card to include or exclude it.</p>
       </div>
 
       <div id="preview-empty" class="preview-state">
-        {{ ui.icon('cards') }}
+        <span class="preview-state-icon">{{ ui.icon('cards') }}</span>
         <strong>Start with a set</strong>
-        <p>The card gallery and available treatments will appear here.</p>
+        <p>Choose a set and the card gallery and its treatments appear here.</p>
       </div>
-      <div id="preview-loading" class="preview-state" hidden>
-        {{ ui.icon('refresh') }}
+      <div id="preview-loading" class="preview-state preview-loading" role="status" hidden>
+        <span class="preview-spinner" aria-hidden="true"></span>
         <strong>Loading cards…</strong>
-        <p>Searching the local bulk snapshot.</p>
+        <p>Searching the local Scryfall card data.</p>
       </div>
-      <div id="preview-error" class="preview-state preview-error" role="alert" hidden></div>
+      <div id="preview-error" class="notice notice-error preview-error" role="alert" hidden>{{ ui.icon('error') }}<div class="notice-body"><p class="notice-title">Cards could not be shown</p><p id="preview-error-message"></p></div></div>
 
       <div id="preview-results" hidden>
         <div class="treatment-heading">
           <div>
-            <strong>Treatments</strong>
-            <small>Derived from Scryfall frame and promo metadata. Cards may appear in more than one group.</small>
+            <h3 class="treatment-title" id="treatment-title">Treatments</h3>
+            <p class="treatment-hint">From Scryfall frame and promo data. A card can be in more than one group.</p>
           </div>
-          <button id="toggle-selected-only" class="btn btn-secondary btn-sm" type="button">Show selected only</button>
         </div>
-        <div id="treatment-filters" class="treatment-filters"></div>
+        <div id="treatment-filters" class="chip-row treatment-filters" role="group" aria-labelledby="treatment-title"></div>
 
         <div class="selection-preview-wrap">
-          <strong>Selection preview</strong>
+          <p class="selection-preview-title">Selected so far</p>
           <div id="selected-card-preview" class="selected-card-preview"></div>
         </div>
 
         <div class="preview-toolbar">
           <span id="visible-count"></span>
-          <div>
+          <div class="preview-toolbar-actions">
+            <button id="toggle-selected-only" class="btn btn-quiet btn-sm" type="button" aria-pressed="false">Show selected only</button>
             <button id="select-visible" class="btn btn-secondary btn-sm" type="button">Select visible</button>
             <button id="deselect-visible" class="btn btn-secondary btn-sm" type="button">Deselect visible</button>
           </div>
@@ -152,6 +163,7 @@
   </div>
 
   <div class="sticky-actions">
+    <strong id="selection-count" class="sticky-count" aria-live="polite">Choose a set</strong>
     <a class="btn btn-quiet" href="{{ url_for('main.goals') }}">Cancel</a>
     <button id="review-selected" class="btn btn-primary" type="submit" disabled data-pending-label="Preparing review…"><span class="btn-label">Review selected cards</span>{{ ui.icon('arrow-right') }}</button>
   </div>

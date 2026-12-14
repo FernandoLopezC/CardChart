@@ -1,20 +1,25 @@
 {% extends "base.html" %}
 {% import "_ui.html" as ui with context %}
 {% block title %}Map columns · CardChart{% endblock %}
-{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='reconciliation.css') }}">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='workflows.css') }}">{% endblock %}
 {% block content %}
-<header class="page-header">
+{%- set source_labels = {'collectr': 'Collectr', 'deckcheck': 'Deckcheck', 'ebay': 'eBay', 'buylist': 'Buylist'} -%}
+<header class="page-header workflow-header">
   <div class="page-header-main">
     <a class="back-link" href="{{ url_for('reconciliation.index') }}">{{ ui.icon('chevron-left') }}Reconciliation</a>
-    <ol class="stepper" aria-label="Reconciliation progress">
-      <li class="step is-complete"><span class="step-marker">{{ ui.icon('check') }}</span>Upload</li>
-      <li class="step" aria-current="step"><span class="step-marker">2</span>Map columns</li>
-      <li class="step"><span class="step-marker">3</span>Review</li>
+    <ol class="stepper workflow-stepper" aria-label="Reconciliation progress">
+      <li class="step is-complete"><span class="step-marker">{{ ui.icon('check') }}</span><span class="step-label">Upload<span class="visually-hidden"> (done)</span></span></li>
+      <li class="step" aria-current="step"><span class="step-marker">2</span><span class="step-label">Map columns</span></li>
+      <li class="step"><span class="step-marker">3</span><span class="step-label">Review</span></li>
+      <li class="step"><span class="step-marker">4</span><span class="step-label">Applied</span></li>
     </ol>
-    <h1 class="page-title break-anywhere">Map {{ batch.filename }}</h1>
-    <p class="page-lede">{{ batch.source|title }} · {{ batch.kind|title }} · observed {{ batch.observed_on|shortdate }}{% if batch.reference %} · reference {{ batch.reference }}{% endif %}</p>
+    <h1 class="page-title">Map the columns</h1>
+    <p class="page-lede">Tell CardChart which column in your file holds each value. Only Quantity is required.</p>
+    <p class="workflow-file">{{ ui.icon('file') }}<span class="workflow-file-name">{{ batch.filename }}</span><span class="workflow-file-meta">{{ source_labels.get(batch.source, batch.source|title) }} · {{ batch.kind|title }} · as of {{ batch.observed_on|shortdate }}{% if batch.reference %} · reference {{ batch.reference }}{% endif %}</span></p>
   </div>
 </header>
+
+<div class="workflow-body">
 <div class="notice notice-info reconcile-notice">{{ ui.icon('info') }}<div class="notice-body"><p class="notice-title">Repeat safety depends on transaction identity.</p><p>Map real order or invoice references, and line or item IDs when available. Rows without usable IDs need your review; matching never uses a card name alone.</p></div></div>
 
 <form class="panel form-stack reconcile-form" method="post" action="{{ url_for('reconciliation.mapping', batch_id=batch.id) }}">
@@ -23,7 +28,7 @@
   <div class="reconcile-fields mapping-fields">
     {% for key, label in fields %}
     <div class="field">
-      <label class="field-label" for="map_{{ key }}">{{ label }}{% if key == 'quantity' %}<span class="field-optional"> · required</span>{% endif %}</label>
+      <label class="field-label" for="map_{{ key }}">{{ label }} <span class="field-flag">{{ 'Required' if key == 'quantity' else 'Optional' }}</span></label>
       <select id="map_{{ key }}" name="{{ key }}" {% if key == 'quantity' %}required{% endif %}>
         <option value="">Not in this file</option>
         {% for header in headers %}<option value="{{ header }}" {% if values.get(key) == header %}selected{% endif %}>{{ header }}</option>{% endfor %}
@@ -31,29 +36,31 @@
     </div>
     {% endfor %}
   </div>
+  <h2 class="panel-title workflow-subtitle">Defaults for empty cells</h2>
   <div class="reconcile-fields">
-    <div class="field"><label class="field-label" for="default_finish">Default finish</label><select id="default_finish" name="default_finish">
-      <option value="">Use mapped finish / unspecified</option>{% for value in ['nonfoil', 'foil', 'etched'] %}<option value="{{ value }}" {% if values.get('default_finish') == value %}selected{% endif %}>{{ value|title }}</option>{% endfor %}
-    </select></div>
-    <div class="field"><label class="field-label" for="default_language">Default language</label><input id="default_language" name="default_language" type="text" value="{{ values.get('default_language', 'en') }}" maxlength="12" autocomplete="off"></div>
+    <div class="field"><label class="field-label" for="default_finish">Default finish <span class="field-flag">Optional</span></label><select id="default_finish" name="default_finish" aria-describedby="default_finish-hint">
+      <option value="">Use the mapped finish</option>{% for value, label in [('nonfoil', 'Non-foil'), ('foil', 'Foil'), ('etched', 'Etched')] %}<option value="{{ value }}" {% if values.get('default_finish') == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select><p class="field-hint" id="default_finish-hint">Used when a row has no finish value.</p></div>
+    <div class="field"><label class="field-label" for="default_language">Default language code <span class="field-flag">Optional</span></label><input id="default_language" name="default_language" type="text" value="{{ values.get('default_language', 'en') }}" maxlength="12" autocomplete="off" aria-describedby="default_language-hint"><p class="field-hint" id="default_language-hint">Scryfall code, for example en for English or ja for Japanese.</p></div>
   </div>
-  {% if batch.kind == 'disposal' %}<fieldset class="reconcile-basis">
+  {% if batch.kind == 'disposal' %}<fieldset class="choice-group reconcile-basis">
     <legend>Disposal status handling</legend>
-    <div class="field"><label class="field-label" for="eligible_statuses">Eligible completed statuses <span class="field-optional">(comma-separated, exact values)</span></label>
-      <input id="eligible_statuses" name="eligible_statuses" type="text" value="{{ values.get('eligible_statuses', '') }}" autocomplete="off">
+    <div class="field"><label class="field-label" for="eligible_statuses">Eligible completed statuses <span class="field-flag">Required when a status column is mapped</span></label>
+      <input id="eligible_statuses" name="eligible_statuses" type="text" value="{{ values.get('eligible_statuses', '') }}" autocomplete="off" aria-describedby="eligible_statuses-hint">
+      <p class="field-hint" id="eligible_statuses-hint">Comma-separated, exact values from the status column, for example Completed.</p>
     </div>
-    <label class="check"><input type="checkbox" name="confirmed_completed" value="yes" {% if values.get('confirmed_completed') %}checked{% endif %}> I confirm every row is completed when no status column is mapped</label>
-    <p class="field-hint">Only completed transactions are eligible. Refunds, lots, and other statuses are not inferred.</p>
+    <label class="choice-row"><input type="checkbox" name="confirmed_completed" value="yes" {% if values.get('confirmed_completed') %}checked{% endif %}><span class="choice-text"><span class="choice-title">I confirm every row is completed</span><span class="choice-hint">Needed only when no status column is mapped. Refunds, lots and other statuses are not inferred.</span></span></label>
   </fieldset>{% endif %}
   <div class="form-actions"><a class="btn btn-quiet" href="{{ url_for('reconciliation.index') }}">Cancel</a><button class="btn btn-primary" type="submit" data-pending-label="Matching rows…"><span class="btn-label">Review matches</span>{{ ui.icon('arrow-right') }}</button></div>
 </form>
 
-<section class="section" aria-labelledby="sample-title">
-  <div class="section-head"><h2 class="section-title" id="sample-title">Sample rows</h2></div>
+<section class="section workflow-section" aria-labelledby="sample-title">
+  <div class="section-head"><h2 class="section-title" id="sample-title">Sample rows</h2><p class="section-sub">The first rows of your file, to help you match each column.</p></div>
   {% if sample %}<div class="table-wrap"><table class="data-table sample-table">
-    <caption>First rows from {{ batch.filename }} to help identify the CSV columns</caption>
+    <caption>First rows from <span class="break-anywhere">{{ batch.filename }}</span></caption>
     <thead><tr>{% for header in headers %}<th scope="col">{{ header }}</th>{% endfor %}</tr></thead>
     <tbody>{% for row in sample %}<tr>{% for header in headers %}<td>{{ row.get(header, '') }}</td>{% endfor %}</tr>{% endfor %}</tbody>
   </table></div>{% else %}{{ ui.empty_state('No sample rows are available', None, 'file', heading_level=3) }}{% endif %}
 </section>
+</div>
 {% endblock %}

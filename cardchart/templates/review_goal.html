@@ -1,69 +1,86 @@
 {% extends "base.html" %}
 {% import "_ui.html" as ui with context %}
 {% block title %}Review {{ draft.title }} · CardChart{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='workflows.css') }}">{% endblock %}
 {% block content %}
-<header class="page-header">
+{%- set finish_labels = {'nonfoil': 'Non-foil', 'foil': 'Foil', 'etched': 'Etched'} -%}
+{%- set language_labels = {'en': 'English', 'ja': 'Japanese', 'de': 'German', 'fr': 'French', 'it': 'Italian', 'es': 'Spanish', 'pt': 'Portuguese', 'ko': 'Korean', 'zhs': 'Simplified Chinese', 'zht': 'Traditional Chinese'} -%}
+<header class="page-header workflow-header">
   <div class="page-header-main">
-    <ol class="stepper" aria-label="Add goal progress">
-      <li class="step is-complete"><span class="step-marker">{{ ui.icon('check') }}</span>Choose cards</li>
-      <li class="step" aria-current="step"><span class="step-marker">2</span>Review and activate</li>
+    <a class="back-link" href="{{ url_for('main.goals') }}">{{ ui.icon('chevron-left') }}Goals</a>
+    <ol class="stepper workflow-stepper" aria-label="Add goal progress">
+      <li class="step is-complete"><span class="step-marker">{{ ui.icon('check') }}</span><span class="step-label">Choose cards<span class="visually-hidden"> (done)</span></span></li>
+      <li class="step" aria-current="step"><span class="step-marker">2</span><span class="step-label">Review</span></li>
+      <li class="step"><span class="step-marker">3</span><span class="step-label">Activate</span></li>
     </ol>
-    <h1 class="page-title">Review {{ draft.title }}</h1>
+    <h1 class="page-title break-anywhere">Review {{ draft.title }}</h1>
     <p class="page-lede">{{ draft.entries|length }} candidate cards were grouped by Oracle ID. Confirm every entry and printing before activation.</p>
   </div>
 </header>
 
 <form class="goal-review-form" method="post">
-  <section class="panel form-stack review-summary" aria-label="Goal details">
+  <section class="panel form-stack review-summary" aria-labelledby="review-details-title">
+    <h2 class="panel-title" id="review-details-title">Goal details</h2>
     <div class="field-row">
-      <label class="field"><span class="field-label">Goal title</span>
-        <input name="title" required value="{{ draft.title }}">
-      </label>
-      <label class="field"><span class="field-label">Stable slug</span>
-        <input value="{{ draft.slug }}" disabled>
-      </label>
+      <div class="field"><label class="field-label" for="review-title">Goal title <span class="field-flag">Required</span></label>
+        <input id="review-title" name="title" required value="{{ draft.title }}">
+      </div>
+      <div class="field"><label class="field-label" for="review-slug">Short name for the web address</label>
+        <input id="review-slug" value="{{ draft.slug }}" disabled aria-describedby="review-slug-hint">
+        <p class="field-hint" id="review-slug-hint">Set on the previous step. It cannot change here.</p>
+      </div>
     </div>
-    <label class="field"><span class="field-label">Description</span>
-      <textarea name="description" required>{{ draft.description }}</textarea>
-    </label>
-    <p class="cluster text-2 text-sm">{{ ui.badge(draft.defaults.set_code|upper) }}<span>{{ draft.defaults.language }}</span>{% if draft.cardmarket %}<span aria-hidden="true">·</span><span>Cardmarket: {{ draft.cardmarket.default_version }}, {{ draft.cardmarket.expansion }}</span>{% endif %}</p>
+    <div class="field"><label class="field-label" for="review-description">Description <span class="field-flag">Required</span></label>
+      <textarea id="review-description" name="description" required>{{ draft.description }}</textarea>
+    </div>
+    <p class="cluster review-facts">{{ ui.badge(draft.defaults.set_code|upper, 'neutral', 'cards') }}<span>{{ language_labels.get(draft.defaults.language, draft.defaults.language) }}</span>{% if draft.cardmarket %}<span aria-hidden="true">·</span><span>Cardmarket Wants List: {{ draft.cardmarket.default_version }}, {{ draft.cardmarket.expansion }}</span>{% endif %}</p>
   </section>
 
+  <div class="section-head review-cards-head">
+    <h2 class="section-title">Cards and accepted versions</h2>
+    <p class="section-sub">Untick a card or version to leave it out. Labels are what you see on the goal page{% if draft.cardmarket %}; the Wants List default is the version exported to Cardmarket{% endif %}.</p>
+  </div>
   <div class="candidate-grid">
     {% for entry in draft.entries %}
       {% set entry_index = loop.index0 %}
-      <article class="candidate-card">
-        <label class="candidate-select">
+      <article class="candidate-card" aria-labelledby="candidate-name-{{ entry_index }}">
+        <div class="candidate-head">
+          {% if entry.image_url %}<img class="candidate-thumb" src="{{ entry.image_url }}" alt="" loading="lazy">{% else %}<span class="candidate-thumb candidate-thumb-empty">{{ ui.icon('image') }}</span>{% endif %}
+          <div class="candidate-head-text">
+            <h3 class="candidate-name break-anywhere" id="candidate-name-{{ entry_index }}">{{ entry.name }}</h3>
+            <p class="candidate-metadata">Collector #{{ entry.collector_number }} · {{ entry.versions|length }} version{{ '' if entry.versions|length == 1 else 's' }}</p>
+            <p class="candidate-key">{{ entry.key }}</p>
+          </div>
+        </div>
+        <label class="choice-row candidate-select">
           <input type="checkbox" name="include_entry_{{ entry_index }}" value="yes" checked>
-          Include card
+          <span class="choice-text"><span class="choice-title">Include this card in the goal</span></span>
         </label>
-        {% if entry.image_url %}<img src="{{ entry.image_url }}" alt="{{ entry.name }}">{% endif %}
         <div class="candidate-card-body">
-          <label class="field"><span class="field-label">Card name</span>
-            <input name="entry_name_{{ entry_index }}" required value="{{ entry.name }}">
-          </label>
-          <label class="field"><span class="field-label">Treatment note</span>
-            <input name="treatment_{{ entry_index }}" value="{{ entry.treatment|default('', true) }}" placeholder="Book-cover treatment">
-          </label>
-          <p class="candidate-metadata">{{ entry.key }} · Collector {{ entry.collector_number }}</p>
+          <div class="field"><label class="field-label" for="entry_name_{{ entry_index }}">Card name <span class="field-flag">Required</span></label>
+            <input id="entry_name_{{ entry_index }}" name="entry_name_{{ entry_index }}" required value="{{ entry.name }}">
+          </div>
+          <div class="field"><label class="field-label" for="treatment_{{ entry_index }}">Treatment note <span class="field-flag">Optional</span></label>
+            <input id="treatment_{{ entry_index }}" name="treatment_{{ entry_index }}" value="{{ entry.treatment|default('', true) }}" placeholder="Book-cover treatment">
+          </div>
 
           <fieldset class="version-list">
             <legend>Accepted versions</legend>
             {% for version in entry.versions %}
               {% set version_index = loop.index0 %}
               <div class="candidate-version">
-                <label class="inline-check">
-                  <input type="checkbox" name="include_version_{{ entry_index }}_{{ version_index }}" value="yes" checked>
-                  Include
+                <label class="choice-row choice-row-compact">
+                  <input type="checkbox" name="include_version_{{ entry_index }}_{{ version_index }}" value="yes" checked aria-describedby="version_meta_{{ entry_index }}_{{ version_index }}">
+                  <span class="choice-text"><span class="choice-title">Include {{ finish_labels.get(version.finish, version.finish) }} #{{ version.collector_number }}</span></span>
                 </label>
-                <label class="field"><span class="field-label">Label</span>
-                  <input name="version_label_{{ entry_index }}_{{ version_index }}" required value="{{ version.label }}">
-                </label>
-                <small>{{ version.finish }} · #{{ version.collector_number }} · {{ version.scryfall_id }}</small>
+                <div class="field"><label class="field-label" for="version_label_{{ entry_index }}_{{ version_index }}">Version label <span class="field-flag">Required</span></label>
+                  <input id="version_label_{{ entry_index }}_{{ version_index }}" name="version_label_{{ entry_index }}_{{ version_index }}" required value="{{ version.label }}">
+                </div>
+                <p class="version-meta" id="version_meta_{{ entry_index }}_{{ version_index }}"><span>{{ finish_labels.get(version.finish, version.finish) }}</span><span aria-hidden="true">·</span><span>#{{ version.collector_number }}</span><span class="version-id">Scryfall {{ version.scryfall_id }}</span></p>
                 {% if draft.cardmarket %}
-                  <label class="inline-check">
+                  <label class="choice-row choice-row-compact">
                     <input type="radio" name="wants_default_{{ entry_index }}" value="{{ version_index }}" {% if version.wants_list_default %}checked{% endif %} required>
-                    Wants List default
+                    <span class="choice-text"><span class="choice-title">Wants List default</span></span>
                   </label>
                 {% endif %}
               </div>
@@ -74,16 +91,17 @@
     {% endfor %}
   </div>
 
-  <section class="panel activation-panel" aria-label="Activate goal">
+  <section class="panel activation-panel" aria-labelledby="activate-title">
     <div>
-      <strong>Ready to activate?</strong>
-      <p class="text-2">The selected printings will be checked against the cached Scryfall bulk data. Existing goals will not be overwritten.</p>
+      <h2 class="panel-title" id="activate-title">Ready to activate?</h2>
+      <p class="text-2">Activating creates the goal from the included cards and versions. They are checked against the cached Scryfall bulk data first; existing goals will not be overwritten. Cards you already own are marked owned straight away.</p>
     </div>
     <button class="btn btn-primary" type="submit" data-pending-label="Validating…">{{ ui.icon('check') }}<span class="btn-label">Validate and create goal</span></button>
   </section>
 </form>
 
 <form class="discard-draft-form" method="post" action="{{ url_for('main.discard_goal_draft', draft_id=draft_id) }}">
-  <button class="btn btn-danger" type="submit">{{ ui.icon('trash') }}Discard draft</button>
+  <p class="discard-draft-text">Not what you wanted? Discarding deletes this inactive draft. No goal is created.</p>
+  <button class="btn btn-quiet discard-draft-button" type="submit">{{ ui.icon('trash') }}Discard draft</button>
 </form>
 {% endblock %}

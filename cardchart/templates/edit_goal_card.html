@@ -1,51 +1,61 @@
 {% extends "base.html" %}
 {% import "_ui.html" as ui with context %}
 {% block title %}Edit {{ goal_card.name }} · CardChart{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='workflows.css') }}">{% endblock %}
 {% block content %}
-<header class="page-header">
+{%- set finish_labels = {'nonfoil': 'Non-foil', 'foil': 'Foil', 'etched': 'Etched'} -%}
+{%- set language_labels = {'en': 'English', 'ja': 'Japanese', 'de': 'German', 'fr': 'French', 'it': 'Italian', 'es': 'Spanish', 'pt': 'Portuguese', 'ko': 'Korean', 'zhs': 'Simplified Chinese', 'zht': 'Traditional Chinese'} -%}
+<header class="page-header workflow-header">
   <div class="page-header-main">
-    <a class="back-link" href="{{ url_for('main.goal_detail', slug=goal.slug) }}">{{ ui.icon('chevron-left') }}Back to {{ goal.name }}</a>
-    <h1 class="page-title">Edit {{ goal_card.name }}</h1>
+    <a class="back-link" href="{{ url_for('main.goal_detail', slug=goal.slug) }}">{{ ui.icon('chevron-left') }}<span class="break-anywhere">Back to {{ goal.name }}</span></a>
+    <h1 class="page-title break-anywhere">Edit {{ goal_card.name }}</h1>
     <p class="page-lede">Record which accepted version you own, how many copies, and when you got them.</p>
   </div>
 </header>
-<div class="form-layout">
+<div class="workflow-body">
 <form class="panel form-stack ownership-form" method="post" action="{{ url_for('main.update_goal_card', slug=goal.slug, goal_card_id=goal_card.id) }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   {% if printing %}<input type="hidden" name="printing_id" value="{{ printing.id }}">{% endif %}
-  <p class="notice notice-info">{{ ui.icon('info') }}<span class="notice-body">Saving Missing removes all ownership links for this goal card. Imported inventory is unaffected.</span></p>
   {% if printing and not selected_version %}<p class="notice notice-warning">{{ ui.icon('warning') }}<span class="notice-body">This stored printing is outside the goal's accepted versions. It is kept for review and does not count toward progress or value.</span></p>{% endif %}
-  <fieldset><legend>Collection status</legend>
-    <label class="check"><input type="radio" name="status" value="missing" {{ 'checked' if not printing }}> Missing</label>
-    <label class="check"><input type="radio" name="status" value="owned" {{ 'checked' if printing }}> Owned</label>
+
+  <fieldset class="choice-group">
+    <legend>Collection status <span class="field-flag">Required</span></legend>
+    <label class="choice-row"><input type="radio" name="status" value="missing" {{ 'checked' if not printing }}><span class="choice-text"><span class="choice-title">Missing</span><span class="choice-hint">You do not own this card for this goal.</span></span></label>
+    <label class="choice-row"><input type="radio" name="status" value="owned" {{ 'checked' if printing }}><span class="choice-text"><span class="choice-title">Owned</span><span class="choice-hint">Saves the version, quantity and details below.</span></span></label>
   </fieldset>
+
+  <fieldset class="choice-group">
+    <legend>Accepted version <span class="field-flag">Required when owned</span></legend>
+    {% for version in versions %}
+    <label class="choice-row"><input type="radio" name="version" value="{{ version.key }}" {{ 'checked' if version.key == selected_version }}><span class="choice-text"><span class="choice-title">{{ version.label }}</span><span class="choice-hint">{{ (version.set_code or goal_card.expected_set_code)|upper }} #{{ version.collector_number }} · {{ finish_labels.get(version.finish, version.finish) }} · {{ language_labels.get(version.language, version.language) }}</span></span></label>
+    {% else %}
+    <p class="field-hint">This goal card has no accepted versions to choose from.</p>
+    {% endfor %}
+  </fieldset>
+
   <div class="field">
-    <label class="field-label" for="card_id">Imported card</label>
-    <select id="card_id" name="card_id"><option value="">None</option>{% for card in inventory %}<option value="{{ card.id }}" {{ 'selected' if printing and printing.card_id == card.id }}>{{ card.name }} · {{ card.set_code|upper }} #{{ card.collector_number }} ({{ card.finish }})</option>{% endfor %}</select>
-    <p class="field-hint">If linked, the imported card must match this version. Its quantity is used when saving.</p>
-  </div>
-  <div class="field">
-    <label class="field-label" for="version">Accepted version</label>
-    <select id="version" name="version">
-      <option value="">Choose a version</option>
-      {% for version in versions %}<option value="{{ version.key }}" {{ 'selected' if version.key == selected_version }}>{{ version.label }} · {{ (version.set_code or goal_card.expected_set_code)|upper }} #{{ version.collector_number }} · {{ version.language }}</option>{% endfor %}
-    </select>
+    <label class="field-label" for="card_id">Imported card <span class="field-flag">Optional</span></label>
+    <select id="card_id" name="card_id" aria-describedby="card_id-hint"><option value="">None</option>{% for card in inventory %}<option value="{{ card.id }}" {{ 'selected' if printing and printing.card_id == card.id }}>{{ card.name }} · {{ card.set_code|upper }} #{{ card.collector_number }} · {{ card.finish_display or finish_labels.get(card.finish, card.finish) }}</option>{% endfor %}</select>
+    <p class="field-hint" id="card_id-hint">If linked, the imported card must match this version. Its quantity is used when saving.</p>
   </div>
   <div class="field-row">
-    <div class="field"><label class="field-label" for="quantity">Quantity</label><input id="quantity" name="quantity" type="number" min="1" value="{{ printing.quantity if printing else 1 }}" required></div>
-    <div class="field"><label class="field-label" for="acquired_at">Acquisition date <span class="field-optional">(optional)</span></label><input id="acquired_at" name="acquired_at" type="date" value="{{ printing.acquired_at.isoformat() if printing and printing.acquired_at else '' }}"></div>
+    <div class="field"><label class="field-label" for="quantity">Quantity <span class="field-flag">Required</span></label><input id="quantity" name="quantity" type="number" min="1" inputmode="numeric" value="{{ printing.quantity if printing else 1 }}" required aria-describedby="quantity-hint"><p class="field-hint" id="quantity-hint">At least 1. A linked imported card supplies its own quantity.</p></div>
+    <div class="field"><label class="field-label" for="acquired_at">Acquisition date <span class="field-flag">Optional</span></label><input id="acquired_at" name="acquired_at" type="date" value="{{ printing.acquired_at.isoformat() if printing and printing.acquired_at else '' }}"></div>
   </div>
-  <div class="field"><label class="field-label" for="notes">Notes <span class="field-optional">(optional)</span></label><textarea id="notes" name="notes">{{ printing.notes if printing and printing.notes else '' }}</textarea></div>
-  <div class="form-actions">
-    <a class="btn btn-quiet" href="{{ url_for('main.goal_detail', slug=goal.slug) }}">Cancel</a>
-    <button class="btn btn-primary" type="submit" data-pending-label="Saving…">Save ownership</button>
+  <div class="field"><label class="field-label" for="notes">Notes <span class="field-flag">Optional</span></label><textarea id="notes" name="notes">{{ printing.notes if printing and printing.notes else '' }}</textarea></div>
+  <div class="save-bar">
+    <p class="notice notice-info save-consequence" id="save-consequence">{{ ui.icon('info') }}<span class="notice-body">Saving Missing removes all ownership links for this goal card. Imported inventory is unaffected.</span></p>
+    <div class="form-actions">
+      <a class="btn btn-quiet" href="{{ url_for('main.goal_detail', slug=goal.slug) }}">Cancel</a>
+      <button class="btn btn-primary" type="submit" data-pending-label="Saving…" aria-describedby="save-consequence">{{ ui.icon('check') }}<span class="btn-label">Save ownership</span></button>
+    </div>
   </div>
 </form>
 {% if goal_card.printings|length > 1 %}
-<section class="section" aria-labelledby="other-records-title">
-  <div class="section-head"><h2 class="section-title" id="other-records-title">Other ownership records</h2></div>
-  <ul class="plain-list">{% for other in goal_card.printings if not printing or other.id != printing.id %}
-    <li><a href="{{ url_for('main.edit_goal_card', slug=goal.slug, goal_card_id=goal_card.id, printing_id=other.id) }}">{{ other.set_code|upper }} #{{ other.collector_number }} · {{ other.finish }} · {{ other.language }} · Qty {{ other.quantity }}</a></li>
+<section class="section workflow-section" aria-labelledby="other-records-title">
+  <div class="section-head"><h2 class="section-title" id="other-records-title">Other ownership records</h2><p class="section-sub">Each record is edited on its own.</p></div>
+  <ul class="plain-list record-list">{% for other in goal_card.printings if not printing or other.id != printing.id %}
+    <li><a href="{{ url_for('main.edit_goal_card', slug=goal.slug, goal_card_id=goal_card.id, printing_id=other.id) }}"><span>{{ other.set_code|upper }} #{{ other.collector_number }} · {{ finish_labels.get(other.finish|lower, other.finish) }} · {{ language_labels.get(other.language|lower, other.language) }} · Qty {{ other.quantity }}</span>{{ ui.icon('chevron-right') }}</a></li>
   {% endfor %}</ul>
 </section>
 {% endif %}
