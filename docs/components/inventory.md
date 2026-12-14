@@ -33,8 +33,8 @@ search". The unpriced filter chip reads
 the per-copy price; the list column is "Each" and facts read "Guide price,
 each". Missing history reads "Not enough price history".
 The phone Filters badge counts only filters inside the panel, not the search.
-The list, inspector and card detail label a line's value "Line value, N
-copy/copies". Phone list rows also label "Since added" and show the unit price
+The list and inspector label a line's value "Line value, N copy/copies"; card
+detail shows the count as the small sub-label beside "Line value". Phone list rows also label "Since added" and show the unit price
 for multi-copy lines. On phones the sort select and Filters button are styled as
 a pair. When "Clear all" or "Clear search" wraps to its own line, it starts at
 the chips' left edge. Keyboard focus rings the whole Collection tile, 6px out.

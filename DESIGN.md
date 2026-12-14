@@ -78,9 +78,10 @@ Shared rules in the implementation:
   column's right edge.
 - Counts read cards first, then lines ("133 cards · 64 lines"; filtered: "9
   matching cards · 6 lines"; chart readout: "133 cards · 59 of 64 lines priced").
-- "Line value, N copy/copies" is the one label for a line's value on the
-  Collection list, the inspector and card detail; a non-breaking space keeps the
-  count and noun together. Mover rows on Home and Performance use `ui.delta`
+- A line's value always shows its copy count: "Line value, N copy/copies" on the
+  Collection list and the inspector; on card detail the count is the small
+  sub-label beside "Line value", like the date beside "Since added". A
+  non-breaking space keeps the count and noun together. Mover rows on Home and Performance use `ui.delta`
   ("+£x (+y%)").
 - Card identity: `ui.card_identity(set_code, number, facts, cls, lead)` renders
   "HOC · #13", then further facts with the shared separator. Goal tiles, the
