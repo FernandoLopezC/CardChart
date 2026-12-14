@@ -35,8 +35,10 @@ each". Missing history reads "Not enough price history".
 The phone Filters badge counts only filters inside the panel, not the search.
 The list and inspector label a line's value "Line value, N copy/copies"; card
 detail shows the count as the small sub-label beside "Line value". Phone list rows also label "Since added" and show the unit price
-for multi-copy lines. On phones the sort select and Filters button are styled as
-a pair. When "Clear all" or "Clear search" wraps to its own line, it starts at
+for multi-copy lines. On phones with scripts, search shares the first row with
+the Filters button (sized to its content, wider with a count badge), and the sort
+select shares the second row with Grid/List; both rows take the toggle's height.
+The set sort reads "Set and number". When "Clear all" or "Clear search" wraps to its own line, it starts at
 the chips' left edge. Keyboard focus rings the whole Collection tile, 6px out.
 Card detail holdings columns are Added, Copies held, Guide value when added,
 Guide value now and Change. In the Collection inspector a starting guide value
@@ -80,13 +82,13 @@ conversion; inventory route helpers own search, sort, pagination and inventory t
 
 | Concern | Authority / callers |
 | --- | --- |
-| Upload and rollback boundary | [routes.upload](../../cardchart/routes.py#L1293-L1324), [upload.html](../../cardchart/templates/upload.html) |
+| Upload and rollback boundary | [routes.upload](../../cardchart/routes.py#L1308-L1339), [upload.html](../../cardchart/templates/upload.html) |
 | CSV contract, identity, upsert and enrichment | [importer.py](../../cardchart/importer.py#L14-L276); `REQUIRED_HEADERS` is the executable header authority; [README](../../README.md#csv-format) is the user format |
 | Persisted inventory and legacy snapshots | [Card / PriceSnapshot](../../cardchart/models.py#L9-L48); `Card.scryfall_id` is unique |
 | Scryfall download, format, lookup and set catalog | [scryfall_bulk.py](../../cardchart/scryfall_bulk.py#L17-L181); consumers are importer and goal UI/CLI; pricing has its own streaming projection reader |
 | Existing-inventory UUID normalization | [ownership.canonical_inventory_scryfall_id](../../cardchart/ownership.py#L6-L15), consumed by goal reconciliation |
 | Search, filters, sort, pagination, guide total | [inventory and its helpers](../../cardchart/routes.py#L359-L656), [index.html](../../cardchart/templates/index.html), `collection.css` |
-| Card detail: history, lots, goal links | [card_detail](../../cardchart/routes.py#L1326-L1372), [card_detail.html](../../cardchart/templates/card_detail.html) |
+| Card detail: history, lots, goal links | [card_detail](../../cardchart/routes.py#L1342-L1387), [card_detail.html](../../cardchart/templates/card_detail.html) |
 | Reviewed dated snapshots and disposals | [Reconciliation guide](reconciliation.md), [reconciliation.py](../../cardchart/reconciliation.py), [reconciliation_routes.py](../../cardchart/reconciliation_routes.py); uses a separate ledger and exact-printing review |
 
 ## Flow and invariants

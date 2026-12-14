@@ -24,7 +24,7 @@ for ordinary upsert/import behavior and [goals](goals.md) for goal ownership rul
 | Upload, mapping, review, apply, history, export, local cache refresh | [reconciliation_routes.py](../../cardchart/reconciliation_routes.py); blueprint `reconciliation`, prefix `/reconcile` |
 | CSV validation, identity, preview, duplicate safety, atomic apply | [reconciliation.py](../../cardchart/reconciliation.py): `create_batch`, `map_batch`, `prepare_preview`, `apply_review` |
 | Persisted batch and transaction ledger | [models.py](../../cardchart/models.py): `ReconciliationBatch`, `ReconciliationEntry` |
-| Browser quantity preview, selected-row count, Apply gating, file-name display, full printing label as the select's tooltip | [reconciliation.js](../../cardchart/static/reconciliation.js), also loaded by the import and mapping pages (scroll hint) |
+| Browser quantity preview, selected-row count, Apply gating, file-name display, full printing label as the select's tooltip, chosen-printing facts line | [reconciliation.js](../../cardchart/static/reconciliation.js), also loaded by the import and mapping pages (scroll hint) |
 | Pages and layout | `reconcile.html`, `reconcile_map.html`, `reconcile_review.html`; `workflows.css` (shared with import and goal authoring) |
 | Behavior tests | [test_reconciliation.py](../../tests/test_reconciliation.py), [reconciliation.test.cjs](../../tests/reconciliation.test.cjs), [test_workflow_pages.py](../../tests/test_workflow_pages.py) (each form posts the fields its route reads) |
 
@@ -96,7 +96,16 @@ Step 1's button reads **Map columns**. The mapping and review pages have a back
 link to Reconcile above the stepper. At 721–1180px each review row is one card laid out as a grid: card and Apply,
 then the four counts with labels above, then the printing select and review
 note. At 720px and below rows use the shared stacked layout, with the select and
-note spanning the card (`stack-cell-full`). From 1181px the table fits its wrap:
+note spanning the card (`stack-cell-full`). At every stacked width (up to
+1180px) the caption has no indent or rule. Under the "Inventory printing" select a
+line (`.printing-facts`) shows the chosen printing's set, number, finish and
+quantity in the shared separator form while the closed select cuts the option;
+without scripts it shows whenever a printing is chosen. It is `aria-hidden`
+because the select announces its value. The guidance for one card on several
+rows differs by kind: snapshots "select one of them and enter the combined
+total"; disposals "select every row you want to record. Each row is recorded
+separately." The mapping page's empty "Default finish" option reads "No
+default". From 1181px the table fits its wrap:
 the printing column is 29rem, the quantity input 80px, and each row keeps one
 vertical alignment. The mapping sample has one lede, "The first rows of
 <filename>, to help you match each column." (`sample-lede`, the table's

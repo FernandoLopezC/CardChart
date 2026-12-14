@@ -105,16 +105,20 @@ Shared rules in the implementation:
 - Card names hyphenate (`hyphens: auto`, with `overflow-wrap: anywhere` as the
   last resort); other text opts in with `.hyphenate`.
 - Goal cards (Home, Goals), Collection grid tiles (art, name, identity, holding,
-  price, change), new-goal preview tiles and, from 721px, the Home and Performance stat tiles share row
+  price, change), goal detail Cards view tiles (art, name, identity, badges,
+  price, price-drop flag), new-goal preview tiles and, from 721px, the Home and Performance stat tiles share row
   tracks through `subgrid`, so parts align across a row when a title wraps.
 - Every empty page uses one header-to-content gap
   (`.page-header:has(+ .empty-state)`).
+- Home and Performance with no card held but recorded value snapshots keep the
+  onboarding or empty state and show the value chart and snapshot table below it.
 - Stacked tables (`.stack-table`, at 720px and below) share one row rule: a fixed
   label column from `data-label`, left-aligned values including numbers, and no
   page-level cell widths. A cell without `data-label` spans the row;
   `td.stack-cell-full` puts the label above a full-width value; `.stack-hide`
   hides a repeated sub-line. Captions have no rule or indent when stacked. The
-  reconcile review table stacks up to 1180px.
+  reconcile review table stacks up to 1180px, and the caption rule applies at
+  every stacked width.
 - A sideways scroll hint shows at any width while a table really overflows its
   wrap (`reconciliation.js` measures it; without scripts, phones only). The
   mapping sample is named by its section title and described by one lede, "The
@@ -143,10 +147,10 @@ Shared rules in the implementation:
   2.75rem), apply below 900px. `--bottom-nav-h` is `calc(1.5rem + 40px)`, so
   action bars stay above it at 200% text at 390px.
 - Collection at 720px and below: no top "Page N of M" row (the bottom pager
-  stays); controls take two rows (search with Grid/List, then sort with Filters)
-  and fall back to one per row when text does not fit (container query). The
-  sort select and Filters button are styled as a pair (same fill, weight and
-  chevron). When "Clear all" or "Clear search" wraps to its own line, it starts
+  stays). With scripts, controls take two rows: search with the Filters button
+  (sized to its content, wider with a count badge), then the sort select with
+  Grid/List. Both rows take the toggle's height. Controls fall back to one per
+  row when text does not fit (container query). When "Clear all" or "Clear search" wraps to its own line, it starts
   at the chips' left edge.
 - Goal detail: below 481px Export and Refresh share one row at equal height;
   Export's sub-line shortens to "16 missing" ("16 missing for Cardmarket" from

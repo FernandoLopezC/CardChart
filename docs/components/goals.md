@@ -44,7 +44,8 @@ cover the full goal. Stale guides show the shared `ui.stale_banner`. Filter chip
 (All, Missing, Owned, Price drops) show counts, except All; the Price drops count
 appears only when a comparison is ready. Cards view filters the list and shows 20
 entries per page; each tile shows set code, collector number and a neutral finish
-badge for the shown version. Binder view keeps nine manifest pockets per page,
+badge for the shown version. Tiles in a row share row tracks (art, name,
+identity, badges, price, price-drop flag), as Collection tiles do. Binder view keeps nine manifest pockets per page,
 highlights matching pockets in place and fades filtered-out pockets as a whole; it
 shows each pocket's guide price, and pocket numbers are visually hidden. An empty
 filter has its own title ("No missing cards in this goal", "No owned cards in this
@@ -76,8 +77,11 @@ has no cards. The goal description is never truncated. The view switch keeps
 focuses the title. The **Save ownership** button (the editor uses the same label)
 sits in a fixed footer outside the form and attaches with `form="quick-<id>"`;
 `collector.js` disables it while saving. With scripts, the price-drop panel shows
-only the selected version's drop, and the consequence note appears after the
-status or version changes. The Missing warning appears only when Missing is
+only the selected version's drop. The consequence note appears after the
+status or version changes, or from the start when saving without a change would
+already change records (`save_changes_records` from `goal_card_view`, marked
+`data-consequence-open`): Owned would zero another recorded version, or Missing
+would delete retained records. The Missing warning appears only when Missing is
 chosen and this goal has something recorded for the card. While the chosen
 status differs from the saved one, an "Unsaved change" badge replaces the saved
 status pill. The finish badge (`data-finish-badge`) and the identity line
@@ -128,7 +132,7 @@ workflow reference. Do not duplicate the schema or checklist data here.
 | Checklist upsert / existing inventory reconciliation | [synchronize_goals](../../cardchart/goal_definitions.py#L441-L477) calls [reconcile_goal_collection](../../cardchart/ownership.py#L18-L67) |
 | New CSV ownership matches | [importer.match_goal_printings / goal_card_accepts_printing](../../cardchart/importer.py#L113-L142); coordinate changes with [inventory](inventory.md) |
 | Ownership identity and progress | [models.py](../../cardchart/models.py#L51-L136): goal slug, per-goal stable key, printing UUID/finish/language, positive quantity |
-| Checklist, edits and export | [goal routes](../../cardchart/routes.py#L921-L1287); [goal_detail.html](../../cardchart/templates/goal_detail.html), [edit_goal_card.html](../../cardchart/templates/edit_goal_card.html) |
+| Checklist, edits and export | [goal routes](../../cardchart/routes.py#L921-L1302); [goal_detail.html](../../cardchart/templates/goal_detail.html), [edit_goal_card.html](../../cardchart/templates/edit_goal_card.html) |
 | Library and goal cards | [goals / goal_views](../../cardchart/routes.py#L290-L320), [goals.html](../../cardchart/templates/goals.html), [_goal_card.html](../../cardchart/templates/_goal_card.html), `goals.css` |
 | Authoring browser interactions | [goal_authoring.js](../../cardchart/static/goal_authoring.js), [new_goal.html](../../cardchart/templates/new_goal.html), [review_goal.html](../../cardchart/templates/review_goal.html) |
 
