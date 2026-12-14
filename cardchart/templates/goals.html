@@ -1,22 +1,29 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{% block title %}Goals · CardChart{% endblock %}
 {% block content %}
-<header class="page-heading">
-<div class="heading-row">
-<div>
-<h1>Goals</h1>
-<p>Your curated collections.</p>
-</div>
-<a class="button-link" href="{{ url_for('main.new_goal') }}">Add goal</a>
-</div>
+<header class="page-header">
+  <div class="page-header-main">
+    <h1 class="page-title">Goals</h1>
+    <p class="page-lede">Your curated collections.</p>
+  </div>
+  <div class="page-actions"><a class="btn btn-primary" href="{{ url_for('main.new_goal') }}">{{ ui.icon('plus') }}Add goal</a></div>
 </header>
-<div class="goal-covers">{% for goal in goals %}<article class="goal-cover">
-<a href="{{ url_for('main.goal_detail', slug=goal.slug) }}">{% if goal.image_url %}<img src="{{ goal.image_url }}" alt="" loading="lazy" data-goal-cover>
-<span class="goal-cover-placeholder" hidden>Cover unavailable</span>{% else %}<span class="goal-cover-placeholder">{{ goal.name }}</span>{% endif %}<h2>{{ goal.name }}</h2>
-</a>
-<p>{{ goal.owned_count }} of {{ goal.total_count }} owned · {{ goal.percentage }}%</p>
-<div class="progress" role="progressbar" aria-label="{{ goal.name }} progress" aria-valuenow="{{ goal.percentage }}" aria-valuemin="0" aria-valuemax="100">
-<span style="width:{{ goal.percentage }}%">
-</span>
+<div class="goal-grid">
+  {%- for goal in goals %}
+  <article class="goal-card">
+    <div class="goal-card-cover">{% if goal.image_url %}<img src="{{ goal.image_url }}" alt="" loading="lazy" data-goal-cover><span class="goal-card-placeholder" hidden>Cover unavailable</span>{% else %}<span class="goal-card-placeholder">{{ goal.name }}</span>{% endif %}</div>
+    <div class="goal-card-body">
+      <div class="goal-card-head">
+        <h2 class="goal-card-title"><a href="{{ url_for('main.goal_detail', slug=goal.slug) }}">{{ goal.name }}</a></h2>
+        {{ ui.badge(goal.state, 'accent' if goal.state == 'Complete' else 'neutral', 'check-circle' if goal.state == 'Complete' else 'circle-dashed' if goal.state == 'Not started' else None) }}
+      </div>
+      {{ ui.progress(goal.percentage, goal.name ~ ' progress') }}
+      <p class="goal-card-meta"><span><strong>{{ goal.owned_count }}</strong> of {{ goal.total_count }} owned</span><span>{{ goal.percentage }}%</span></p>
+    </div>
+  </article>
+  {%- else %}
+  {{ ui.empty_state('No goals initialized', 'Add your first curated goal to track what you own and what is still missing.', 'goals', url_for('main.new_goal'), 'Add goal', 'plus') }}
+  {%- endfor %}
 </div>
-</article>{% else %}<p>No goals initialized. Add your first curated goal.</p>{% endfor %}</div>
 {% endblock %}

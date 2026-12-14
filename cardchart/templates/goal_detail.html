@@ -1,96 +1,148 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{% block title %}{{ goal.name }} · CardChart{% endblock %}
 {% block content %}
 {% set selected_view = selected_view|default('cards') %}
-<header class="page-heading goal-detail-heading">
-<a href="{{ url_for('main.goals') }}">← Goals</a>
-<h1>{{ goal.name }}</h1>
-<p>{{ goal.description }}</p>
-<div class="goal-progress-summary">
-<strong>{{ goal.percentage }}%</strong>
-<span>{{ goal.owned_count }} of {{ goal.total_count }} owned</span>
-</div>
-<div class="progress" role="progressbar" aria-label="Goal progress" aria-valuenow="{{ goal.percentage }}" aria-valuemin="0" aria-valuemax="100">
-<span style="width:{{ goal.percentage }}%">
-</span>
-</div>
-<div class="goal-price-summary">{% for key, label in (("owned", "Owned value"), ("missing", "Estimated missing cost")) %}
-{% set total = price_summary[key] %}<div>
-<span>{{ label }}</span>
-<strong>{% if total.gbp is not none %}≈ £{{ total.gbp }}{% else %}Unavailable{% endif %}</strong>
-<small>{% if total.priced_count < total.card_count %}Partial estimate · {% endif %}{{ total.priced_count }} of {{ total.card_count }} cards priced</small>
-</div>{% endfor %}</div>
-<details class="goal-guide-details">
-<summary>Guide source and exchange rate{% if guide_metadata and guide_metadata.stale %} · Stale{% endif %}</summary>
-<p class="price-note">Guide prices use Scryfall EUR data converted to GBP. Owned value uses recorded printings and quantities. Missing cost uses the cheapest accepted version and excludes shipping and fees.{% if rate_info %} ECB rate {{ rate_info.rate_date }}.{% endif %}
-{% if guide_metadata and guide_metadata.source_updated_at %} Guide updated {{ guide_metadata.source_updated_at }}.{% endif %}</p>
-</details>
 {% set missing_count = goal.total_count - goal.owned_count %}
-{% if missing_count %}<a href="{{ url_for('main.export_cardmarket_wants', slug=goal.slug) }}">Export {{ missing_count }} missing cards for Cardmarket</a>{% endif %}</header>
-<div class="goal-drops-summary">
-{% if price_drops.cards %}
-<p><a href="{{ url_for('main.goal_detail', slug=goal.slug, view=selected_view, filter='drops') }}">{{ price_drops.cards|length }} missing {{ 'card has' if price_drops.cards|length == 1 else 'cards have' }} lower guide prices</a></p>
-{% elif price_drops.status == 'ready' %}<p>No price drops found · {{ price_drops.comparable_count }} of {{ missing_count }} missing cards compared.</p>
-{% elif price_drops.status == 'unavailable' %}<p>Price-drop checks need available GBP guides. Refresh guides to try again.</p>
-{% elif price_drops.status == 'refresh' %}<p>Guides have changed. Refresh guides to update price-drop flags.</p>
-{% else %}<p>Price-drop tracking starts with your next guide refresh. A later change gives us a comparison.</p>{% endif %}
-<details><summary>How price drops are compared</summary>
-<p class="price-note">A flag means an accepted printing and finish is at least £0.01 cheaper than at the previous recorded guide refresh. GBP changes can include exchange-rate movement. These are estimates, not sale offers. Unchanged refreshes keep the same comparison.</p>
-{% if price_drops.status == 'ready' %}<p class="price-note">{{ price_drops.comparable_count }} of {{ missing_count }} missing cards compared. Source dates: {{ price_drops.previous.source_updated_at }} to {{ price_drops.latest.source_updated_at }}. ECB dates: {{ price_drops.previous.fx_date }} to {{ price_drops.latest.fx_date }}.</p>{% endif %}
-</details>
-<form method="post" action="{{ url_for('main.refresh_guides') }}">
-<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-<input type="hidden" name="return_to" value="{{ request.full_path }}">
-<button type="submit">Refresh guides</button>
-</form>
+<header class="page-header">
+  <div class="page-header-main">
+    <a class="back-link" href="{{ url_for('main.goals') }}">{{ ui.icon('chevron-left') }}Goals</a>
+    <h1 class="page-title">{{ goal.name }}</h1>
+    {% if goal.description %}<p class="page-lede">{{ goal.description }}</p>{% endif %}
+  </div>
+  <div class="page-actions">
+    {% if missing_count %}<a class="btn btn-secondary" href="{{ url_for('main.export_cardmarket_wants', slug=goal.slug) }}">{{ ui.icon('export') }}Export {{ missing_count }} missing cards for Cardmarket</a>{% endif %}
+    {{ ui.refresh_guides_form(request.full_path) }}
+  </div>
+</header>
+
+<section class="goal-progress" aria-label="Goal progress">
+  <p class="goal-progress-figure"><strong>{{ goal.percentage }}%</strong><span>{{ goal.owned_count }} of {{ goal.total_count }} owned · {{ missing_count }} to go</span></p>
+  {{ ui.progress(goal.percentage, 'Goal progress', 'lg') }}
+</section>
+
+<div class="stat-row">
+  {%- for key, label in (("owned", "Owned value"), ("missing", "Missing cost")) %}
+  {%- set total = price_summary[key] %}
+  <div class="stat">
+    <p class="stat-label">{{ label }}</p>
+    <p class="stat-value{% if total.gbp is none %} is-unavailable{% endif %}">{% if total.gbp is not none %}≈ {{ total.gbp|money }}{% else %}Unavailable{% endif %}</p>
+    <p class="stat-meta">{% if total.priced_count < total.card_count %}{{ ui.badge('Partial estimate', 'warn', 'warning') }}{% endif %}<span>{{ total.priced_count }} of {{ total.card_count }} cards priced</span></p>
+  </div>
+  {%- endfor %}
+  {%- if price_drops.cards %}
+  <a class="stat" href="{{ url_for('main.goal_detail', slug=goal.slug, view=selected_view, filter='drops') }}">
+    <p class="stat-label">Price drops{{ ui.icon('chevron-right') }}</p>
+    <p class="stat-value text-up">{{ ui.icon('trend-down') }} {{ price_drops.cards|length }}</p>
+    <p class="stat-meta">{{ price_drops.cards|length }} missing {{ 'card has' if price_drops.cards|length == 1 else 'cards have' }} lower guide prices</p>
+  </a>
+  {%- else %}
+  <div class="stat">
+    <p class="stat-label">Price drops</p>
+    {%- if price_drops.status == 'ready' %}
+    <p class="stat-value">None</p><p class="stat-meta">No price drops found · {{ price_drops.comparable_count }} of {{ missing_count }} missing cards compared.</p>
+    {%- elif price_drops.status == 'unavailable' %}
+    <p class="stat-value is-unavailable">Unavailable</p><p class="stat-meta">Price-drop checks need available GBP guides. Refresh guides to try again.</p>
+    {%- elif price_drops.status == 'refresh' %}
+    <p class="stat-value is-unavailable">Out of date</p><p class="stat-meta">Guides have changed. Refresh guides to update price-drop flags.</p>
+    {%- else %}
+    <p class="stat-value is-unavailable">Waiting</p><p class="stat-meta">Price-drop tracking starts with your next guide refresh. A later change gives us a comparison.</p>
+    {%- endif %}
+  </div>
+  {%- endif %}
 </div>
-<div class="collection-toolbar">
-<nav class="filters" aria-label="Goal view">{% for value in ('cards','binder') %}<a href="{{ url_for('main.goal_detail', slug=goal.slug, view=value, filter=selected_filter, focus=card_views[0].card.id if card_views else none, _anchor='card-' ~ card_views[0].card.id if card_views else none) }}" {% if selected_view == value %}aria-current="page"{% endif %}>{{ value|title }}</a>{% endfor %}</nav>
-<nav class="filters" aria-label="Checklist filters">{% for value in ('all','missing','owned','drops') %}<a href="{{ url_for('main.goal_detail', slug=goal.slug, view=selected_view, filter=value, page=page if selected_view == 'binder' else 1) }}" {% if selected_filter == value %}aria-current="page"{% endif %}>{{ 'Price drops' if value == 'drops' else value|title }}</a>{% endfor %}</nav>
-<span>{{ total_cards }} cards · Page {{ page }} of {{ total_pages }}</span>
+
+<div class="goal-notes">
+  <details class="details goal-guide-details">
+    <summary>Guide source and exchange rate{% if guide_metadata and guide_metadata.stale %} <span class="details-meta">{{ ui.badge('Stale', 'warn', 'clock') }}</span>{% endif %}</summary>
+    <div class="details-body">
+      <p>Guide prices use Scryfall EUR data converted to GBP. Owned value uses recorded printings and quantities. Missing cost uses the cheapest accepted version and excludes shipping and fees.</p>
+      {{ ui.trust_line(guide_metadata, rate_info) }}
+    </div>
+  </details>
+  <details class="details drops-details">
+    <summary>How price drops are compared</summary>
+    <div class="details-body">
+      <p>A flag means an accepted printing and finish is at least £0.01 cheaper than at the previous recorded guide refresh. GBP changes can include exchange-rate movement. These are estimates, not sale offers. Unchanged refreshes keep the same comparison.</p>
+      {% if price_drops.status == 'ready' %}<p>{{ price_drops.comparable_count }} of {{ missing_count }} missing cards compared. Source dates: {{ price_drops.previous.source_updated_at|shortdatetime }} to {{ price_drops.latest.source_updated_at|shortdatetime }}. ECB dates: {{ price_drops.previous.fx_date|shortdate }} to {{ price_drops.latest.fx_date|shortdate }}.</p>{% endif %}
+    </div>
+  </details>
 </div>
-{% if selected_view == 'binder' and selected_filter != 'all' %}<p class="price-note">Matching pockets are highlighted; other pockets remain in place.</p>{% endif %}
-<div class="goal-cards {{ 'binder-grid' if selected_view == 'binder' else 'collector-grid' }}">{% for view in card_views %}
-{% set card = view.card %}<article class="goal-pocket {% if selected_view == 'binder' and not view.matches_filter|default(true) %}filtered-pocket{% endif %}" id="card-{{ card.id }}">
-<button type="button" class="pocket-button" data-open-dialog="inspect-{{ card.id }}" aria-label="Inspect {{ card.name }}{{ ' · Price drop' if view.price_drops else '' }}">
-<span class="collector-art">{% if card.image_url %}<img src="{{ card.image_url }}" alt="" loading="lazy">{% else %}<span class="placeholder">No image</span>{% endif %}</span>
-<span class="pocket-status">{{ 'Owned' if card.is_owned else 'Missing' }}</span>
-<strong>{{ card.name }}</strong>
-{% if view.price_drops %}<span class="price-drop-flag">Price drop</span>{% endif %}
-</button>
-<dialog id="inspect-{{ card.id }}" class="inspector" aria-labelledby="inspect-title-{{ card.id }}">
-<div class="inspector-head">
-<h2 id="inspect-title-{{ card.id }}">{{ card.name }}</h2>
-<button type="button" data-close-dialog aria-label="Close inspector">Close</button>
+
+<div class="toolbar goal-toolbar">
+  <nav class="segmented" aria-label="Goal view">{% for value, icon_name in (('cards', 'cards'), ('binder', 'binder')) %}<a class="segmented-option" href="{{ url_for('main.goal_detail', slug=goal.slug, view=value, filter=selected_filter, focus=card_views[0].card.id if card_views else none, _anchor='card-' ~ card_views[0].card.id if card_views else none) }}"{% if selected_view == value %} aria-current="page"{% endif %}>{{ ui.icon(icon_name) }}{{ value|title }}</a>{% endfor %}</nav>
+  <nav class="chip-row" aria-label="Checklist filters">{% for value in ('all', 'missing', 'owned', 'drops') %}<a class="chip" href="{{ url_for('main.goal_detail', slug=goal.slug, view=selected_view, filter=value, page=page if selected_view == 'binder' else 1) }}"{% if selected_filter == value %} aria-current="page"{% endif %}>{{ 'Price drops' if value == 'drops' else value|title }}</a>{% endfor %}</nav>
+  <p class="toolbar-end text-2 text-sm">{{ total_cards }} cards · Page {{ page }} of {{ total_pages }}</p>
 </div>
-<div class="inspector-body">{% if card.image_url %}<img src="{{ card.image_url }}" alt="">{% endif %}<div>
-<p>{{ 'Owned' if card.is_owned else 'Missing' }}</p>{% for printing in card.printings if printing.quantity > 0 %}<p>Qty {{ printing.quantity }} · {{ printing.set_code|upper }} #{{ printing.collector_number }} · {{ printing.finish }} · {{ printing.language }}{% if printing not in card.owned_printings %} · Needs review; excluded from progress and value{% endif %}</p>{% endfor %}
-{% for drop in view.price_drops %}<div class="goal-price-drop">
-<p class="price-drop-flag">{{ drop.version.label }} down £{{ drop.drop }} ({{ drop.percent }}%)</p>
-<p>£{{ drop.before }} → £{{ drop.after }} per copy</p>
-{% if drop.url %}<a href="{{ drop.url }}" target="_blank" rel="noopener noreferrer">View {{ drop.version.label }} on Cardmarket</a>{% endif %}
-</div>{% endfor %}
-<form method="post" action="{{ url_for('main.quick_update_goal_card', slug=goal.slug, goal_card_id=card.id) }}">
-<input type="hidden" name="filter" value="{{ selected_filter }}">
-<input type="hidden" name="page" value="{{ page }}">
-<input type="hidden" name="view" value="{{ selected_view }}">
-<label>Version<select name="version" data-version>{% for version in view.versions %}
-{% set version_price = view.version_prices[version.key] %}<option value="{{ version.key }}" data-gbp="{{ version_price.gbp or '' }}" data-eur="{{ version_price.eur or '' }}" data-cardmarket-url="{{ version_price.cardmarket_url or '' }}" {{ 'selected' if version.key == view.selected_version.key }}>{{ version.label }}</option>{% endfor %}</select>
-</label>
-<p data-price>{% if view.selected_price.gbp %}≈ £{{ view.selected_price.gbp }}{% if view.selected_price.eur %} (&euro;{{ view.selected_price.eur }}){% endif %}
-{% else %}Price unavailable{% endif %}</p>
-<a data-market-link {% if view.selected_price.cardmarket_url %}href="{{ view.selected_price.cardmarket_url }}"{% else %}hidden{% endif %} target="_blank" rel="noopener noreferrer">View on Cardmarket</a>
-<label>Status<select name="status">
-<option value="missing" {{ 'selected' if not card.is_owned }}>Missing</option>
-<option value="owned" {{ 'selected' if card.is_owned }}>Owned</option>
-</select>
-</label>
-<p class="price-note">Saving Missing removes all ownership links for this goal card. Saving Owned sets other versions to zero. Imported inventory is unaffected.</p>
-<button type="submit">Save</button>
-</form>
-<a href="{{ url_for('main.edit_goal_card', slug=goal.slug, goal_card_id=card.id) }}">Edit ownership details</a>
+{% if selected_view == 'binder' and selected_filter != 'all' %}<p class="results-line">{{ ui.icon('info') }}Matching pockets are highlighted; other pockets remain in place.</p>{% endif %}
+
+{%- macro status_badge(card) -%}
+{%- if card.is_owned %}{{ ui.badge('Owned', 'accent', 'check-circle') }}{% else %}{{ ui.badge('Missing', 'neutral', 'circle-dashed') }}{% endif -%}
+{%- endmacro %}
+
+<div class="{{ 'binder' if selected_view == 'binder' else 'goal-cards-view' }}">
+<div class="goal-cards {{ 'binder-page' if selected_view == 'binder' else 'card-grid' }}">
+{%- for view in card_views %}
+{%- set card = view.card %}
+{%- set filtered_out = selected_view == 'binder' and not view.matches_filter|default(true) %}
+<article class="goal-pocket {{ 'pocket' if selected_view == 'binder' else 'card-tile' }}{% if filtered_out %} is-filtered-out{% endif %}" id="card-{{ card.id }}">
+  {% if selected_view == 'binder' %}<span class="pocket-number">Pocket {{ card.position }}</span>{% endif %}
+  <button type="button" class="card-art{% if not card.is_owned %} is-dimmed{% endif %}" data-open-dialog="inspect-{{ card.id }}" aria-label="Inspect {{ card.name }}, {{ 'owned' if card.is_owned else 'missing' }}{{ ' · Price drop' if view.price_drops else '' }}">{% if card.image_url %}<img src="{{ card.image_url }}" alt="" loading="lazy">{% else %}<span class="card-art-placeholder">No image</span>{% endif %}</button>
+  {%- if selected_view == 'binder' %}
+  <span class="pocket-name">{{ card.name }}</span>
+  <span class="badge-row">{{ status_badge(card) }}{% if view.price_drops %}{{ ui.badge('Price drop', 'accent', 'trend-down') }}{% endif %}</span>
+  {%- else %}
+  <div class="card-tile-body">
+    <div class="card-tile-badges">{{ status_badge(card) }}{% if view.price_drops %}{{ ui.badge('Price drop', 'accent', 'trend-down') }}{% endif %}</div>
+    <h2 class="card-tile-name">{{ card.name }}</h2>
+  </div>
+  {%- endif %}
+  <dialog id="inspect-{{ card.id }}" class="inspector" aria-labelledby="inspect-title-{{ card.id }}">
+    <div class="inspector-head">
+      <h2 class="inspector-title" id="inspect-title-{{ card.id }}">{{ card.name }}</h2>
+      <button type="button" class="btn btn-quiet btn-icon" data-close-dialog aria-label="Close inspector">{{ ui.icon('close') }}</button>
+    </div>
+    <div class="inspector-body">
+      <div class="inspector-summary">
+        <span class="card-art">{% if card.image_url %}<img src="{{ card.image_url }}" alt="">{% else %}<span class="card-art-placeholder">No image</span>{% endif %}</span>
+        <div class="inspector-facts">
+          <div class="badge-row">{{ status_badge(card) }}</div>
+          {%- for printing in card.printings if printing.quantity > 0 %}
+          <p>Qty {{ printing.quantity }} · {{ printing.set_code|upper }} #{{ printing.collector_number }} · {{ printing.finish }} · {{ printing.language }}{% if printing not in card.owned_printings %} · Needs review; excluded from progress and value{% endif %}</p>
+          {%- endfor %}
+        </div>
+      </div>
+      {%- for drop in view.price_drops %}
+      <div class="notice notice-success goal-price-drop">{{ ui.icon('trend-down') }}<div class="notice-body">
+        <p class="notice-title">{{ drop.version.label }} down {{ drop.drop|money }} ({{ drop.percent }}%)</p>
+        <p>{{ drop.before|money }} → {{ drop.after|money }} per copy</p>
+        {% if drop.url %}<a class="inspector-link" href="{{ drop.url }}" target="_blank" rel="noopener noreferrer">View {{ drop.version.label }} on Cardmarket{{ ui.icon('external-link') }}</a>{% endif %}
+      </div></div>
+      {%- endfor %}
+      <form class="inspector-form inspector-section" method="post" action="{{ url_for('main.quick_update_goal_card', slug=goal.slug, goal_card_id=card.id) }}">
+        <input type="hidden" name="filter" value="{{ selected_filter }}">
+        <input type="hidden" name="page" value="{{ page }}">
+        <input type="hidden" name="view" value="{{ selected_view }}">
+        <label class="field"><span class="field-label">Version</span><select name="version" data-version>{% for version in view.versions %}
+          {%- set version_price = view.version_prices[version.key] %}<option value="{{ version.key }}" data-gbp="{{ version_price.gbp or '' }}" data-eur="{{ version_price.eur or '' }}" data-cardmarket-url="{{ version_price.cardmarket_url or '' }}" {{ 'selected' if version.key == view.selected_version.key }}>{{ version.label }}</option>{% endfor %}</select>
+        </label>
+        <p class="inspector-price" data-price>{% if view.selected_price.gbp %}≈ {{ view.selected_price.gbp|money }}{% if view.selected_price.eur %} ({{ view.selected_price.eur|money('€') }}){% endif %}{% else %}Price unavailable{% endif %}</p>
+        <a class="inspector-link" data-market-link {% if view.selected_price.cardmarket_url %}href="{{ view.selected_price.cardmarket_url }}"{% else %}hidden{% endif %} target="_blank" rel="noopener noreferrer">View on Cardmarket{{ ui.icon('external-link') }}</a>
+        <label class="field"><span class="field-label">Status</span><select name="status">
+          <option value="missing" {{ 'selected' if not card.is_owned }}>Missing</option>
+          <option value="owned" {{ 'selected' if card.is_owned }}>Owned</option>
+        </select></label>
+        <p class="notice notice-warning">{{ ui.icon('warning') }}<span class="notice-body">Saving Missing removes all ownership links for this goal card. Saving Owned sets other versions to zero. Imported inventory is unaffected.</span></p>
+        <button class="btn btn-primary btn-block" type="submit" data-pending-label="Saving…">Save</button>
+      </form>
+      <a class="inspector-link" href="{{ url_for('main.edit_goal_card', slug=goal.slug, goal_card_id=card.id) }}">{{ ui.icon('edit') }}Edit ownership details</a>
+    </div>
+  </dialog>
+</article>
+{%- else %}
+{{ ui.empty_state('No checklist entries match', 'Choose another filter to see the rest of this goal.', 'filter', url_for('main.goal_detail', slug=goal.slug, view=selected_view), 'Show all cards') }}
+{%- endfor %}
 </div>
+{{ ui.pagination(page, total_pages, 'main.goal_detail', {'slug': goal.slug, 'view': selected_view, 'filter': selected_filter}, 'Checklist pages') }}
 </div>
-</dialog>
-</article>{% else %}<p>No checklist entries match.</p>{% endfor %}</div>
-{% if total_pages > 1 %}<nav class="pagination" aria-label="Checklist pages">{% if page > 1 %}<a href="{{ url_for('main.goal_detail', slug=goal.slug, view=selected_view, filter=selected_filter, page=page-1) }}">Previous</a>{% endif %}<span>Page {{ page }} of {{ total_pages }}</span>{% if page < total_pages %}<a href="{{ url_for('main.goal_detail', slug=goal.slug, view=selected_view, filter=selected_filter, page=page+1) }}">Next</a>{% endif %}</nav>{% endif %}
 {% endblock %}

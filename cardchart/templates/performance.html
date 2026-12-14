@@ -1,43 +1,66 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{% block title %}Performance · CardChart{% endblock %}
 {% block content %}
-<header class="page-heading">
-<h1>Performance</h1>
-<p>Guide value and movement for your collection.</p>
-<div class="inventory-value-summary">
-<span>Current collection guide value</span>
-<strong>{% if portfolio.gbp is not none %}≈ £{{ portfolio.gbp }}{% else %}Unavailable{% endif %}</strong>
-<small>{% if portfolio.priced_count < portfolio.inventory_count %}Partial estimate · {% endif %}{{ portfolio.priced_count }} of {{ portfolio.inventory_count }} inventory lines priced</small>
-</div>
-<form method="post" action="{{ url_for('main.refresh_guides') }}">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <input type="hidden" name="return_to" value="{{ request.full_path }}">
-  <button type="submit">Refresh guides and record value</button>
-</form>
-<details class="goal-guide-details"><summary>Guide source and exchange rate{% if guide_metadata.stale %} · Stale{% endif %}</summary><p>{% if rate_info %}ECB rate {{ rate_info.rate_date }}. {% endif %}{% if guide_metadata.source_updated_at %}Guide updated {{ guide_metadata.source_updated_at }}.{% endif %} Both portfolio value and remaining-holding movement can include exchange-rate changes.</p></details>
+<header class="page-header">
+  <div class="page-header-main">
+    <h1 class="page-title">Performance</h1>
+    <p class="page-lede">Guide value and movement for your collection.</p>
+  </div>
+  <div class="page-actions">{{ ui.refresh_guides_form(request.full_path, 'Refresh guides and record value') }}</div>
 </header>
-{% include "_history_chart.html" %}
-<section>
-<h2>Since baseline</h2>
-<div class="goal-price-summary">
-<div>
-<span>Change</span>
-<strong>{% if performance.change_gbp is not none %}£{{ performance.change_gbp }}{% else %}Unavailable{% endif %}</strong>
-</div>
-<div>
-<span>Change %</span>
-<strong>{% if performance.percent is not none %}{{ performance.percent }}%{% else %}Unavailable{% endif %}</strong>
-</div>
-</div>
-<p class="price-note">{{ performance.comparable_quantity }} of {{ performance.total_quantity }} cards have comparable baseline and current values. This is guide movement for remaining holdings, not purchase profit. Period chart change also includes additions, disposals and price-coverage changes.</p>
+
+<section class="hero-value hero-value-sm" aria-label="Current collection guide value">
+  <p class="hero-value-label">Current collection guide value</p>
+  <p class="hero-value-amount{% if portfolio.gbp is none %} is-unavailable{% endif %}">{% if portfolio.gbp is not none %}≈ {{ portfolio.gbp|money }}{% else %}Unavailable{% endif %}</p>
+  <p class="hero-value-meta"><span>{{ portfolio.priced_count }} of {{ portfolio.inventory_count }} inventory lines priced</span>{% if portfolio.priced_count < portfolio.inventory_count %} {{ ui.badge('Partial estimate', 'warn', 'warning') }}{% endif %}</p>
+  {{ ui.trust_line(guide_metadata, rate_info, note='Values can include exchange-rate changes') }}
 </section>
-<section>
-<h2>Movers</h2>
-<nav class="filters" aria-label="Mover filters">{% for value in ('all','gainers','fallers') %}<a href="{{ url_for('main.performance', movers=value) }}" {% if selected_movers == value %}aria-current="page"{% endif %}>{{ value|title }}</a>{% endfor %}</nav>
-<div class="movers">{% for mover in performance.movers %}<div>
-<span>{{ mover.card.name }} · Qty {{ mover.quantity }}</span>
-<strong>£{{ mover.change_gbp }}{% if mover.percent is not none %} · {{ mover.percent }}%{% endif %}</strong>
-<small>Baselines recorded {{ mover.baseline_from }}{% if mover.baseline_to != mover.baseline_from %} to {{ mover.baseline_to }}{% endif %} · £{{ mover.baseline_gbp }} → £{{ mover.current_gbp }}</small>
-<span class="mover-track" aria-hidden="true"><span class="{{ mover.direction }}" style="--magnitude: {{ mover.bar_percent }}%"></span></span>
-</div>{% else %}<p>No comparable movers.</p>{% endfor %}</div>
+
+{% include "_history_chart.html" %}
+
+<section class="section" aria-labelledby="since-title">
+  <div class="section-head"><h2 class="section-title" id="since-title">Since added</h2></div>
+  <div class="stat-row">
+    <div class="stat">
+      <p class="stat-label">Change</p>
+      <p class="stat-value">{{ ui.delta(performance.change_gbp) }}</p>
+    </div>
+    <div class="stat">
+      <p class="stat-label">Change %</p>
+      <p class="stat-value{% if performance.percent is none %} is-unavailable{% endif %}">{% if performance.percent is not none %}{{ performance.percent|signed_percent }}{% else %}Unavailable{% endif %}</p>
+    </div>
+    <div class="stat">
+      <p class="stat-label">Comparable cards</p>
+      <p class="stat-value">{{ performance.comparable_quantity }} <span class="text-3">of {{ performance.total_quantity }}</span></p>
+    </div>
+  </div>
+  <details class="details details-quiet">
+    <summary>How this is measured</summary>
+    <div class="details-body"><p>{{ performance.comparable_quantity }} of {{ performance.total_quantity }} cards have comparable baseline and current values. This is guide movement for remaining holdings, not purchase profit. Period chart change also includes additions, disposals and price-coverage changes.</p></div>
+  </details>
+</section>
+
+<section class="section" aria-labelledby="movers-title">
+  <div class="section-head"><h2 class="section-title" id="movers-title">Movers</h2></div>
+  <nav class="chip-row" aria-label="Mover filters">{% for value in ('all', 'gainers', 'fallers') %}<a class="chip" href="{{ url_for('main.performance', movers=value) }}"{% if selected_movers == value %} aria-current="page"{% endif %}>{{ value|title }}</a>{% endfor %}</nav>
+  {%- if performance.movers %}
+  <ol class="rank-list movers">
+    {%- for mover in performance.movers %}
+    <li class="rank-item">
+      <span class="rank-num">{{ loop.index }}</span>
+      <span class="card-art rank-thumb">{% if mover.card.image_url %}<img src="{{ mover.card.image_url }}" alt="" loading="lazy">{% endif %}</span>
+      <span class="rank-main">
+        <a class="rank-label" href="{{ url_for('main.card_detail', card_id=mover.card.id) }}">{{ mover.card.name }}</a>
+        <span class="rank-meta">Qty {{ mover.quantity }} · {{ mover.baseline_gbp|money }} → {{ mover.current_gbp|money }} · baselines {{ mover.baseline_from|shortdate }}{% if mover.baseline_to != mover.baseline_from %} to {{ mover.baseline_to|shortdate }}{% endif %}</span>
+        <span class="diverging-bar" aria-hidden="true"><span class="diverging-fill {{ 'is-down' if mover.direction == 'negative' else 'is-up' }}" style="--value: {{ mover.bar_percent }}%"></span></span>
+      </span>
+      <span class="rank-value">{{ ui.delta(mover.change_gbp, mover.percent) }}</span>
+    </li>
+    {%- endfor %}
+  </ol>
+  {%- else %}
+  {{ ui.empty_state('No comparable movers', 'Movers appear when a card has a recorded baseline and a current guide value.', 'performance', heading_level=3) }}
+  {%- endif %}
 </section>
 {% endblock %}

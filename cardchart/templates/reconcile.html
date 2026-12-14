@@ -1,54 +1,68 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{% block title %}Reconcile · CardChart{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='reconciliation.css') }}">{% endblock %}
 {% block content %}
-<header class="reconcile-heading">
-  <h1>Reconcile a collection CSV</h1>
-  <p>Compare a dated collection snapshot or record a disposal against your inventory. Collectr and Deckcheck usually describe the same cards, so compare their snapshots; never add those counts together.</p>
+<header class="page-header">
+  <div class="page-header-main">
+    <ol class="stepper" aria-label="Reconciliation progress">
+      <li class="step" aria-current="step"><span class="step-marker">1</span>Upload</li>
+      <li class="step"><span class="step-marker">2</span>Map columns</li>
+      <li class="step"><span class="step-marker">3</span>Review</li>
+    </ol>
+    <h1 class="page-title">Reconcile a collection CSV</h1>
+    <p class="page-lede">Compare a dated collection snapshot or record a disposal against your inventory. Collectr and Deckcheck usually describe the same cards, so compare their snapshots; never add those counts together.</p>
+  </div>
 </header>
 
-<form class="panel reconcile-form" method="post" enctype="multipart/form-data" action="{{ url_for('reconciliation.index') }}">
+<form class="panel form-stack reconcile-form" method="post" enctype="multipart/form-data" action="{{ url_for('reconciliation.index') }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <div class="reconcile-fields">
-    <label for="csv_file">CSV file<input id="csv_file" name="csv_file" type="file" accept=".csv,text/csv" required></label>
-    <label for="source">Source<select id="source" name="source" required>
+    <div class="field"><label class="field-label" for="csv_file">CSV file</label><input id="csv_file" name="csv_file" type="file" accept=".csv,text/csv" required></div>
+    <div class="field"><label class="field-label" for="source">Source</label><select id="source" name="source" required>
       {% for value, label in sources.items() %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
-    </select></label>
-    <label for="source_account">Account or vendor label <span>(required for buylists)</span><input id="source_account" name="source_account" type="text" maxlength="100" autocomplete="organization"></label>
-    <label for="kind">Import type<select id="kind" name="kind" required>
+    </select></div>
+    <div class="field"><label class="field-label" for="source_account">Account or vendor label <span class="field-optional">(required for buylists)</span></label><input id="source_account" name="source_account" type="text" maxlength="100" autocomplete="organization"></div>
+    <div class="field"><label class="field-label" for="kind">Import type</label><select id="kind" name="kind" required>
       <option value="snapshot">Snapshot — current counts</option><option value="disposal">Disposal — sold or removed cards</option>
-    </select></label>
-    <label for="observed_on">As of date<input id="observed_on" name="observed_on" type="date" value="{{ today }}" required></label>
-    <label for="reference">Invoice or order reference <span>(optional)</span><input id="reference" name="reference" type="text" maxlength="200" autocomplete="off"></label>
+    </select></div>
+    <div class="field"><label class="field-label" for="observed_on">As of date</label><input id="observed_on" name="observed_on" type="date" value="{{ today }}" required></div>
+    <div class="field"><label class="field-label" for="reference">Invoice or order reference <span class="field-optional">(optional)</span></label><input id="reference" name="reference" type="text" maxlength="200" autocomplete="off"></div>
   </div>
   <fieldset class="reconcile-basis">
     <legend>For disposals, are these quantities already removed from the source inventory?</legend>
-    <label><input type="radio" name="basis" value="unreflected"> No, deduct them from CardChart counts</label>
-    <label><input type="radio" name="basis" value="already_reflected"> Yes, record the transaction without changing counts</label>
-    <small>Leave this blank for a snapshot. This choice is required for a disposal.</small>
+    <label class="check"><input type="radio" name="basis" value="unreflected"> No, deduct them from CardChart counts</label>
+    <label class="check"><input type="radio" name="basis" value="already_reflected"> Yes, record the transaction without changing counts</label>
+    <p class="field-hint">Leave this blank for a snapshot. This choice is required for a disposal.</p>
   </fieldset>
-  <button type="submit">Continue to column mapping</button>
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit" data-pending-label="Uploading…"><span class="btn-label">Continue to column mapping</span>{{ ui.icon('arrow-right') }}</button>
+  </div>
 </form>
 
-<section class="reconcile-section" aria-labelledby="metadata-title">
-  <h2 id="metadata-title">Printing metadata</h2>
-  <p>New printings need the local Scryfall paper-card cache. Uploading a file never downloads it automatically.</p>
-  <form method="post" action="{{ url_for('reconciliation.refresh_bulk') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit">Download or refresh printing metadata</button></form>
+<section class="section" aria-labelledby="metadata-title">
+  <div class="section-head">
+    <h2 class="section-title" id="metadata-title">Printing metadata</h2>
+    <p class="section-sub">New printings need the local Scryfall paper-card cache. Uploading a file never downloads it automatically.</p>
+  </div>
+  <form method="post" action="{{ url_for('reconciliation.refresh_bulk') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-secondary" type="submit" data-pending-label="Downloading…">{{ ui.icon('refresh') }}<span class="btn-label">Download or refresh printing metadata</span></button></form>
 </section>
 
-<section class="reconcile-section" aria-labelledby="history-title">
-  <div class="reconcile-section-heading"><h2 id="history-title">Previous reconciliations</h2>
-    <a class="reconcile-export" href="{{ url_for('reconciliation.export_inventory') }}">Export inventory CSV</a>
+<section class="section" aria-labelledby="history-title">
+  <div class="section-head">
+    <h2 class="section-title" id="history-title">Previous reconciliations</h2>
+    <a class="btn btn-secondary btn-sm reconcile-export" href="{{ url_for('reconciliation.export_inventory') }}">{{ ui.icon('export') }}Export inventory CSV</a>
   </div>
   {% if batches %}
-  <div class="reconcile-table-wrap"><table class="reconcile-table">
+  <div class="table-wrap"><table class="data-table reconcile-table">
     <caption>Uploaded reconciliation files and their current status</caption>
     <thead><tr><th scope="col">Date</th><th scope="col">Source</th><th scope="col">Type</th><th scope="col">File</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Action</span></th></tr></thead>
     <tbody>{% for b in batches %}<tr>
-      <td>{{ b.observed_on }}</td><td>{{ sources.get(b.source, b.source) }}</td>
-      <td>{{ b.kind|title }}</td><td class="reconcile-filename">{{ b.filename }}</td><td><span class="reconcile-state">{{ b.state|title }}</span></td>
+      <td><time datetime="{{ b.observed_on }}">{{ b.observed_on|shortdate }}</time></td><td>{{ sources.get(b.source, b.source) }}</td>
+      <td>{{ b.kind|title }}</td><td class="reconcile-filename">{{ b.filename }}</td><td>{{ ui.badge(b.state|title, 'accent' if b.state == 'applied' else 'neutral') }}</td>
       <td>{% if b.state == 'mapping' %}<a href="{{ url_for('reconciliation.mapping', batch_id=b.id) }}">Continue mapping</a>{% else %}<a href="{{ url_for('reconciliation.review', batch_id=b.id) }}">View reconciliation</a>{% endif %}</td>
     </tr>{% endfor %}</tbody>
   </table></div>
-  {% else %}<p class="reconcile-empty">No reconciliations yet. Upload a CSV to start a review.</p>{% endif %}
+  {% else %}{{ ui.empty_state('No reconciliations yet', 'Upload a CSV to start a review.', 'reconcile', heading_level=3) }}{% endif %}
 </section>
 {% endblock %}

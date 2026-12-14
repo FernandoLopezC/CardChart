@@ -1,41 +1,60 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{% block title %}Home · CardChart{% endblock %}
 {% block content %}
-<header class="page-heading">
-<h1>Home</h1>
-<p>Your collection at a glance.</p>
-<div class="inventory-value-summary">
-<span>Collection guide value</span>
-<strong>{% if portfolio.gbp is not none %}≈ £{{ portfolio.gbp }}{% else %}Unavailable{% endif %}</strong>
-<small>{% if portfolio.priced_count < portfolio.inventory_count %}Partial estimate · {% endif %}{{ portfolio.priced_count }} of {{ portfolio.inventory_count }} inventory lines priced · {{ portfolio.quantity }} cards</small>
-</div>
-<p class="price-note">{% if rate_info %}ECB rate {{ rate_info.rate_date }}. {% endif %}
-{% if guide_metadata and guide_metadata.source_updated_at %}Guide updated {{ guide_metadata.source_updated_at }}{% if guide_metadata.stale %} · Stale{% endif %}.{% endif %}</p>
-<form method="post" action="{{ url_for('main.refresh_guides') }}">
-<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-<input type="hidden" name="return_to" value="{{ request.path }}">
-<button type="submit">Refresh guides</button>
-</form>
+{% set partial = portfolio.priced_count < portfolio.inventory_count %}
+<header class="page-header">
+  <div class="page-header-main">
+    <h1 class="page-title">Home</h1>
+    <p class="page-lede">Your collection at a glance.</p>
+  </div>
+  <div class="page-actions">{{ ui.refresh_guides_form(request.path) }}</div>
 </header>
-<section>
-<div class="heading-row">
-<h2>Goals</h2>
-<a href="{{ url_for('main.goals') }}">View all</a>
-</div>
-<div class="goal-covers">{% for goal in goals %}<article class="goal-cover">
-<a href="{{ url_for('main.goal_detail', slug=goal.slug) }}">{% if goal.image_url %}<img src="{{ goal.image_url }}" alt="" loading="lazy" data-goal-cover>
-<span class="goal-cover-placeholder" hidden>Cover unavailable</span>{% else %}<span class="goal-cover-placeholder">{{ goal.name }}</span>{% endif %}<h3>{{ goal.name }}</h3>
-</a>
-<p>{{ goal.owned_count }} of {{ goal.total_count }} owned · {{ goal.percentage }}%</p>
-</article>{% else %}<p>No goals yet. <a href="{{ url_for('main.new_goal') }}">Add a goal</a>.</p>{% endfor %}</div>
+
+<section class="hero-value" aria-label="Collection guide value">
+  <p class="hero-value-label">Collection guide value</p>
+  <p class="hero-value-amount{% if portfolio.gbp is none %} is-unavailable{% endif %}">{% if portfolio.gbp is not none %}≈ {{ portfolio.gbp|money }}{% else %}Unavailable{% endif %}</p>
+  <p class="hero-value-meta"><span>{{ portfolio.quantity }} cards</span><span aria-hidden="true">·</span><span>{{ portfolio.priced_count }} of {{ portfolio.inventory_count }} inventory lines priced</span>{% if partial %} {{ ui.badge('Partial estimate', 'warn', 'warning') }}{% endif %}</p>
+  {{ ui.trust_line(guide_metadata, rate_info) }}
 </section>
+
 {% include "_history_chart.html" %}
-<section>
-<div class="heading-row">
-<h2>Performance</h2>
-<a href="{{ url_for('main.performance') }}">View performance</a>
-</div>
-<p>Since baseline: {% if performance.change_gbp is not none %}£{{ performance.change_gbp }}{% if performance.percent is not none %} ({{ performance.percent }}%){% endif %}
-{% else %}Unavailable{% endif %}</p>
-<p class="price-note">{{ performance.comparable_quantity }} of {{ performance.total_quantity }} cards have comparable values.</p>
+
+<section class="section" aria-labelledby="since-added-title">
+  <div class="section-head">
+    <h2 class="section-title" id="since-added-title">Since added</h2>
+    <a class="section-link" href="{{ url_for('main.performance') }}">View performance{{ ui.icon('chevron-right') }}</a>
+  </div>
+  <div class="stat-row">
+    <div class="stat">
+      <p class="stat-label">Guide change since added</p>
+      <p class="stat-value">{{ ui.delta(performance.change_gbp, performance.percent) }}</p>
+      <p class="stat-meta">{{ performance.comparable_quantity }} of {{ performance.total_quantity }} cards have comparable values.</p>
+    </div>
+  </div>
+</section>
+
+<section class="section" aria-labelledby="goals-title">
+  <div class="section-head">
+    <h2 class="section-title" id="goals-title">Goals</h2>
+    <a class="section-link" href="{{ url_for('main.goals') }}">View all goals{{ ui.icon('chevron-right') }}</a>
+  </div>
+  <div class="goal-grid">
+    {%- for goal in goals %}
+    <article class="goal-card">
+      <div class="goal-card-cover">{% if goal.image_url %}<img src="{{ goal.image_url }}" alt="" loading="lazy" data-goal-cover><span class="goal-card-placeholder" hidden>Cover unavailable</span>{% else %}<span class="goal-card-placeholder">{{ goal.name }}</span>{% endif %}</div>
+      <div class="goal-card-body">
+        <div class="goal-card-head">
+          <h3 class="goal-card-title"><a href="{{ url_for('main.goal_detail', slug=goal.slug) }}">{{ goal.name }}</a></h3>
+          {{ ui.badge(goal.state, 'accent' if goal.state == 'Complete' else 'neutral', 'check-circle' if goal.state == 'Complete' else 'circle-dashed' if goal.state == 'Not started' else None) }}
+        </div>
+        {{ ui.progress(goal.percentage, goal.name ~ ' progress') }}
+        <p class="goal-card-meta"><span><strong>{{ goal.owned_count }}</strong> of {{ goal.total_count }} owned</span><span>{{ goal.percentage }}%</span></p>
+      </div>
+    </article>
+    {%- else %}
+    {{ ui.empty_state('No goals yet', 'A goal tracks a curated checklist, such as a set treatment, and shows what is still missing.', 'goals', url_for('main.new_goal'), 'Add a goal', 'plus', heading_level=3) }}
+    {%- endfor %}
+  </div>
 </section>
 {% endblock %}

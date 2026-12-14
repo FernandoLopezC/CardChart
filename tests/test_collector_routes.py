@@ -61,7 +61,7 @@ class CollectorRouteTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 200)
                 soup = BeautifulSoup(response.data, "html.parser")
                 content = soup.get_text()
-                self.assertEqual(soup.select_one(".inventory-value-summary strong").get_text(strip=True), "≈ £17.00")
+                self.assertEqual(soup.select_one(".hero-value-amount").get_text(strip=True), "≈ £17.00")
                 self.assertNotIn("99999", content)
                 self.assertIn("No collection value snapshots yet", content)
 

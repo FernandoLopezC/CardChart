@@ -1,28 +1,32 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{% block title %}Review {{ draft.title }} · CardChart{% endblock %}
 {% block content %}
-<header class="page-heading authoring-heading">
-  <p class="eyebrow">Add goal · Step 2 of 2</p>
-  <h1>Review {{ draft.title }}</h1>
-  <p>{{ draft.entries|length }} candidate cards were grouped by Oracle ID. Confirm every entry and printing before activation.</p>
+<header class="page-header">
+  <div class="page-header-main">
+    <ol class="stepper" aria-label="Add goal progress">
+      <li class="step is-complete"><span class="step-marker">{{ ui.icon('check') }}</span>Choose cards</li>
+      <li class="step" aria-current="step"><span class="step-marker">2</span>Review and activate</li>
+    </ol>
+    <h1 class="page-title">Review {{ draft.title }}</h1>
+    <p class="page-lede">{{ draft.entries|length }} candidate cards were grouped by Oracle ID. Confirm every entry and printing before activation.</p>
+  </div>
 </header>
 
 <form class="goal-review-form" method="post">
-  <section class="panel review-summary">
-    <div class="authoring-fields two-column-fields">
-      <label>
-        Goal title
+  <section class="panel form-stack review-summary" aria-label="Goal details">
+    <div class="field-row">
+      <label class="field"><span class="field-label">Goal title</span>
         <input name="title" required value="{{ draft.title }}">
       </label>
-      <label>
-        Stable slug
+      <label class="field"><span class="field-label">Stable slug</span>
         <input value="{{ draft.slug }}" disabled>
       </label>
     </div>
-    <label>
-      Description
+    <label class="field"><span class="field-label">Description</span>
       <textarea name="description" required>{{ draft.description }}</textarea>
     </label>
-    <p><strong>{{ draft.defaults.set_code|upper }}</strong> · {{ draft.defaults.language }}{% if draft.cardmarket %} · Cardmarket: {{ draft.cardmarket.default_version }}, {{ draft.cardmarket.expansion }}{% endif %}</p>
+    <p class="cluster text-2 text-sm">{{ ui.badge(draft.defaults.set_code|upper) }}<span>{{ draft.defaults.language }}</span>{% if draft.cardmarket %}<span aria-hidden="true">·</span><span>Cardmarket: {{ draft.cardmarket.default_version }}, {{ draft.cardmarket.expansion }}</span>{% endif %}</p>
   </section>
 
   <div class="candidate-grid">
@@ -35,12 +39,10 @@
         </label>
         {% if entry.image_url %}<img src="{{ entry.image_url }}" alt="{{ entry.name }}">{% endif %}
         <div class="candidate-card-body">
-          <label>
-            Card name
+          <label class="field"><span class="field-label">Card name</span>
             <input name="entry_name_{{ entry_index }}" required value="{{ entry.name }}">
           </label>
-          <label>
-            Treatment note
+          <label class="field"><span class="field-label">Treatment note</span>
             <input name="treatment_{{ entry_index }}" value="{{ entry.treatment|default('', true) }}" placeholder="Book-cover treatment">
           </label>
           <p class="candidate-metadata">{{ entry.key }} · Collector {{ entry.collector_number }}</p>
@@ -50,17 +52,16 @@
             {% for version in entry.versions %}
               {% set version_index = loop.index0 %}
               <div class="candidate-version">
-                <label class="version-select">
+                <label class="inline-check">
                   <input type="checkbox" name="include_version_{{ entry_index }}_{{ version_index }}" value="yes" checked>
                   Include
                 </label>
-                <label>
-                  Label
+                <label class="field"><span class="field-label">Label</span>
                   <input name="version_label_{{ entry_index }}_{{ version_index }}" required value="{{ version.label }}">
                 </label>
                 <small>{{ version.finish }} · #{{ version.collector_number }} · {{ version.scryfall_id }}</small>
                 {% if draft.cardmarket %}
-                  <label class="wants-default">
+                  <label class="inline-check">
                     <input type="radio" name="wants_default_{{ entry_index }}" value="{{ version_index }}" {% if version.wants_list_default %}checked{% endif %} required>
                     Wants List default
                   </label>
@@ -73,16 +74,16 @@
     {% endfor %}
   </div>
 
-  <section class="activation-panel panel">
+  <section class="panel activation-panel" aria-label="Activate goal">
     <div>
       <strong>Ready to activate?</strong>
-      <p>The selected printings will be checked against the cached Scryfall bulk data. Existing goals will not be overwritten.</p>
+      <p class="text-2">The selected printings will be checked against the cached Scryfall bulk data. Existing goals will not be overwritten.</p>
     </div>
-    <button type="submit">Validate and create goal</button>
+    <button class="btn btn-primary" type="submit" data-pending-label="Validating…">{{ ui.icon('check') }}<span class="btn-label">Validate and create goal</span></button>
   </section>
 </form>
 
 <form class="discard-draft-form" method="post" action="{{ url_for('main.discard_goal_draft', draft_id=draft_id) }}">
-  <button class="secondary-button" type="submit">Discard draft</button>
+  <button class="btn btn-danger" type="submit">{{ ui.icon('trash') }}Discard draft</button>
 </form>
 {% endblock %}

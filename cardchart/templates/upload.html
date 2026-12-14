@@ -1,23 +1,28 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{% block title %}Import · CardChart{% endblock %}
 {% block content %}
-<h1>Import collection CSV</h1>
-<p>Combining Collectr, Deckcheck, eBay or buylist exports? <a href="{{ url_for('reconciliation.index') }}">Reconcile exports</a> to review quantities and recognise previously recorded activity.</p>
-<form method="post" enctype="multipart/form-data" class="panel import-form" data-import-form>
-  <label for="csv_file">CSV file</label>
-  <input id="csv_file" name="csv_file" type="file" accept=".csv" required>
-  <button type="submit">Import</button>
-  <div class="import-progress" data-import-progress hidden>
-    <div class="progress-bar" aria-hidden="true"><span></span></div>
-    <p>Importing cards and checking Scryfall. This can take a moment if requests are throttled.</p>
+<header class="page-header">
+  <div class="page-header-main">
+    <h1 class="page-title">Import collection CSV</h1>
+    <p class="page-lede">Add cards from a collection export. Each row is matched to its exact printing and finish on Scryfall.</p>
+  </div>
+</header>
+<div class="form-layout">
+<form method="post" enctype="multipart/form-data" class="panel form-stack import-form" data-import-form>
+  <div class="field">
+    <label class="field-label" for="csv_file">CSV file</label>
+    <input id="csv_file" name="csv_file" type="file" accept=".csv" required>
+    <p class="field-hint">A .csv export with card names, sets, collector numbers and quantities.</p>
+  </div>
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit" data-pending-label="Importing…">{{ ui.icon('import') }}<span class="btn-label">Import</span></button>
+  </div>
+  <div class="import-progress" data-pending-show hidden>
+    <div class="progress is-indeterminate" aria-hidden="true"><span class="progress-fill"></span></div>
+    <p class="field-hint" role="status">Importing cards and checking Scryfall. This can take a moment if requests are throttled.</p>
   </div>
 </form>
-<script>
-  const importForm = document.querySelector("[data-import-form]");
-  const importProgress = document.querySelector("[data-import-progress]");
-
-  importForm.addEventListener("submit", () => {
-    importProgress.hidden = false;
-    importForm.querySelector("button").disabled = true;
-  });
-</script>
+<div class="notice notice-info upload-reconcile">{{ ui.icon('reconcile') }}<div class="notice-body"><p>Combining Collectr, Deckcheck, eBay or buylist exports? Reconcile exports to review quantities and recognise previously recorded activity.</p><a class="notice-action" href="{{ url_for('reconciliation.index') }}">Reconcile exports{{ ui.icon('chevron-right') }}</a></div></div>
+</div>
 {% endblock %}

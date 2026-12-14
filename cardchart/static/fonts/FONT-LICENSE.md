@@ -1,3 +1,11 @@
+Bundled file: `SourceSans3VF-Upright.otf.woff2` (Source Sans 3 upright variable font,
+weight axis 200-900, 164,736 bytes, SHA-256
+`f9e4eac0e8f8ffdae91cf6eff3962b96e81417cba5c728bc1c89efe9510e7653`). Downloaded unmodified on
+14 December 2026 from the official Adobe repository:
+https://github.com/adobe-fonts/source-sans/raw/release/WOFF2/VF/SourceSans3VF-Upright.otf.woff2
+(`release` branch at commit `87b37a2daaed80fcb8e8ccb0085c4d72ddade12e`; Git blob
+`d1537d81b4b5488baf83c1741ddc26e4046c5e65`). It replaces the earlier Regular-only file.
+
 Copyright 2010-2024 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'. All Rights Reserved. Source is a trademark of Adobe in the United States and/or other countries.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

@@ -1,36 +1,94 @@
 (() => {
-  document.querySelectorAll('.collector-art img').forEach(image => {
+  const formatAmount = value => {
+    const number = Number(value);
+    if (!value || !Number.isFinite(number)) return value;
+    return number.toLocaleString('en-GB', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  };
+
+  // Card art that fails to load shows a readable unavailable state instead of a broken image.
+  document.querySelectorAll('.card-art img').forEach(image => {
     const showFallback = () => {
       if (image.hidden) return;
       image.hidden = true;
       const label = document.createElement('span');
-      label.className = 'placeholder';
+      label.className = 'card-art-placeholder';
       label.textContent = 'Image unavailable';
       image.after(label);
     };
     image.addEventListener('error', showFallback);
     if (image.complete && !image.naturalWidth) showFallback();
   });
+
   document.querySelectorAll('[data-goal-cover]').forEach(image => {
     const showFallback = () => { image.hidden = true; image.nextElementSibling.hidden = false; };
     image.addEventListener('error', showFallback);
     if (image.complete && !image.naturalWidth) showFallback();
   });
+
+  // Inspector dialogs: native modal focus containment and Escape; restore scroll and focus on close.
   document.querySelectorAll('[data-open-dialog]').forEach(button => {
     const dialog = document.getElementById(button.dataset.openDialog);
     if (!dialog) return;
+    let scrollX = 0;
     let scrollY = 0;
-    button.addEventListener('click', () => { scrollY = window.scrollY; dialog.showModal(); });
+    button.addEventListener('click', () => {
+      scrollX = window.scrollX;
+      scrollY = window.scrollY;
+      dialog.showModal();
+    });
     dialog.querySelector('[data-close-dialog]').addEventListener('click', () => dialog.close());
-    dialog.addEventListener('close', () => { window.scrollTo(window.scrollX, scrollY); button.focus({preventScroll: true}); });
+    dialog.addEventListener('click', event => {
+      if (event.target === dialog) dialog.close();
+    });
+    dialog.addEventListener('close', () => {
+      window.scrollTo(scrollX, scrollY);
+      button.focus({preventScroll: true});
+    });
     const select = dialog.querySelector('[data-version]');
     if (select) select.addEventListener('change', () => {
       const option = select.selectedOptions[0];
-      dialog.querySelector('[data-price]').textContent = option.dataset.gbp ? `\u2248 \u00a3${option.dataset.gbp}${option.dataset.eur ? ` (\u20ac${option.dataset.eur})` : ''}` : 'Price unavailable';
+      const {gbp, eur, cardmarketUrl} = option.dataset;
+      dialog.querySelector('[data-price]').textContent = gbp
+        ? `≈ £${formatAmount(gbp)}${eur ? ` (€${formatAmount(eur)})` : ''}`
+        : 'Price unavailable';
       const link = dialog.querySelector('[data-market-link]');
-      link.hidden = !option.dataset.cardmarketUrl;
-      if (option.dataset.cardmarketUrl) link.href = option.dataset.cardmarketUrl;
+      link.hidden = !cardmarketUrl;
+      if (cardmarketUrl) link.href = cardmarketUrl;
       else link.removeAttribute('href');
     });
   });
+
+  // Pending state: a submit button with data-pending-label is disabled and relabelled while its form submits.
+  const pendingButtons = [];
+  const resetPending = () => pendingButtons.splice(0).forEach(({button, form, label}) => {
+    button.disabled = false;
+    button.classList.remove('is-pending');
+    button.removeAttribute('aria-busy');
+    const target = button.querySelector('.btn-label') || button;
+    target.textContent = label;
+    form.querySelectorAll('[data-pending-show]').forEach(element => { element.hidden = true; });
+  });
+  document.querySelectorAll('button[data-pending-label]').forEach(button => {
+    const form = button.form;
+    if (!form || form.dataset.pendingBound) return;
+    form.dataset.pendingBound = 'true';
+    form.addEventListener('submit', event => {
+      if (event.defaultPrevented) return;
+      const submitter = event.submitter || form.querySelector('button[data-pending-label]');
+      if (!submitter || !submitter.dataset.pendingLabel || submitter.classList.contains('is-pending')) return;
+      const target = submitter.querySelector('.btn-label') || submitter;
+      pendingButtons.push({button: submitter, form, label: target.textContent});
+      target.textContent = submitter.dataset.pendingLabel;
+      submitter.classList.add('is-pending');
+      submitter.setAttribute('aria-busy', 'true');
+      form.querySelectorAll('[data-pending-show]').forEach(element => { element.hidden = false; });
+      // Disable after the browser has built the form data, so the submitter's name and value still send.
+      setTimeout(() => {
+        form.querySelectorAll('button[type="submit"], button:not([type])').forEach(other => { other.disabled = true; });
+      }, 0);
+    });
+  });
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('pageshow', event => { if (event.persisted) resetPending(); });
+  }
 })();

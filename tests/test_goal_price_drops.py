@@ -109,7 +109,7 @@ class GoalPriceDropTests(unittest.TestCase):
             binder = BeautifulSoup(self.client.get(self.path + "?view=binder&filter=drops").data, "html.parser")
         self.assertEqual(len(cards.select("article.goal-pocket")), 1)
         self.assertEqual(len(binder.select("article.goal-pocket")), 9)
-        self.assertEqual(len(binder.select("article.filtered-pocket")), 8)
+        self.assertEqual(len(binder.select("article.goal-pocket.is-filtered-out")), 8)
         db.session.add(GoalCardPrinting(goal_card=self.card, scryfall_id=self.base.scryfall_id, set_code=self.base.set_code, collector_number=self.base.collector_number, finish=self.base.finish, language=self.base.language, quantity=1))
         db.session.commit()
         self.assertEqual(self.drops()["cards"], {})

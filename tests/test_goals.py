@@ -801,9 +801,9 @@ class GoalTests(unittest.TestCase):
             search = client.get("/inventory?q=Find+Me")
             descending = client.get("/inventory?sort=name-desc")
 
-            self.assertEqual(first_page.data.count(b'<article class="collector-card">'), 20)
+            self.assertEqual(first_page.data.count(b'<article class="card-tile">'), 20)
             self.assertIn(b"25 matching cards \xc2\xb7 Page 1 of 2", first_page.data)
-            self.assertEqual(second_page.data.count(b'<article class="collector-card">'), 5)
+            self.assertEqual(second_page.data.count(b'<article class="card-tile">'), 5)
             self.assertIn(b"Card 07", search.data)
             self.assertNotIn(b"Card 08", search.data)
             self.assertLess(descending.data.index(b"Card 24"), descending.data.index(b"Card 23"))
