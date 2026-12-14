@@ -21,12 +21,20 @@ full-inventory totals.
 Links omit default values, and every control keeps the other parameters.
 The sort and set selects submit on change (`data-auto-submit`); a `<noscript>`
 Apply button submits without scripts. The filter panel starts closed on phones.
-The results line appears only when a search or filter is active or on page 2+.
+The header reads cards first, then lines ("133 cards · 64 lines"). The results
+line appears under a search or filter, or on every page when there is more than
+one page. With no matches, one sentence names the search and filters ("No cards
+match “term” with Foil and etched foil."). The unpriced filter chip reads
+"Unpriced only"; zero-count chips are dimmed. Sort labels say "Price each" for
+the per-copy price; the list column is "Each" and facts read "Guide price,
+each". Missing history reads "Not enough price history".
 The phone Filters badge counts only filters inside the panel, not the search.
 Phone list rows label "Line value" (with the copy count) and "Since added", and
 show the unit price for multi-copy lines.
 Card detail holdings columns are Added, Copies held, Guide value when added,
-Guide value now and Change.
+Guide value now and Change. A starting guide value reads "recorded <date>"; the
+since-added sub-label reads "added <date>". Holdings omits the recorded date when
+it repeats the Added date.
 Collection totals keep full-inventory scope; `matching_total` covers the lines
 that pass the search and filters. Facet counts apply the search and the other
 active filters. Unpriced lines sort after priced lines for both price sorts.
@@ -63,13 +71,13 @@ conversion; inventory route helpers own search, sort, pagination and inventory t
 
 | Concern | Authority / callers |
 | --- | --- |
-| Upload and rollback boundary | [routes.upload](../../cardchart/routes.py#L1289-L1315), [upload.html](../../cardchart/templates/upload.html) |
+| Upload and rollback boundary | [routes.upload](../../cardchart/routes.py#L1293-L1324), [upload.html](../../cardchart/templates/upload.html) |
 | CSV contract, identity, upsert and enrichment | [importer.py](../../cardchart/importer.py#L14-L276); `REQUIRED_HEADERS` is the executable header authority; [README](../../README.md#csv-format) is the user format |
 | Persisted inventory and legacy snapshots | [Card / PriceSnapshot](../../cardchart/models.py#L9-L48); `Card.scryfall_id` is unique |
 | Scryfall download, format, lookup and set catalog | [scryfall_bulk.py](../../cardchart/scryfall_bulk.py#L17-L181); consumers are importer and goal UI/CLI; pricing has its own streaming projection reader |
 | Existing-inventory UUID normalization | [ownership.canonical_inventory_scryfall_id](../../cardchart/ownership.py#L6-L15), consumed by goal reconciliation |
-| Search, filters, sort, pagination, guide total | [inventory and its helpers](../../cardchart/routes.py#L358-L655), [index.html](../../cardchart/templates/index.html), `collection.css` |
-| Card detail: history, lots, goal links | [card_detail](../../cardchart/routes.py#L1318-L1363), [card_detail.html](../../cardchart/templates/card_detail.html) |
+| Search, filters, sort, pagination, guide total | [inventory and its helpers](../../cardchart/routes.py#L359-L656), [index.html](../../cardchart/templates/index.html), `collection.css` |
+| Card detail: history, lots, goal links | [card_detail](../../cardchart/routes.py#L1326-L1372), [card_detail.html](../../cardchart/templates/card_detail.html) |
 | Reviewed dated snapshots and disposals | [Reconciliation guide](reconciliation.md), [reconciliation.py](../../cardchart/reconciliation.py), [reconciliation_routes.py](../../cardchart/reconciliation_routes.py); uses a separate ledger and exact-printing review |
 
 ## Flow and invariants
@@ -79,7 +87,10 @@ loads the bulk lookup, upserts each row, links matching goal printings, then com
 The upload route rolls back on exceptions and re-renders `upload.html` with
 `upload_error` and `required_headers` (from `REQUIRED_HEADERS`). A POST with no
 file also re-renders the page (status 200, no flash, no redirect) with
-`upload_missing`. The page shows one summary and one error at the file field.
+`upload_missing`. The page shows a short summary that links to the file field
+and the detail once, at the field. When the error is missing CSV headers, the
+route passes `missing_headers` and the page marks them in the required-column
+list instead of repeating them. Import has no stepper or step status.
 Required headers render as a list of chips. Quantities are replaced by imported
 values, not incremented. Metadata failure can still import CSV details with warnings;
 goal matching requires a canonical ID returned by enrichment.

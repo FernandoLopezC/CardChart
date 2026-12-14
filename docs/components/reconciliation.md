@@ -88,18 +88,23 @@ pending and are cleared after successful apply; mapped rows, preview, ledger and
 results remain. Mapping persistence excludes the CSRF token.
 
 Upload and column-mapping errors render on the page at the field they concern,
-with a summary at the top (`error` context from `form_error()` with
+with a short summary at the top that links to the field (`error` context from `form_error()` with
 `UPLOAD_ERROR_FIELDS` / `MAPPING_ERROR_FIELDS` in
 [reconciliation_routes.py](../../cardchart/reconciliation_routes.py)); the form
 keeps the submitted values. Review errors and a printing-match update still flash.
 Step 1's button reads **Map columns**. The mapping and review pages have a back
-link to Reconcile above the stepper. The review table uses the stacked layout
-at widths up to 1180px (`max-width: 1180px`); the printing select and review note span the card
-(`stack-cell-full`). On phones, history rows show date, source and type as one
-summary line.
+link to Reconcile above the stepper. At 721–1180px each review row is one card laid out as a grid: card and Apply,
+then the four counts with labels above, then the printing select and review
+note. At 720px and below rows use the shared stacked layout, with the select and
+note spanning the card (`stack-cell-full`). Mapping samples truncate long
+identifiers to one line with the full value in `title`. From 1200px the upload
+page puts the card-data section beside the form, with history below. On phones,
+history rows show date, source and type as one summary line. Messages call
+inventory quantities "CardChart counts".
 A successful apply does not flash; the applied page confirms it. The script keeps
 **Apply selected rows** disabled until the confirmation box is ticked and a row is
-selected. Without scripts it stays enabled; the server check is unchanged.
+selected. While rows are selected and the box is not ticked, the bar shows "Tick
+the confirmation to apply." (`#apply-hint`). Without scripts it stays enabled; the server check is unchanged.
 
 The reconciliation blueprint checks a session CSRF token on each POST. The app has
 no sign-in or tenant isolation. Outside this blueprint, only guide refresh and the

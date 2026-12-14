@@ -521,7 +521,8 @@
 .ownership-form .save-consequence { display: none; }
 .ownership-form:has(input[name="status"][value="missing"]:checked) .save-consequence { display: flex; }
 .ownership-form:has(input[name="status"][value="missing"]:checked) .copy-unused-note { display: flex; }
-.ownership-form:has(input[name="status"][value="missing"]:checked) .ownership-copy > :not(.copy-unused-note) { opacity: 0.5; }
+/* Only the controls are dimmed (collector.js also disables them); labels and hints keep their contrast. */
+.ownership-form:has(input[name="status"][value="missing"]:checked) .ownership-copy :is(input, select, textarea, .choice-option) { opacity: 0.5; }
 .record-list > li > a { justify-content: space-between; gap: var(--s-3); text-decoration: none; }
 .record-list > li > a .icon { width: 18px; height: 18px; color: var(--text-3); }
 

@@ -80,7 +80,7 @@
 {#- No inner scroll box: the latest ten rows show, and "Show all N snapshots" expands the table in
     place. Every row is in the HTML, so without scripts all rows show. Rows and counts follow the
     chart's selected range. On phones each row is a stacked label/value group. -#}
-{%- set unit_label = 'Unit value' if card_subject else 'Value' %}
+{%- set unit_label = 'Guide price, each' if card_subject else 'Value' %}
 <details class="details details-quiet chart-table">
 <summary>Show snapshots as a table<span class="details-meta" data-snapshot-count>{{ history|length }} snapshots</span></summary>
 <div class="details-body">
@@ -88,7 +88,7 @@
 <table class="data-table stack-table snapshot-table">
 <caption>Recorded {{ value_label|lower }}, newest first</caption>
 {%- if card_subject %}
-<thead><tr><th scope="col">Date</th><th scope="col" class="num">Unit value</th><th scope="col" class="num">Change</th><th scope="col" class="num">Copies held</th></tr></thead>
+<thead><tr><th scope="col">Date</th><th scope="col" class="num">Guide price, each</th><th scope="col" class="num">Change</th><th scope="col" class="num">Copies held</th></tr></thead>
 {%- else %}
 <thead><tr><th scope="col">Date</th><th scope="col" class="num">Value</th><th scope="col" class="num">Change</th><th scope="col" class="num">Lines priced</th><th scope="col" class="num">Cards</th></tr></thead>
 {%- endif %}

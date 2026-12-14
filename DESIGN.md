@@ -49,17 +49,37 @@ Shared rules in the implementation:
 - Teal marks selection, primary actions and gains. Price drops on missing goal
   cards are neutral with a trend-down icon.
 - A GBP guide value with its source price reads `≈ £12.30 (€14.28)`. Where the source price has its own line, it reads "€14.28 Scryfall source price".
-- Chips sit in one wrapping `.chip-row`; the "All" chip has no count.
+- Chips sit in one wrapping `.chip-row`; the "All" chip has no count. A filter
+  chip with no matches stays reachable but is dimmed (`.chip.is-zero`).
 - Stale guides show one banner, `ui.stale_banner(updated_at, return_to=None)`
   (`.stale-banner`), above the value block, with the exact guide date and the
   refresh form.
 - Narrow pages (`.page-narrow`) are left-aligned; a child opts out with
   `.page-wide`.
-- Validation errors show at the field (`.field-error`, `aria-invalid`), with a
-  summary at the top of the upload, reconcile and new-goal forms.
+- Validation errors show their detail once, at the field (`.field-error`,
+  `aria-invalid`). The upload, reconcile and new-goal forms add a short summary
+  at the top that links to the first invalid field.
+- A disabled primary action states its reason beside it (for example
+  reconcile's "Tick the confirmation to apply.", `#apply-hint`).
 - Separated facts use one component that never starts or ends a line with a
   separator: `ui.sep_list(items, cls, wrap)` (`.sep-list`, `.sep-item`) inline,
-  and `.dot-facts` / `.dot-list` / `.dot-item` for block lists.
+  and `.dot-facts` / `.dot-list` / `.dot-item` for block lists. Items that wrap
+  inside themselves are never clipped: each item reserves the separator width as
+  padding and pulls back only its first line (negative `text-indent`).
+- `.delta` keeps amount and percentage on one line where they fit. Otherwise the
+  percentage moves to a second line at the amount's left edge, and the arrow
+  stays on the first line.
+- Counts read cards first, then lines ("133 cards · 64 lines").
+- Terms: "Guide price, each" for the per-copy price (list column "Each", sorts
+  "Price each: …"); "Not enough price history"; "Price drop" (badge) and "Price
+  drops" (filter); "CardChart counts" for inventory quantities in reconciliation.
+- Placeholders read "For example: …" (search boxes excepted).
+- Card names hyphenate (`hyphens: auto`, with `overflow-wrap: anywhere` as the
+  last resort); other text opts in with `.hyphenate`.
+- Goal cards (Home, Goals) and the Home and Performance stat tiles share row
+  tracks through `subgrid`, so parts align across a row when a title wraps.
+- Every empty page uses one header-to-content gap
+  (`.page-header:has(+ .empty-state)`).
 - Stacked tables (`.stack-table`, at 720px and below) share one row rule: a fixed
   label column from `data-label`, left-aligned values including numbers, and no
   page-level cell widths. A cell without `data-label` spans the row;
@@ -67,16 +87,19 @@ Shared rules in the implementation:
   hides a repeated sub-line. The reconcile review table stacks up to 1180px.
 - Sticky action bars (`.action-bar`) are opaque. The status never wraps inside
   itself; when status and actions do not fit, the actions wrap to a full-width
-  second row. Below 900px the bar sits flush on the bottom navigation, and the
-  strip under it is painted with `--action-bar-backdrop` (the panel surface
-  inside a `.panel`).
+  second row. From 900px the bar has a complete border and radius, and the strip
+  below it is painted with `--action-bar-backdrop` (the panel surface inside a
+  `.panel`). Below 900px it is a strip joined to the bottom navigation: edge to
+  edge (`--action-bar-bleed`, which adds `--panel-pad` inside a panel), top
+  border only, no radius.
 - At 200% text, no page is wider than the screen. Grids use rem-based minimum
   tracks, such as `minmax(min(100%, 9rem), 1fr)`, so they drop to one column.
 - A card or version without a guide price reads "No guide price" (the `ui.gbp`
   default). A total that cannot be computed reads "Value unavailable".
 - The phone shell with bottom navigation, and phone control heights (`--control-h`
   2.75rem), apply below 900px.
-- Page ledes are at most 60ch wide.
+- Page ledes are at most 60ch wide; the goal description (`.goal-lede`) allows
+  72ch and is never truncated.
 - The phone Collection "Filters" badge counts only filters inside the panel.
 - Chart: the plot is the one `svg[role=img]`. Intermediate date ticks drop, then
   end dates shorten, when they do not fit. The readout change carries the same
