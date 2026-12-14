@@ -20,16 +20,17 @@
 
 {%- if not has_inventory %}
 {%- if history %}
-{#- No card held now, but value snapshots were recorded (the last copies were reconciled away):
-    replace first-use onboarding with a returning-collector empty state above the recorded history. -#}
+{#- No card held now, but value snapshots exist (either from earlier holdings, a trailing
+    zero-card reconciliation snapshot, or a goal guide refresh before importing): replace
+    first-use onboarding with a neutral empty state above the recorded history. -#}
 <header class="page-header">
   <div class="page-header-main">
     <h1 class="page-title">Home</h1>
     <p class="page-lede">Your collection overview and recorded value history.</p>
   </div>
 </header>
-{{ ui.empty_state('No cards held right now', 'You hold 0 cards right now, so current guide value and movers are not shown. Your recorded value history stays below; import cards to track holdings again.', 'collection', url_for('main.upload'), 'Import cards', 'import', url_for('main.new_goal'), 'Add a goal') }}
-{{ charts.chart(history, history_rows, sub='Recorded while cards were held. You hold no cards now, so the latest snapshot is historical, not current value.') }}
+{{ ui.empty_state('No cards held right now', 'You hold 0 cards right now, so current guide value and movers are not shown. Recorded value snapshots stay below; import cards to track current holdings.', 'collection', url_for('main.upload'), 'Import cards', 'import', url_for('main.new_goal'), 'Add a goal') }}
+{{ charts.chart(history, history_rows, sub='Recorded collection value snapshots. You hold no cards now; snapshots show values as recorded at each date.') }}
 {%- else %}
 <header class="page-header">
   <div class="page-header-main">

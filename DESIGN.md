@@ -112,9 +112,10 @@ Shared rules in the implementation:
   (`.page-header:has(+ .empty-state)`).
 - Home and Performance with no card held and no recorded history show first-use
   onboarding or empty-state copy. When no card is held but value snapshots exist,
-  both pages replace first-use copy with a "No cards held right now" empty state
-  and keep the value chart and snapshot table below it with a sub-line stating
-  that the latest snapshot is historical, not current value.
+  both pages replace first-use copy with a neutral "No cards held right now"
+  empty state and keep the value chart and snapshot table below it with a
+  sub-line stating that you hold no cards now and snapshots show values as
+  recorded at each date.
 - Stacked tables (`.stack-table`, at 720px and below) share one row rule: a fixed
   label column from `data-label`, left-aligned values including numbers, and no
   page-level cell widths. A cell without `data-label` spans the row;

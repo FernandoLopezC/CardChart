@@ -356,7 +356,9 @@ class DashboardContextTests(RouteContextCase):
         self.assertEqual(soup.select(".onboarding-title"), [], "first-use onboarding is replaced when history exists")
         self.assertIn("No cards held right now", soup.select_one(".empty-state-title").get_text())
         self.assertNotIn("Start your collection", soup.get_text())
-        self.assertIn("latest snapshot is historical", soup.select_one(".history-head .section-sub").get_text())
+        self.assertNotIn("while cards were held", soup.get_text())
+        self.assertNotIn("track holdings again", soup.get_text())
+        self.assertIn("snapshots show values as recorded at each date", soup.select_one(".history-head .section-sub").get_text())
         self.assertIsNone(soup.select_one(".hero-value-amount"))
         self.assertNotIn("£0.00", soup.get_text())
         self.assert_recorded_history(soup, shown=True)
@@ -373,9 +375,30 @@ class DashboardContextTests(RouteContextCase):
         self.assertEqual(context["portfolio"]["inventory_count"], 0)
         self.assertIn("No cards held right now", soup.select_one(".empty-state-title").get_text())
         self.assertNotIn("Import your collection first", soup.get_text())
-        self.assertIn("latest snapshot is historical", soup.select_one(".history-head .section-sub").get_text())
+        self.assertNotIn("while cards were held", soup.get_text())
+        self.assertNotIn("track holdings again", soup.get_text())
+        self.assertIn("snapshots show values as recorded at each date", soup.select_one(".history-head .section-sub").get_text())
         self.assertIsNone(soup.select_one(".performance-stats"))
         self.assert_recorded_history(soup, shown=True)
+
+    def test_zero_holding_observation_uses_neutral_empty_copy(self):
+        """Reconciling away final copies records a 0-card observation; copy stays truthful for it."""
+        rows = self.hold_nothing_after_two_snapshots()
+        with self.app.app_context():
+            record_observation(self.index(rows, "after"), RATE, SOURCE)
+            db.session.commit()
+        for path in ("/", "/performance"):
+            with self.subTest(path=path):
+                response, context = self.get(path, prices=self.index(rows, "after"))
+                soup = BeautifulSoup(response.data, "html.parser")
+                self.assertEqual(context["portfolio"]["inventory_count"], 0)
+                self.assertIn("No cards held right now", soup.select_one(".empty-state-title").get_text())
+                self.assertNotIn("while cards were held", soup.get_text())
+                self.assertNotIn("track holdings again", soup.get_text())
+                self.assertIn("snapshots show values as recorded at each date", soup.select_one(".history-head .section-sub").get_text())
+                table_rows = soup.select("details.chart-table tbody[data-snapshot-rows] tr")
+                self.assertEqual(len(table_rows), 3)
+                self.assertIn("£0.00", table_rows[0].get_text(), "newest row shows the recorded zero-holding observation")
 
     def test_stale_notice_appears_only_when_guides_are_stale(self):
         rows, _unpriced = self.seed_inventory()

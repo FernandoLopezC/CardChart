@@ -49,9 +49,10 @@ value, period change with its start date, and since-added change (links to
 stat tiles. The chart, movers with an "N unchanged" count and a two-column
 "Where the value is" follow. When no card is held and no history exists, Home
 shows first-use onboarding and Performance shows its first-use empty state. When
-no card is held but value snapshots exist, both pages show a "No cards held
-right now" empty state above the recorded value chart and snapshot table, with a
-chart sub-line stating that the latest snapshot is historical, not current value.
+no card is held but value snapshots exist, both pages show a neutral "No cards
+held right now" empty state above the recorded value chart and snapshot table,
+with a chart sub-line stating that you hold no cards now and snapshots show
+values as recorded at each date.
 
 `/performance` accepts `movers=all|gainers|fallers` (default `all`) and
 `show=all`. Without `show=all` the page lists the first 10 movers and links to

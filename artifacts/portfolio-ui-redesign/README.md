@@ -7,9 +7,9 @@ at `010a550`. The change redesigns every page to the direction in
 ## Checks
 
 Run at `9df4cbc` (code and tests as committed in `631bb7e`), and rerun after the
-Round 4 `R4-01` copy fix:
+Round 4 `R4-01` and `R4D-01` copy fixes:
 
-- `python -m unittest discover -s tests`: 157 passed.
+- `python -m unittest discover -s tests`: 158 passed.
 - `node --test tests/*.test.cjs`: 52 passed.
 - `python -m compileall -q cardchart` and `git diff --check`: passed.
 - Screenshot run in headless Chrome on the real Flask routes (`9df4cbc`): 271
@@ -20,8 +20,8 @@ Round 4 `R4-01` copy fix:
   words and console errors. Three results are allow-listed with a reason. Native
   `<dialog>` gives one Tab stop on browser UI; that stop is an accepted
   exception.
-- Targeted zero-holdings-with-history capture after the `R4-01` copy fix
-  (`r8-zero`): 22 captures (`zero-home` and `zero-performance` across all nine
+- Targeted zero-holdings-with-history capture after the `R4D-01` copy fix
+  (`r9-zero`): 22 captures (`zero-home` and `zero-performance` across all nine
   widths plus 200% text at 360 and 390px), 0 failed, 0 overflow/console/check
   issues.
 - The app ran with an isolated SQLite database and synthetic cards, prices and
@@ -59,10 +59,15 @@ Claude Opus (9.50) scored 9.5 or higher on all eight categories. GPT Astra
 (9.63) held Clarity to 9.0 on one new finding (`R4-01`, also noted as advisory
 by Neon and Opus): when no cards are held but recorded value history exists,
 Home and Performance kept first-use empty-state copy directly above the
-25-snapshot chart. The follow-up commit fixes `R4-01` by replacing first-use
-copy with a "No cards held right now" state and a chart sub-line stating that
-the latest snapshot is historical, not current value. No seat has re-scored that
-copy fix yet.
+25-snapshot chart. Commit `4d9fa31` fixed `R4-01`. In an owner-authorized GPT
+Astra delta re-check on `4d9fa31`, Astra confirmed `R4-01` closed and caught a
+separate factual copy defect (`R4D-01`, `merge`, Clarity): saying "Recorded
+while cards were held" and "track holdings again" is inaccurate when
+reconciliation records a trailing 0-card observation (`reconciliation.py:400`)
+or a goal guide refresh records a 0-card observation before any inventory is
+imported (`routes.py:341`). The follow-up commit switches both pages to neutral
+copy and adds a regression test covering a trailing 0-card observation. No seat
+has re-scored that follow-up commit yet.
 
 ## Code review
 
