@@ -1,27 +1,82 @@
+{#- Value-over-time chart shared by Home and Performance.
+    Import with: {% import "_history_chart.html" as charts with context %}
+    charts.period_delta(period) renders the hero's period change; the chart updates it
+    when the range changes. charts.chart(history, history_rows) renders the chart. -#}
 {% import "_ui.html" as ui with context %}
+
+{% macro period_delta(period) -%}
+{%- if period %}
+{%- set direction = period.change_gbp|trend %}
+<p class="hero-value-delta" id="hero-period">
+<span class="delta delta-{{ direction or 'none' }}" data-period-delta>
+<span class="delta-icon" data-dir="up"{% if direction != 'up' %} hidden{% endif %}>{{ ui.icon('arrow-up') }}</span>
+<span class="delta-icon" data-dir="down"{% if direction != 'down' %} hidden{% endif %}>{{ ui.icon('arrow-down') }}</span>
+<span class="delta-icon" data-dir="flat"{% if direction not in ('flat', none) %} hidden{% endif %}>{{ ui.icon('minus') }}</span>
+<span class="delta-amount" data-period-amount>{{ period.change_gbp|signed_money }}</span>
+<span class="delta-percent" data-period-percent{% if period.percent is none or direction is none %} hidden{% endif %}>{% if period.percent is not none %}{{ period.percent|signed_percent }}{% endif %}</span>
+</span>
+<span class="hero-value-delta-label">period change since <span data-period-since>{{ period.since|shortdate }}</span></span>
+</p>
+{%- endif %}
+{%- endmacro %}
+
+{% macro chart(history, history_rows, hero_target=None) -%}
 <section class="section history-section" aria-labelledby="history-title">
-<div class="section-head">
-<h2 class="section-title" id="history-title">Collection value over time</h2>
-<p class="section-sub">Recorded at each guide refresh. Includes quantity, price coverage and exchange-rate changes.</p>
+<div class="section-head history-head">
+<h2 class="section-title" id="history-title">Value over time</h2>
+{%- if history|length > 1 %}
+<div class="segmented chart-ranges" role="group" aria-label="Chart range" data-chart-ranges hidden>
+{%- for key, label, full in (('1m', '1M', '1 month'), ('3m', '3M', '3 months'), ('6m', '6M', '6 months'), ('all', 'All', 'all snapshots')) %}
+<button type="button" class="segmented-option" data-range="{{ key }}" data-label="{{ full }}" aria-pressed="{{ 'true' if key == 'all' else 'false' }}" aria-label="Show {{ full }}">{{ label }}</button>
+{%- endfor %}
+</div>
+{%- endif %}
 </div>
 {%- if history|length > 1 %}
-<div class="history-chart" data-history-chart data-points='{{ history|tojson }}'>
-<div class="chart-readout" aria-live="polite"></div>
-<div class="chart-scale" aria-hidden="true"><span data-chart-high></span><span data-chart-low></span></div>
-<svg viewBox="0 0 800 250" preserveAspectRatio="none" role="img" aria-label="Collection value history. Use arrow keys, Home and End to inspect snapshots." tabindex="0">
+{%- set latest = history[-1] %}
+<div class="history-chart" data-history-chart data-points='{{ history|tojson }}'{% if hero_target %} data-period-target="{{ hero_target }}"{% endif %}>
+<div class="chart-readout">
+<p class="chart-readout-main"><span class="chart-readout-value" data-readout-value>{% if latest.gbp is not none %}≈ {{ latest.gbp|money }}{% else %}Value unavailable{% endif %}</span><span class="chart-readout-change" data-readout-change></span></p>
+<p class="chart-readout-meta"><span data-readout-date>{{ latest.observed_at|shortdate }}</span>&nbsp;· <span data-readout-meta>{{ latest.priced_count }} of {{ latest.inventory_count }} lines priced&nbsp;· {{ latest.quantity }} cards</span></p>
+</div>
+<p class="visually-hidden" aria-live="polite" data-chart-status></p>
+<div class="chart-body">
+<div class="chart-axis" aria-hidden="true" data-chart-axis></div>
+<svg viewBox="0 0 800 250" preserveAspectRatio="none" role="img" aria-label="Collection value chart. Use the arrow keys, Home and End to inspect snapshots." tabindex="0">
 <g class="chart-grid"></g>
 <g class="chart-lines"></g>
 <line class="chart-cursor"></line>
-<rect class="chart-marker" width="10" height="10"></rect>
+<rect class="chart-marker" width="8" height="8"></rect>
 </svg>
-<div class="chart-dates"><span>{{ history[0].observed_at|shortdate }}</span><span>{{ history[-1].observed_at|shortdate }}</span></div>
+<div class="chart-dates" aria-hidden="true"><span data-chart-first>{{ history[0].observed_at|shortdate }}</span><span data-chart-last>{{ latest.observed_at|shortdate }}</span></div>
 </div>
+<p class="chart-note">Recorded at each guide refresh, so the line also moves when cards are added or removed and when priced coverage or exchange rates change.</p>
+</div>
+<details class="details details-quiet chart-table">
+<summary>Show snapshots as a table<span class="details-meta">{{ history|length }} snapshots</span></summary>
+<div class="details-body">
+<div class="table-wrap">
+<table class="data-table">
+<caption>Recorded collection guide value, newest first</caption>
+<thead><tr><th scope="col">Date</th><th scope="col" class="num">Value</th><th scope="col" class="num">Change</th><th scope="col" class="num">Lines priced</th><th scope="col" class="num">Cards</th></tr></thead>
+<tbody>
+{%- for row in history_rows %}
+<tr><th scope="row"><time datetime="{{ row.observed_at }}">{{ row.observed_at|shortdate }}</time></th><td class="num">{% if row.gbp is not none %}{{ row.gbp|money }}{% else %}Unavailable{% endif %}</td><td class="num">{% if loop.last %}<span class="text-3">First snapshot</span>{% else %}{{ ui.delta(row.change_gbp) }}{% endif %}</td><td class="num">{{ row.priced_count }} of {{ row.inventory_count }}</td><td class="num">{{ row.quantity }}</td></tr>
+{%- endfor %}
+</tbody>
+</table>
+</div>
+</div>
+</details>
 <script src="{{ url_for('static', filename='history-chart.js') }}" defer></script>
 {%- elif history|length == 1 %}
-{% call ui.empty_state('One snapshot recorded', 'A chart will appear after another guide refresh records a second value.', 'performance', heading_level=3) %}
-<p class="empty-state-text">{{ history[0].observed_at|shortdatetime }} · {% if history[0].gbp is not none %}≈ {{ history[0].gbp|money }}{% else %}Value unavailable{% endif %} · {{ history[0].priced_count }} of {{ history[0].inventory_count }} lines priced</p>
+{% call ui.empty_state('One snapshot recorded', 'The chart starts after the next guide refresh records a second value.', 'performance', heading_level=3) %}
+<p class="empty-state-text">{{ history[0].observed_at|shortdate }} · {% if history[0].gbp is not none %}≈ {{ history[0].gbp|money }}{% else %}Value unavailable{% endif %} · {{ history[0].priced_count }} of {{ history[0].inventory_count }} lines priced</p>
 {% endcall %}
 {%- else %}
-{{ ui.empty_state('No collection value snapshots yet', 'Each guide refresh records the collection value. Refresh guides after importing cards to start the chart.', 'performance', heading_level=3) }}
+{% call ui.empty_state('No collection value snapshots yet', 'CardChart records a snapshot when you refresh guides, import cards or apply a reconciliation. Refresh guides to record the first one.', 'performance', heading_level=3) %}
+<div class="empty-state-actions">{{ ui.refresh_guides_form(request.full_path if request.query_string else request.path) }}</div>
+{% endcall %}
 {%- endif %}
 </section>
+{%- endmacro %}

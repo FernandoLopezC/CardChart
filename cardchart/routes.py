@@ -75,28 +75,65 @@ def index():
     return render_template("overview.html", **dashboard_context())
 
 
+MOVER_FILTERS = ("all", "gainers", "fallers")
+MOVER_PREVIEW_SIZE = 10
+TOP_HOLDINGS_SIZE = 5
+BREAKDOWN_SET_LIMIT = 8
+
+
 @bp.route("/performance")
 def performance():
     selected_movers = request.args.get("movers", "all")
-    if selected_movers not in {"all", "gainers", "fallers"}:
+    if selected_movers not in MOVER_FILTERS:
         selected_movers = "all"
+    show_all = request.args.get("show") == "all"
     context = dashboard_context()
     movements = context["performance"]["movers"]
-    largest = max((abs(Decimal(mover["change_gbp"])) for mover in movements), default=Decimal("0"))
-    for mover in movements:
-        amount = Decimal(mover["change_gbp"])
-        mover["bar_percent"] = f"{abs(amount) * 100 / largest:.2f}" if largest else "0"
-        mover["direction"] = "negative" if amount < 0 else "positive"
+    mover_counts = {
+        "all": len(movements),
+        "gainers": sum(1 for mover in movements if Decimal(mover["change_gbp"]) > 0),
+        "fallers": sum(1 for mover in movements if Decimal(mover["change_gbp"]) < 0),
+    }
     if selected_movers != "all":
-        context["performance"]["movers"] = [
-            mover for mover in context["performance"]["movers"]
+        movements = [
+            mover for mover in movements
             if (
                 Decimal(mover["change_gbp"]) > 0
                 if selected_movers == "gainers"
                 else Decimal(mover["change_gbp"]) < 0
             )
         ]
-    return render_template("performance.html", selected_movers=selected_movers, **context)
+    context["performance"]["movers"] = movements
+    mover_rows = movements if show_all else movements[:MOVER_PREVIEW_SIZE]
+    scale_mover_bars(mover_rows)
+    return render_template(
+        "performance.html",
+        selected_movers=selected_movers,
+        show_all=show_all,
+        mover_rows=mover_rows,
+        mover_counts=mover_counts,
+        mover_preview_size=MOVER_PREVIEW_SIZE,
+        **context,
+    )
+
+
+def scale_mover_bars(movers):
+    """Square-root bar lengths, scaled to the rows shown, so one outlier keeps small movers visible."""
+    largest = max((abs(Decimal(mover["change_gbp"])) for mover in movers), default=Decimal("0"))
+    root = largest.sqrt() if largest else Decimal("0")
+    for mover in movers:
+        amount = Decimal(mover["change_gbp"])
+        mover["bar_percent"] = f"{abs(amount).sqrt() * 100 / root:.2f}" if root else "0"
+        mover["direction"] = "negative" if amount < 0 else "positive"
+
+
+def printing_identity(card):
+    """"LTR · #246 · Foil": the exact printing and finish of an inventory line."""
+    parts = [card.set_code.upper()]
+    if card.collector_number:
+        parts.append(f"#{card.collector_number}")
+    parts.append(card.finish_display or card.finish)
+    return " · ".join(parts)
 
 
 def dashboard_context():
@@ -111,14 +148,161 @@ def dashboard_context():
     priced = [view for view in views if view["line_gbp"] is not None]
     total = sum((Decimal(view["line_gbp"]) for view in priced), Decimal("0"))
     quantity = sum(card.quantity for card in cards)
+    performance = performance_summary(price_index, rate_info)
+    performance["movers"] = sort_movers(performance["movers"])
+    history = observation_history()
+    goals = CollectionGoal.query.order_by(CollectionGoal.name).all()
     return {
         "portfolio": {"gbp": f"{total:.2f}" if priced or not cards else None, "priced_count": len(priced), "inventory_count": len(cards), "quantity": quantity},
-        "performance": performance_summary(price_index, rate_info),
-        "history": observation_history(),
-        "goals": CollectionGoal.query.order_by(CollectionGoal.name).all(),
+        "performance": performance,
+        "mover_preview": mover_preview(performance["movers"]),
+        "history": history,
+        "history_rows": history_rows(history),
+        "period": period_change(history),
+        "goals": goals,
+        "goal_views": goal_views(goals),
+        "top_holdings": top_holdings(priced),
+        "breakdown": value_breakdown(priced),
         "rate_info": rate_info,
         "guide_metadata": guide_metadata(),
     }
+
+
+def sort_movers(movers):
+    """Largest absolute guide change first; ties by name, then printing."""
+    for mover in movers:
+        mover["identity"] = printing_identity(mover["card"])
+    return sorted(
+        movers,
+        key=lambda mover: (
+            -abs(Decimal(mover["change_gbp"])),
+            mover["card"].name.casefold(),
+            mover["identity"],
+        ),
+    )
+
+
+def mover_preview(movers, size=3):
+    gainers = [mover for mover in movers if Decimal(mover["change_gbp"]) > 0]
+    fallers = [mover for mover in movers if Decimal(mover["change_gbp"]) < 0]
+    return {
+        "gainers": sorted(gainers, key=lambda mover: -Decimal(mover["change_gbp"]))[:size],
+        "fallers": sorted(fallers, key=lambda mover: Decimal(mover["change_gbp"]))[:size],
+    }
+
+
+def top_holdings(priced_views, size=TOP_HOLDINGS_SIZE):
+    """The most valuable priced inventory lines; unpriced lines never rank."""
+    ranked = sorted(
+        priced_views,
+        key=lambda view: (-Decimal(view["line_gbp"]), view["card"].name.casefold()),
+    )
+    return ranked[:size]
+
+
+def value_breakdown(priced_views):
+    """Priced line value grouped by set, rarity and finish. Shares are of the priced total."""
+    total = sum((Decimal(view["line_gbp"]) for view in priced_views), Decimal("0"))
+
+    def group(label_for):
+        buckets = {}
+        for view in priced_views:
+            label = label_for(view["card"])
+            bucket = buckets.setdefault(label, {"label": label, "total": Decimal("0"), "line_count": 0})
+            bucket["total"] += Decimal(view["line_gbp"])
+            bucket["line_count"] += 1
+        return sorted(buckets.values(), key=lambda bucket: (-bucket["total"], bucket["label"].casefold()))
+
+    def present(buckets):
+        return [
+            {
+                "label": bucket["label"],
+                "gbp": f"{bucket['total']:.2f}",
+                "share": f"{bucket['total'] * 100 / total:.1f}" if total else "0.0",
+                "line_count": bucket["line_count"],
+                **({"group_count": bucket["group_count"]} if "group_count" in bucket else {}),
+            }
+            for bucket in buckets
+        ]
+
+    sets = group(lambda card: card.set_name or card.set_code.upper())
+    if len(sets) > BREAKDOWN_SET_LIMIT + 1:
+        rest = sets[BREAKDOWN_SET_LIMIT:]
+        sets = sets[:BREAKDOWN_SET_LIMIT] + [{
+            "label": "Other sets",
+            "total": sum((bucket["total"] for bucket in rest), Decimal("0")),
+            "line_count": sum(bucket["line_count"] for bucket in rest),
+            "group_count": len(rest),
+        }]
+    return {
+        "total_gbp": f"{total:.2f}",
+        "line_count": len(priced_views),
+        "set": present(sets),
+        "rarity": present(group(lambda card: (card.rarity or "Unknown").capitalize())),
+        "finish": present(group(lambda card: card.finish_display or card.finish)),
+    }
+
+
+def history_rows(history):
+    """Snapshots newest first, each with its recorded change from the previous snapshot."""
+    rows = []
+    previous = None
+    for point in history:
+        change = None
+        if previous is not None and previous["gbp"] is not None and point["gbp"] is not None:
+            change = f"{Decimal(point['gbp']) - Decimal(previous['gbp']):.2f}"
+        rows.append({**point, "change_gbp": change})
+        previous = point
+    return list(reversed(rows))
+
+
+def period_change(history):
+    """Recorded change from the first to the last snapshot (the chart's All range)."""
+    if len(history) < 2:
+        return None
+    first, last = history[0], history[-1]
+    if first["gbp"] is None or last["gbp"] is None:
+        return {"since": first["observed_at"], "change_gbp": None, "percent": None}
+    start, end = Decimal(first["gbp"]), Decimal(last["gbp"])
+    change = end - start
+    return {
+        "since": first["observed_at"],
+        "change_gbp": f"{change:.2f}",
+        "percent": f"{change * 100 / start:.2f}" if start else None,
+    }
+
+
+def goal_views(goals):
+    """Per-goal progress, owned and missing guide summaries and price-drop counts.
+
+    Reuses the goal page's own summary and drop services. Goal values are never
+    added to the collection value: one inventory line can satisfy several goals.
+    """
+    price_index = {}
+    rate_info = None
+    if current_app.config["MARKET_PRICING_ENABLED"] and goals:
+        price_index = load_goal_price_index()
+        if price_index:
+            rate_info = load_eur_to_gbp_rate()
+    views = []
+    for goal in goals:
+        summary = goal_price_summary(goal.cards, price_index, rate_info)
+        drops = goal_price_drops(goal, price_index, rate_info)
+        owned_count = summary["owned"]["card_count"]
+        total_count = owned_count + summary["missing"]["card_count"]
+        views.append({
+            "goal": goal,
+            "owned_count": owned_count,
+            "total_count": total_count,
+            "remaining": total_count - owned_count,
+            "percentage": round(owned_count * 100 / total_count) if total_count else 0,
+            "state": goal.state,
+            "owned": summary["owned"],
+            "missing": summary["missing"],
+            "drop_status": drops["status"],
+            "drop_count": len(drops["cards"]) if drops["status"] == "ready" else None,
+        })
+    return views
 
 
 @bp.route("/guides/refresh", methods=["POST"])
@@ -222,6 +406,7 @@ def inventory_card_view(card, price_index, rate_info):
         "card": card,
         "price": price,
         "line_gbp": f"{line_gbp:.2f}" if line_gbp is not None else None,
+        "identity": printing_identity(card),
     }
 
 
@@ -278,7 +463,7 @@ def sort_inventory_views(views, selected_sort):
 @bp.route("/goals")
 def goals():
     goals = CollectionGoal.query.order_by(CollectionGoal.name).all()
-    return render_template("goals.html", goals=goals)
+    return render_template("goals.html", goals=goals, goal_views=goal_views(goals))
 
 
 @bp.route("/goals/new", methods=["GET", "POST"])

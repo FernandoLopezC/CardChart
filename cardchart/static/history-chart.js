@@ -1,47 +1,217 @@
 (() => {
+  // Value-over-time chart: warm unfilled line, square teal cursor, client-side ranges.
+  const NS = 'http://www.w3.org/2000/svg';
+  const MINUS = '\u2212';
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const RANGES = {'1m': 30, '3m': 91, '6m': 182, all: null};
+  const DAY = 86400000;
+  const PLOT = {left: 6, right: 794, top: 12, bottom: 238, tick: 246};
+
+  const grouped = number => number.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  function money(value, places = 2) {
+    const fixed = Math.abs(value).toFixed(places);
+    const [whole, fraction] = fixed.split('.');
+    const sign = value < 0 && Number(fixed) !== 0 ? MINUS : '';
+    return `${sign}\u00a3${grouped(whole)}${fraction ? `.${fraction}` : ''}`;
+  }
+  function signedMoney(value) {
+    const rounded = Number(Math.abs(value).toFixed(2));
+    return `${rounded === 0 ? '' : value > 0 ? '+' : MINUS}${money(Math.abs(value))}`;
+  }
+  function signedPercent(value) {
+    const rounded = Number(Math.abs(value).toFixed(1));
+    return `${rounded === 0 ? '' : value > 0 ? '+' : MINUS}${Math.abs(value).toFixed(1)}%`;
+  }
+  function shortDate(time) {
+    const moment = new Date(time);
+    return `${moment.getUTCDate()} ${MONTHS[moment.getUTCMonth()]} ${moment.getUTCFullYear()}`;
+  }
+  function direction(value) {
+    if (value === null) return 'none';
+    const rounded = Number(Math.abs(value).toFixed(2));
+    return rounded === 0 ? 'flat' : value > 0 ? 'up' : 'down';
+  }
+  function svgLine(parent, x1, y1, x2, y2, cls) {
+    const line = document.createElementNS(NS, 'line');
+    line.setAttribute('x1', x1); line.setAttribute('x2', x2); line.setAttribute('y1', y1); line.setAttribute('y2', y2);
+    if (cls) line.setAttribute('class', cls);
+    parent.append(line);
+  }
+  function clear(element) { if (element.replaceChildren) element.replaceChildren(); else element.children = []; }
+
   document.querySelectorAll('[data-history-chart]').forEach(chart => {
-    const points = JSON.parse(chart.dataset.points);
-    if (!points.length) return;
-    const svg = chart.querySelector('svg'), lines = chart.querySelector('.chart-lines'), grid = chart.querySelector('.chart-grid');
-    const cursor = chart.querySelector('.chart-cursor'), marker = chart.querySelector('.chart-marker'), readout = chart.querySelector('.chart-readout');
-    const values = points.map(point => point.gbp === null || point.gbp === '' ? null : Number(point.gbp));
-    const valid = values.filter(value => value !== null && Number.isFinite(value));
-    const low = valid.length ? Math.min(...valid) : 0, high = valid.length ? Math.max(...valid) : 0, span = high - low || 1;
-    chart.querySelector('[data-chart-high]').textContent = valid.length ? `\u00a3${high.toFixed(2)}` : 'Unavailable';
-    chart.querySelector('[data-chart-low]').textContent = valid.length ? `\u00a3${low.toFixed(2)}` : 'Unavailable';
-    const dates = points.map(point => Date.parse(point.observed_at));
-    const timed = dates.every(Number.isFinite) && dates[dates.length - 1] > dates[0];
-    const coords = values.map((value, index) => ({x: timed ? 20 + (dates[index] - dates[0]) * 760 / (dates[dates.length - 1] - dates[0]) : 20 + index * 760 / Math.max(1, points.length - 1), y: value === null || !Number.isFinite(value) ? null : 220 - (value - low) * 190 / span}));
-    const ns = 'http://www.w3.org/2000/svg';
-    [30, 125, 220].forEach(y => { const tick = document.createElementNS(ns, 'line'); tick.setAttribute('x1',20); tick.setAttribute('x2',780); tick.setAttribute('y1',y); tick.setAttribute('y2',y); grid.append(tick); });
-    [20, 400, 780].forEach(x => { const tick = document.createElementNS(ns, 'line'); tick.setAttribute('x1',x); tick.setAttribute('x2',x); tick.setAttribute('y1',30); tick.setAttribute('y2',220); grid.append(tick); });
-    let run = [];
-    function draw() { if (run.length > 1) { const line = document.createElementNS(ns, 'polyline'); line.setAttribute('points',run.join(' ')); line.setAttribute('class','chart-line'); lines.append(line); } run = []; }
-    coords.forEach(p => { if (p.y === null) draw(); else run.push(`${p.x},${p.y}`); }); draw();
-    let selected = points.length - 1;
+    const all = JSON.parse(chart.dataset.points).map(point => {
+      const value = point.gbp === null || point.gbp === '' ? null : Number(point.gbp);
+      return {...point, value: Number.isFinite(value) ? value : null, time: Date.parse(point.observed_at)};
+    });
+    if (all.length < 2) return;
+    const find = selector => chart.querySelector(selector);
+    const svg = find('svg'), lines = find('.chart-lines'), grid = find('.chart-grid');
+    const cursor = find('.chart-cursor'), marker = find('.chart-marker');
+    const axis = find('[data-chart-axis]'), status = find('[data-chart-status]');
+    const out = {
+      value: find('[data-readout-value]'), date: find('[data-readout-date]'),
+      meta: find('[data-readout-meta]'), change: find('[data-readout-change]'),
+      first: find('[data-chart-first]'), last: find('[data-chart-last]'),
+    };
+    const section = chart.closest ? chart.closest('.history-section') : null;
+    const switcher = section ? section.querySelector('[data-chart-ranges]') : find('[data-chart-ranges]');
+    const hero = chart.dataset.periodTarget && document.querySelector ? document.querySelector(chart.dataset.periodTarget) : null;
+    const timed = all.every(point => Number.isFinite(point.time)) && all[all.length - 1].time > all[0].time;
+
+    function inRange(key) {
+      const days = RANGES[key];
+      if (!days || !timed) return all;
+      const start = all[all.length - 1].time - days * DAY;
+      return all.filter(point => point.time >= start);
+    }
+
+    let points = all, coords = [], selected = all.length - 1, announceTimer = null;
+
+    function render() {
+      clear(grid); clear(lines); if (axis) clear(axis);
+      const valid = points.map(point => point.value).filter(value => value !== null);
+      const high = valid.length ? Math.max(...valid) : 0, low = valid.length ? Math.min(...valid) : 0;
+      const flat = high === low;
+      const height = PLOT.bottom - PLOT.top;
+      const yFor = value => flat ? PLOT.top + height / 2 : PLOT.bottom - (value - low) * height / (high - low);
+      const first = points[0].time, last = points[points.length - 1].time;
+      const spread = timed && last > first;
+      coords = points.map((point, index) => ({
+        x: spread ? PLOT.left + (point.time - first) * (PLOT.right - PLOT.left) / (last - first)
+          : PLOT.left + index * (PLOT.right - PLOT.left) / Math.max(1, points.length - 1),
+        y: point.value === null ? null : yFor(point.value),
+      }));
+      // Gridlines carry the axis: top is the high, bottom is the low, two even steps between.
+      const ticks = !valid.length ? [] : flat ? [high] : [0, 1, 2, 3].map(step => high - step * (high - low) / 3);
+      const places = high - low >= 30 || flat && high >= 100 ? 0 : 2;
+      let widest = 0;
+      ticks.forEach(value => {
+        const y = yFor(value);
+        svgLine(grid, PLOT.left, y, PLOT.right, y);
+        if (axis) {
+          const label = document.createElement('span');
+          label.textContent = money(value, places);
+          if (label.style && label.style.setProperty) label.style.setProperty('--y', `${((y / 250) * 100).toFixed(2)}%`);
+          axis.append(label);
+          widest = Math.max(widest, label.textContent.length);
+        }
+      });
+      if (axis && axis.style && axis.style.setProperty) axis.style.setProperty('--axis-ch', `${widest}ch`);
+      coords.forEach(point => svgLine(grid, point.x, PLOT.bottom, point.x, PLOT.tick, 'chart-tick'));
+      let run = [];
+      const draw = () => {
+        if (run.length > 1) {
+          const line = document.createElementNS(NS, 'polyline');
+          line.setAttribute('points', run.join(' ')); line.setAttribute('class', 'chart-line');
+          lines.append(line);
+        }
+        run = [];
+      };
+      coords.forEach(point => { if (point.y === null) draw(); else run.push(`${point.x},${point.y}`); });
+      draw();
+      if (out.first) out.first.textContent = timed ? shortDate(first) : points[0].observed_at;
+      if (out.last) out.last.textContent = timed ? shortDate(last) : points[points.length - 1].observed_at;
+      updateHero();
+      show(points.length - 1);
+    }
+
+    function changeFor(index) {
+      const base = points[0].value, value = points[index].value;
+      if (base === null || value === null) return {amount: null, percent: null};
+      return {amount: value - base, percent: base ? (value - base) * 100 / base : null};
+    }
+
+    function updateHero() {
+      if (!hero) return;
+      const {amount, percent} = changeFor(points.length - 1);
+      const dir = direction(amount);
+      const delta = hero.querySelector('[data-period-delta]');
+      delta.className = `delta delta-${dir}`;
+      hero.querySelectorAll('[data-dir]').forEach(icon => { icon.hidden = icon.dataset.dir !== (dir === 'none' ? 'flat' : dir); });
+      hero.querySelector('[data-period-amount]').textContent = amount === null ? 'Unavailable' : signedMoney(amount);
+      const percentNode = hero.querySelector('[data-period-percent]');
+      percentNode.hidden = percent === null || amount === null;
+      percentNode.textContent = percent === null ? '' : signedPercent(percent);
+      const since = timed ? shortDate(points[0].time) : points[0].observed_at;
+      hero.querySelector('[data-period-since]').textContent = since;
+    }
+
+    function readoutText() {
+      return [out.value, out.date, out.meta, out.change].filter(Boolean).map(node => node.textContent).filter(Boolean).join(', ');
+    }
+
     function show(index) {
       selected = Math.max(0, Math.min(points.length - 1, index));
       const p = coords[selected], point = points[selected];
-      cursor.setAttribute('x1', p.x); cursor.setAttribute('x2', p.x); cursor.setAttribute('y1', 20); cursor.setAttribute('y2', 230);
-      marker.hidden = p.y === null; marker.setAttribute('visibility', p.y === null ? 'hidden' : 'visible');
+      cursor.setAttribute('x1', p.x); cursor.setAttribute('x2', p.x);
+      cursor.setAttribute('y1', PLOT.top); cursor.setAttribute('y2', PLOT.bottom);
+      marker.setAttribute('visibility', p.y === null ? 'hidden' : 'visible');
       if (p.y !== null) {
         const bounds = svg.getBoundingClientRect();
-        const width = 8 * 800 / bounds.width, height = 8 * 250 / (bounds.height || 250);
+        const width = 8 * 800 / (bounds.width || 800), height = 8 * 250 / (bounds.height || 250);
         marker.setAttribute('x', p.x - width / 2); marker.setAttribute('y', p.y - height / 2);
         marker.setAttribute('width', width); marker.setAttribute('height', height);
       }
-      const value = p.y === null ? 'Value unavailable' : `\u00a3${point.gbp}`;
-      const change = values[0] !== null && Number.isFinite(values[0]) && p.y !== null ? ` \u00b7 Period change \u00a3${(values[selected] - values[0]).toFixed(2)}` : '';
+      out.value.textContent = point.value === null ? 'Value unavailable' : `\u2248 ${money(point.value)}`;
+      out.date.textContent = timed ? shortDate(point.time) : point.observed_at;
       const changes = point.quantity_changes || [];
       const added = changes.reduce((sum, entry) => sum + Math.max(0, entry.quantity_change), 0);
       const removed = changes.reduce((sum, entry) => sum + Math.max(0, -entry.quantity_change), 0);
-      const quantities = added || removed ? ` \u00b7 Added ${added}, removed ${removed} since previous observation` : '';
-      const date = point.observed_at.slice(0, 19).replace('T', ' ') + ' UTC';
-      readout.textContent = `${date} \u00b7 ${value} \u00b7 ${point.priced_count} of ${point.inventory_count} lines priced \u00b7 Qty ${point.quantity}${quantities}${change}`;
+      const meta = [`${point.priced_count} of ${point.inventory_count} lines priced`, `${point.quantity} cards`];
+      if (selected > 0 && (added || removed)) meta.push(`${added} added, ${removed} removed since previous snapshot`);
+      out.meta.textContent = meta.join('\u00a0\u00b7 ');
+      if (out.change) {
+        const {amount, percent} = changeFor(selected);
+        const since = timed ? shortDate(points[0].time) : points[0].observed_at;
+        out.change.className = `chart-readout-change text-${direction(amount)}`;
+        out.change.textContent = selected === 0 ? `Start of range` : amount === null ? `Change since ${since} unavailable`
+          : `${signedMoney(amount)}${percent === null ? '' : ` (${signedPercent(percent)})`} since ${since}`;
+      }
     }
-    function pointer(event) { const rect = svg.getBoundingClientRect(); const x = (event.clientX - rect.left) * 800 / rect.width; show(coords.reduce((best, p, index) => Math.abs(p.x - x) < Math.abs(coords[best].x - x) ? index : best, 0)); }
-    svg.addEventListener('pointermove', pointer); svg.addEventListener('pointerdown', pointer);
-    svg.addEventListener('keydown', event => { let next = selected; if (event.key === 'ArrowLeft') next--; else if (event.key === 'ArrowRight') next++; else if (event.key === 'Home') next = 0; else if (event.key === 'End') next = points.length - 1; else return; event.preventDefault(); show(next); });
-    show(selected);
+
+    function announce() {
+      if (!status) return;
+      clearTimeout(announceTimer);
+      announceTimer = setTimeout(() => { status.textContent = readoutText(); }, 700);
+    }
+
+    function nearest(event) {
+      const rect = svg.getBoundingClientRect();
+      const x = (event.clientX - rect.left) * 800 / rect.width;
+      return coords.reduce((best, p, index) => Math.abs(p.x - x) < Math.abs(coords[best].x - x) ? index : best, 0);
+    }
+    svg.addEventListener('pointermove', event => show(nearest(event)));
+    svg.addEventListener('pointerdown', event => show(nearest(event)));
+    svg.addEventListener('pointerleave', event => { if (event.pointerType === 'mouse') show(points.length - 1); });
+    svg.addEventListener('keydown', event => {
+      let next = selected;
+      if (event.key === 'ArrowLeft') next--;
+      else if (event.key === 'ArrowRight') next++;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = points.length - 1;
+      else return;
+      event.preventDefault();
+      show(next);
+      announce();
+    });
+
+    if (switcher) {
+      const buttons = Array.from(switcher.querySelectorAll('[data-range]'));
+      let available = 0;
+      buttons.forEach(button => {
+        const usable = button.dataset.range === 'all' || (timed && inRange(button.dataset.range).length >= 2);
+        button.hidden = !usable;
+        available += usable ? 1 : 0;
+        button.addEventListener('click', () => {
+          points = inRange(button.dataset.range);
+          buttons.forEach(other => other.setAttribute('aria-pressed', String(other === button)));
+          render();
+          if (status) status.textContent = `Showing ${button.dataset.label || button.textContent}. ${readoutText()}`;
+        });
+      });
+      switcher.hidden = available < 2;
+    }
+    render();
   });
 })();

@@ -1,0 +1,28 @@
+{#- One goal card. Needs goal_view (from routes.goal_views). Optional goal_card_heading (default 3).
+    Usage: {% for goal_view in goal_views %}{% include "_goal_card.html" %}{% endfor %} -#}
+{% import "_ui.html" as ui with context %}
+{%- set goal = goal_view.goal %}
+{%- set level = goal_card_heading|default(3) %}
+{%- set missing = goal_view.missing %}
+{%- set complete = goal_view.total_count and goal_view.remaining == 0 %}
+<article class="goal-card">
+<div class="goal-card-cover">{% if goal.image_url %}<img src="{{ goal.image_url }}" alt="" loading="lazy" data-goal-cover><span class="goal-card-placeholder" hidden>Cover unavailable</span>{% else %}<span class="goal-card-placeholder">{{ goal.name }}</span>{% endif %}</div>
+<div class="goal-card-body">
+<div class="goal-card-head">
+<h{{ level }} class="goal-card-title"><a href="{{ url_for('main.goal_detail', slug=goal.slug) }}">{{ goal.name }}</a></h{{ level }}>
+{{ ui.badge(goal_view.state, 'accent' if goal_view.state == 'Complete' else 'neutral', 'check-circle' if goal_view.state == 'Complete' else 'circle-dashed' if goal_view.state == 'Not started' else None) }}
+</div>
+{{ ui.progress(goal_view.percentage, goal.name ~ ' progress', text=goal_view.owned_count ~ ' of ' ~ goal_view.total_count ~ ' owned') }}
+<p class="goal-card-meta"><span><strong>{{ goal_view.owned_count }}</strong> of {{ goal_view.total_count }} owned</span><span>{{ goal_view.percentage }}%</span></p>
+<p class="goal-card-cost">
+{%- if complete %}<span>Every card owned</span>
+{%- else %}<span><strong>{{ goal_view.remaining }}</strong> to go</span><span aria-hidden="true">·</span>
+{%- if missing.gbp is not none %}<span>≈ {{ missing.gbp|money }} to complete</span>{% if missing.priced_count < missing.card_count %} {{ ui.badge('Partial estimate', 'warn', 'warning') }}{% endif %}
+{%- else %}<span class="text-3">Cost to complete unavailable</span>{% endif %}
+{%- endif %}
+</p>
+{%- if goal_view.drop_count %}
+<p class="goal-card-flags">{{ ui.badge(goal_view.drop_count ~ (' price drop' if goal_view.drop_count == 1 else ' price drops'), 'accent', 'trend-down') }}</p>
+{%- endif %}
+</div>
+</article>
