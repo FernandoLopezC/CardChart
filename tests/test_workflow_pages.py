@@ -179,9 +179,12 @@ class WorkflowPageTests(unittest.TestCase):
         ])
 
     # Import --------------------------------------------------------------------------
-    def test_upload_page_keeps_its_form_and_marks_the_first_step(self):
+    def test_upload_page_keeps_its_form_without_a_stepper(self):
         html, page = self.page("/upload")
-        self.assert_structure(page, "Upload", ["Upload", "Imported"])
+        # Import is one step, so the page has no stepper and no step status.
+        self.assert_structure(page)
+        self.assertEqual(page.steps, [])
+        self.assertNotIn("Step 1 of", html)
         self.assertEqual(self.form_names(page), {"csv_file"})
         form = page.forms[0]["attrs"]
         self.assertEqual(form.get("enctype"), "multipart/form-data")
@@ -193,22 +196,26 @@ class WorkflowPageTests(unittest.TestCase):
         response = self.client.post("/upload", data={"csv_file": (io.BytesIO(b"Name,Qty\nTest,1\n"), "wrong.csv")})
         self.assertEqual(response.status_code, 200)
         page = parse(response.text)
-        self.assert_structure(page, "Upload", ["Upload", "Imported"])
+        self.assert_structure(page)
+        self.assertEqual(page.steps, [])
         field = next(control for control in page.controls if control.get("name") == "csv_file")
         self.assertEqual(field.get("aria-invalid"), "true")
         self.assertIn("csv_file-error", field.get("aria-describedby", "").split())
-        self.assertRegex(response.text, r'class="field-error" id="csv_file-error">.*Missing CSV headers: Card Scryfall ID')
-        # The hint lists the same header names the error uses; no toast repeats the message.
-        self.assertIn("<code>Card Scryfall ID</code>", response.text)
+        # The summary is short and links to the field; the detail appears once, at the field.
+        self.assertIn('1 problem. <a href="#csv_file">Go to the field</a>.', response.text)
+        self.assertRegex(response.text, r'class="field-error" id="csv_file-error">.*This file is missing \d+ required columns, marked in the list below\. Choose a corrected file, then select Import cards again\.')
+        # Missing columns are marked in the required-header list instead of repeated in a message.
+        self.assertNotIn("Missing CSV headers", response.text)
+        self.assertRegex(response.text, r'<li class="is-missing"><code>.*?Card Scryfall ID<span class="visually-hidden"> \(missing\)</span></code></li>')
+        self.assertIn("<li><code>Name</code></li>", response.text)
         self.assertNotIn("data-toast-region", response.text)
-        # The appended instruction is a separate sentence; the header chips carry no punctuation.
-        self.assertRegex(response.text, r"Missing CSV headers: [^<]*[^.]\. Choose a corrected file, then select Import cards again\.")
+        # The header chips carry no punctuation.
         self.assertNotRegex(response.text, r"</code></li>\s*[,.]")
 
     def test_upload_without_a_file_shows_one_summary_and_one_field_error(self):
         response = self.client.post("/upload", data={})
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.text.count("No file was chosen. Choose a file, then select Import cards again."), 1)
+        self.assertEqual(response.text.count('1 problem. <a href="#csv_file">Go to the field</a>.'), 1)
         self.assertEqual(response.text.count('class="field-error" id="csv_file-error"'), 1)
         self.assertEqual(response.text.count("Choose a CSV file to upload."), 1)
         self.assertNotIn("corrected file", response.text)
@@ -224,6 +231,9 @@ class WorkflowPageTests(unittest.TestCase):
         page = parse(response.text)
         self.assert_structure(page, "Upload", ["Upload", "Map columns", "Review", "Applied"])
         self.assertIn('id="form-error-summary" role="alert"', response.text)
+        self.assertIn('1 problem. <a href="#basis-unreflected">Go to the field</a>.', response.text)
+        self.assertEqual(response.text.count("Choose whether these disposals are already removed"), 1)
+        self.assertIn('id="csv_file-again"', response.text)
         basis = [control for control in page.controls if control.get("name") == "basis"]
         self.assertTrue(basis and all(control.get("aria-invalid") == "true" for control in basis))
         self.assertIn('id="form-error-field"', response.text)
@@ -273,6 +283,7 @@ class WorkflowPageTests(unittest.TestCase):
         self.assertEqual(quantity.get("aria-invalid"), "true")
         self.assertEqual(quantity.get("aria-describedby"), "form-error-field")
         self.assertIn('id="form-error-summary" role="alert"', response.text)
+        self.assertIn('1 problem. <a href="#map_quantity">Go to the field</a>.', response.text)
 
     def test_review_page_keeps_row_fields_and_shows_new_printing_thumbnail(self):
         batch = self.upload()
@@ -366,6 +377,8 @@ class WorkflowPageTests(unittest.TestCase):
             self.assertEqual(control.get("aria-describedby"), "collector-error")
         self.assertRegex(response.text, r'id="collector-error" data-field-error="collector_from collector_to">')
         self.assertIn('id="goal-form-error" role="alert"', response.text)
+        self.assertIn('1 problem. <a href="#collector-from">Go to the field</a>.', response.text)
+        self.assertEqual(response.text.count("The first collector number must not be higher than the last."), 1)
         self.assertRegex(response.text, r'<details class="details advanced-goal-options" open>')
         self.assertNotIn("data-toast-region", response.text)
         # The live preview names the same fields, so the page can mark them too.
@@ -407,6 +420,20 @@ class WorkflowPageTests(unittest.TestCase):
         self.assertIn("Saving as Missing deletes everything this goal has recorded for this card, including quantities, notes and dates.", html)
         self.assertIn("Save ownership", html)
         self.assertNotIn(" ? ", html)
+        # The copy fields carry the Missing note; scripts disable them while Missing is chosen.
+        self.assertIn("data-ownership-form", html)
+        self.assertIn("Not used while the status is Missing.", html)
+        self.assertRegex(html, r'data-copy-fields>[\s\S]*name="version"[\s\S]*name="notes"[\s\S]*</div>\s*<div class="save-bar">')
+
+    def test_ownership_editor_has_no_deletion_warning_when_nothing_is_recorded(self):
+        with self.app.app_context():
+            goal = CollectionGoal.query.filter_by(slug="middle-earth-classic-artists").one()
+            card = next(card for card in goal.cards if not card.printings)
+            path = f"/goals/{goal.slug}/cards/{card.id}"
+        html, page = self.page(path + "/edit")
+        self.assertNotIn("Saving as Missing deletes", html)
+        self.assertNotIn("data-missing-describedby", html)
+        self.assertRegex(html, r'name="status" value="missing" checked')
 
 
 if __name__ == "__main__":

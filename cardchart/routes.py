@@ -72,8 +72,8 @@ INVENTORY_SORT_OPTIONS = (
     ("set-asc", "Set and collector number"),
     ("price-desc", "Line value: high to low"),
     ("price-asc", "Line value: low to high"),
-    ("unit-desc", "Unit price: high to low"),
-    ("unit-asc", "Unit price: low to high"),
+    ("unit-desc", "Price each: high to low"),
+    ("unit-asc", "Price each: low to high"),
     ("quantity-desc", "Quantity: high to low"),
     ("added-desc", "Recently added"),
 )
@@ -350,7 +350,8 @@ def refresh_guides():
         flash("Guide prices refreshed, but the ECB exchange rate is unavailable, so GBP values cannot be shown.", "warning")
     else:
         outcome = "Guide prices checked: Scryfall has no newer prices." if previous == load_bulk_metadata() else "Guide prices updated from Scryfall."
-        rate_date = current_app.jinja_env.filters["shortdate"](rates["rate_date"])
+        # Non-breaking spaces keep the date on one line in the toast.
+        rate_date = current_app.jinja_env.filters["shortdate"](rates["rate_date"]).replace(" ", "\u00a0")
         flash(f"{outcome} ECB exchange rate from {rate_date}. Today's collection value is recorded on the chart.", "success")
     return redirect(destination)
 
@@ -705,7 +706,7 @@ def new_goal_error_fields(message):
         return ["collector_from"]
     if message.startswith("Collector To"):
         return ["collector_to"]
-    if message.startswith("Collector number from"):
+    if message.startswith("The first collector number"):
         return ["collector_from", "collector_to"]
     if "Cardmarket" in message:
         return ["cardmarket_expansion", "cardmarket_version"]
@@ -734,7 +735,7 @@ def preview_goal_cards():
             and collector_from > collector_to
         ):
             raise GoalManifestError(
-                "Collector number from cannot exceed collector number to."
+                "The first collector number must not be higher than the last."
             )
         error_fields = ["metadata_filters"]
         filter_lines = request.args.get("metadata_filters", "").splitlines()
@@ -839,7 +840,7 @@ def build_goal_candidate_from_form(form):
         and collector_to is not None
         and collector_from > collector_to
     ):
-        raise GoalManifestError("Collector number from cannot exceed collector number to.")
+        raise GoalManifestError("The first collector number must not be higher than the last.")
 
     expansion = form.get("cardmarket_expansion", "").strip() or None
     market_version = form.get("cardmarket_version", "").strip() or None
@@ -1286,6 +1287,9 @@ def goal_card_for_slug(slug, goal_card_id):
     )
 
 
+MISSING_HEADERS_PREFIX = "Missing CSV headers: "
+
+
 @bp.route("/upload", methods=["GET", "POST"])
 def upload():
     if request.method == "POST":
@@ -1309,8 +1313,13 @@ def upload():
             return redirect(url_for("main.inventory"))
         except Exception as exc:
             db.session.rollback()
-            # Shown at the file field on the page itself, not as a toast.
-            return render_template("upload.html", upload_error=str(exc), required_headers=REQUIRED_HEADERS)
+            # Shown at the file field on the page itself, not as a toast. Missing columns are marked in
+            # the page's list of required columns instead of being repeated in the message.
+            message = str(exc)
+            missing_headers = []
+            if message.startswith(MISSING_HEADERS_PREFIX):
+                missing_headers = [h for h in message[len(MISSING_HEADERS_PREFIX):].split(", ") if h in REQUIRED_HEADERS]
+            return render_template("upload.html", upload_error=message, missing_headers=missing_headers, required_headers=REQUIRED_HEADERS)
 
     return render_template("upload.html", upload_error=None, required_headers=REQUIRED_HEADERS)
 

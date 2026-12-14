@@ -199,7 +199,7 @@ test("a preview error about the collector range is shown at both range fields", 
   const error = Object.assign(new Element(), {id: "collector-error", hidden: true});
   const text = new Element();
   error.querySelector = () => text;
-  const message = "Collector number from cannot exceed collector number to.";
+  const message = "The first collector number must not be higher than the last.";
   const responses = [{ok: false, json: async () => ({error: message, fields: ["collector_from", "collector_to"]})},
     {ok: true, json: async () => payload("a")}];
   let call = 0;

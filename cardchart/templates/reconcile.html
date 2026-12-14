@@ -20,7 +20,8 @@
   </div>
 </header>
 
-<div class="workflow-body">
+{#- From 1200px the card-data section sits beside the narrow form and the history table uses the page width below them. -#}
+<div class="workflow-body reconcile-body page-wide">
 {#- After a failed upload the route passes error = {message, field} and the submitted values. The
     message is shown at its field (aria-invalid, aria-describedby) and in a summary at the top. -#}
 {%- set err_field = error.field if error else None -%}
@@ -31,7 +32,7 @@
 <form class="panel form-stack reconcile-form" method="post" enctype="multipart/form-data" action="{{ url_for('reconciliation.index') }}"{% if error %} aria-describedby="form-error-summary"{% endif %}>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <h2 class="panel-title">Upload an export</h2>
-  {% if error %}<div class="notice notice-error form-error-summary" id="form-error-summary" role="alert">{{ ui.icon('error') }}<div class="notice-body"><p class="notice-title">The file was not uploaded</p><p>{{ error.message }} Choose the file again before you continue.</p></div></div>{% endif %}
+  {% if error %}<div class="notice notice-error form-error-summary" id="form-error-summary" role="alert">{{ ui.icon('error') }}<div class="notice-body"><p class="notice-title">The file was not uploaded</p><p>{% if err_field %}1 problem. <a href="#{{ err_field }}">Go to the field</a>.{% else %}{{ error.message }}{% endif %}</p></div></div>{% endif %}
 
   <fieldset class="choice-group">
     <legend>What does this file record? <span class="field-flag">Required</span></legend>
@@ -40,20 +41,21 @@
   </fieldset>
 
   <fieldset class="choice-group reconcile-basis"{% if err_field == 'basis-unreflected' %} aria-describedby="form-error-field"{% endif %}>
-    <legend>Are these disposals already removed from the counts in that source? <span class="field-flag">Required for disposals</span></legend>
+    <legend>Are these disposals already removed from CardChart counts? <span class="field-flag">Required for disposals</span></legend>
     {{ field_error('basis-unreflected') }}
-    <label class="choice-row"><input type="radio" id="basis-unreflected" name="basis" value="unreflected"{{ invalid('basis-unreflected') }}{% if values.get('basis') == 'unreflected' %} checked{% endif %}><span class="choice-text"><span class="choice-title">No, deduct them from CardChart counts</span><span class="choice-hint">Each selected row's quantity is subtracted from your current count.</span></span></label>
-    <label class="choice-row"><input type="radio" id="basis-reflected" name="basis" value="already_reflected"{{ invalid('basis-unreflected') }}{% if values.get('basis') == 'already_reflected' %} checked{% endif %}><span class="choice-text"><span class="choice-title">Yes, record the transaction without changing counts</span><span class="choice-hint">The sale is kept in history; your counts stay as they are.</span></span></label>
+    <label class="choice-row"><input type="radio" id="basis-unreflected" name="basis" value="unreflected"{{ invalid('basis-unreflected') }}{% if values.get('basis') == 'unreflected' %} checked{% endif %}><span class="choice-text"><span class="choice-title">No, deduct them from CardChart counts</span><span class="choice-hint">Each selected row's quantity is subtracted from its CardChart count.</span></span></label>
+    <label class="choice-row"><input type="radio" id="basis-reflected" name="basis" value="already_reflected"{{ invalid('basis-unreflected') }}{% if values.get('basis') == 'already_reflected' %} checked{% endif %}><span class="choice-text"><span class="choice-title">Yes, record the transaction without changing counts</span><span class="choice-hint">The sale is kept in history; CardChart counts stay as they are.</span></span></label>
   </fieldset>
 
   <div class="field">
     <label class="field-label" for="csv_file">CSV file <span class="field-flag">Required</span></label>
     <div class="file-picker{% if err_field == 'csv_file' %} is-invalid{% endif %}" data-file-picker>
-      <input class="file-picker-input" id="csv_file" name="csv_file" type="file" accept=".csv,text/csv" required{{ invalid('csv_file') }}{{ described('csv_file', 'csv_file-hint csv_file-name') }}>
+      <input class="file-picker-input" id="csv_file" name="csv_file" type="file" accept=".csv,text/csv" required{{ invalid('csv_file') }}{{ described('csv_file', ('csv_file-again ' if error else '') ~ 'csv_file-hint csv_file-name') }}>
       <span class="file-picker-face" aria-hidden="true">{{ ui.icon('file') }}<span class="file-picker-button">Choose file</span></span>
       <span class="file-picker-name" id="csv_file-name" data-file-name data-empty-text="No file chosen">No file chosen</span>
     </div>
     {{ field_error('csv_file') }}
+    {% if error %}<p class="field-hint" id="csv_file-again">Choose the file again before you continue.</p>{% endif %}
     <p class="field-hint" id="csv_file-hint">Accepted format: UTF-8 comma-separated .csv, up to 2 MB and 1,000 rows. Save Excel files as CSV UTF-8 first.</p>
   </div>
 
@@ -72,7 +74,7 @@
   </div>
 </form>
 
-<section class="section workflow-section" aria-labelledby="metadata-title">
+<section class="section workflow-section reconcile-card-data" aria-labelledby="metadata-title">
   <div class="section-head">
     <h2 class="section-title" id="metadata-title">Scryfall card data</h2>
     <p class="section-sub">New printings are matched against Scryfall card data saved on this computer. Uploading a file never downloads it.</p>
@@ -80,7 +82,7 @@
   <form method="post" action="{{ url_for('reconciliation.refresh_bulk') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-secondary" type="submit" data-pending-label="Downloading…">{{ ui.icon('refresh') }}<span class="btn-label">Refresh card data</span></button></form>
 </section>
 
-<section class="section workflow-section" aria-labelledby="history-title">
+<section class="section workflow-section reconcile-history" aria-labelledby="history-title">
   <div class="section-head">
     <h2 class="section-title" id="history-title">Previous reconciliations</h2>
   </div>

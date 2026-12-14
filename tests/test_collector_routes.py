@@ -90,7 +90,7 @@ class CollectorRouteTests(unittest.TestCase):
             response = self.client.post("/guides/refresh", data={"csrf_token": token, "return_to": "/inventory"}, follow_redirects=True)
         bulk.assert_called_once_with(refresh=True)
         self.assertIn(b"Scryfall has no newer prices", response.data)
-        self.assertIn(b"ECB exchange rate from 6 Nov 2026.", response.data)
+        self.assertIn(b"ECB exchange rate from 6\xc2\xa0Nov\xc2\xa02026.", response.data)
         self.assertNotIn(b"2026-11-06", response.data)
 
     def test_malformed_refresh_retains_guide_cache_and_records_no_observation(self):
@@ -640,10 +640,10 @@ class CardDetailTests(RouteContextCase):
         self.assertIn(f"£{before:.2f}", cells[2])
         self.assertIn(f"£{after:.2f}", cells[3])
         self.assertIn(f"£{abs(change):.2f}", cells[4])
-        # The stacked phone layout hides the baseline date when it repeats the Added date.
+        # The recorded date under the starting value shows only when it differs from the Added date.
         baseline_date = soup.select_one(".holdings-table tbody tr > :nth-child(3) small")
         repeated = lots[0]["baseline_at"].date() == lots[0]["tracked_at"].date()
-        self.assertEqual("stack-hide" in (baseline_date.get("class") or []), repeated)
+        self.assertEqual(baseline_date is None, repeated)
 
     def test_goal_links_and_cardmarket_link(self):
         soup, _context = self.detail(self.card_id)

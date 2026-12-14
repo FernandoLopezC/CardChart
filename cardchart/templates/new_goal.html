@@ -6,6 +6,13 @@
 {#- Field errors. form_error = {message, fields} after a failed submit; fields are form control names.
     goal_authoring.js uses the same .field-error lines (data-field-error) for preview errors. -#}
 {%- set err_fields = form_error.fields if form_error else [] -%}
+{#- The summary gives the number of problems and links to the first field; the detail appears once, at
+    the field. A "Complete these fields" message becomes "This field is required." at each listed field. -#}
+{%- set required_error = form_error and form_error.message.startswith('Complete these fields') -%}
+{%- set field_message = 'This field is required.' if required_error else (form_error.message if form_error else '') -%}
+{%- set field_ids = {'title': 'goal-title', 'slug': 'goal-slug', 'description': 'goal-description', 'set_code': 'set-code', 'language': 'goal-language', 'collector_from': 'collector-from', 'collector_to': 'collector-to', 'metadata_filters': 'metadata-filters', 'cardmarket_expansion': 'cardmarket-expansion', 'cardmarket_version': 'cardmarket-version'} -%}
+{%- set first_error_field = field_ids|select('in', err_fields)|first -%}
+{%- set problem_count = err_fields|length if required_error else 1 -%}
 {%- macro invalid(name) -%}{% if name in err_fields %} aria-invalid="true"{% endif %}{%- endmacro -%}
 {%- macro described(names, error_id, hint_id='') -%}
 {%- set shown = names.split()|select('in', err_fields)|list -%}
@@ -13,7 +20,7 @@
 {%- endmacro -%}
 {%- macro field_error(names, error_id) -%}
 {%- set shown = names.split()|select('in', err_fields)|list -%}
-<p class="field-error" id="{{ error_id }}" data-field-error="{{ names }}"{% if not shown %} hidden{% endif %}>{{ ui.icon('error') }}<span data-field-error-text>{% if shown %}{{ form_error.message }}{% endif %}</span></p>
+<p class="field-error" id="{{ error_id }}" data-field-error="{{ names }}"{% if not shown %} hidden{% endif %}>{{ ui.icon('error') }}<span data-field-error-text>{% if shown %}{{ field_message }}{% endif %}</span></p>
 {%- endmacro -%}
 <header class="page-header workflow-header">
   <div class="page-header-main">
@@ -43,7 +50,7 @@
 </section>
 
 <form id="goal-authoring-form" class="goal-authoring-form" method="post" data-preview-url="{{ url_for('main.preview_goal_cards') }}"{% if form_error %} aria-describedby="goal-form-error"{% endif %}>
-  {% if form_error %}<div class="notice notice-error form-error-summary goal-form-error" id="goal-form-error" role="alert">{{ ui.icon('error') }}<div class="notice-body"><p class="notice-title">The goal draft was not created</p><p>{{ form_error.message }}</p></div></div>{% endif %}
+  {% if form_error %}<div class="notice notice-error form-error-summary goal-form-error" id="goal-form-error" role="alert">{{ ui.icon('error') }}<div class="notice-body"><p class="notice-title">The goal draft was not created</p><p>{% if first_error_field %}{{ problem_count }} {{ 'problem' if problem_count == 1 else 'problems' }}. <a href="#{{ field_ids[first_error_field] }}">Go to the {{ 'field' if problem_count == 1 else 'first field' }}</a>.{% else %}{{ form_error.message }}{% endif %}</p></div></div>{% endif %}
   <div class="builder-layout">
     <section class="panel builder-controls" aria-labelledby="details-title">
       <div class="form-stack">
@@ -55,7 +62,7 @@
         </div>
         <div class="field">
           <label class="field-label" for="goal-slug">Short name for the web address <span class="field-flag">Required</span></label>
-          <input id="goal-slug" name="slug" required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" value="{{ form_values.get('slug', '') }}" placeholder="spider-man-source-material" autocomplete="off" autocapitalize="none" spellcheck="false"{{ invalid('slug') }}{{ described('slug', 'goal-slug-error', 'goal-slug-hint') }}>
+          <input id="goal-slug" name="slug" required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" value="{{ form_values.get('slug', '') }}" placeholder="For example: spider-man-source-material" autocomplete="off" autocapitalize="none" spellcheck="false"{{ invalid('slug') }}{{ described('slug', 'goal-slug-error', 'goal-slug-hint') }}>
           {{ field_error('slug', 'goal-slug-error') }}
           <p class="field-hint" id="goal-slug-hint">Lowercase letters, numbers and single hyphens only. It cannot change after the goal is created.</p>
         </div>
@@ -101,17 +108,17 @@
               <div class="field-row">
                 <div class="field">
                   <label class="field-label" for="collector-from">Collector number from</label>
-                  <input id="collector-from" name="collector_from" inputmode="numeric" value="{{ form_values.get('collector_from', '') }}" placeholder="1"{{ invalid('collector_from') }}{{ described('collector_from', 'collector-error') }}>
+                  <input id="collector-from" name="collector_from" inputmode="numeric" value="{{ form_values.get('collector_from', '') }}" placeholder="For example: 1"{{ invalid('collector_from') }}{{ described('collector_from', 'collector-error') }}>
                 </div>
                 <div class="field">
                   <label class="field-label" for="collector-to">Collector number to</label>
-                  <input id="collector-to" name="collector_to" inputmode="numeric" value="{{ form_values.get('collector_to', '') }}" placeholder="300"{{ invalid('collector_to') }}{{ described('collector_to', 'collector-error') }}>
+                  <input id="collector-to" name="collector_to" inputmode="numeric" value="{{ form_values.get('collector_to', '') }}" placeholder="For example: 300"{{ invalid('collector_to') }}{{ described('collector_to', 'collector-error') }}>
                 </div>
               </div>
               {{ field_error('collector_from collector_to', 'collector-error') }}
               <div class="field">
                 <label class="field-label" for="metadata-filters">Scryfall field filters</label>
-                <textarea id="metadata-filters" name="metadata_filters" placeholder="promo_types=sourcematerial"{{ invalid('metadata_filters') }}{{ described('metadata_filters', 'metadata-filters-error', 'metadata-filters-hint') }}>{{ form_values.get('metadata_filters', '') }}</textarea>
+                <textarea id="metadata-filters" name="metadata_filters" placeholder="For example: promo_types=sourcematerial"{{ invalid('metadata_filters') }}{{ described('metadata_filters', 'metadata-filters-error', 'metadata-filters-hint') }}>{{ form_values.get('metadata_filters', '') }}</textarea>
                 {{ field_error('metadata_filters', 'metadata-filters-error') }}
                 <p class="field-hint" id="metadata-filters-hint">One exact <code>field=value</code> filter per line.</p>
               </div>
@@ -123,11 +130,11 @@
               <p id="cardmarket-hint">Fill in both fields to export missing cards to Cardmarket, or leave both blank.</p>
               <div class="field">
                 <label class="field-label" for="cardmarket-expansion">Expansion name</label>
-                <input id="cardmarket-expansion" name="cardmarket_expansion" value="{{ form_values.get('cardmarket_expansion', '') }}" placeholder="Marvel Universe"{{ invalid('cardmarket_expansion') }}{{ described('cardmarket_expansion', 'cardmarket-error', 'cardmarket-hint') }}>
+                <input id="cardmarket-expansion" name="cardmarket_expansion" value="{{ form_values.get('cardmarket_expansion', '') }}" placeholder="For example: Marvel Universe"{{ invalid('cardmarket_expansion') }}{{ described('cardmarket_expansion', 'cardmarket-error', 'cardmarket-hint') }}>
               </div>
               <div class="field">
                 <label class="field-label" for="cardmarket-version">Version</label>
-                <input id="cardmarket-version" name="cardmarket_version" value="{{ form_values.get('cardmarket_version', '') }}" placeholder="V.1"{{ invalid('cardmarket_version') }}{{ described('cardmarket_version', 'cardmarket-error', 'cardmarket-hint') }}>
+                <input id="cardmarket-version" name="cardmarket_version" value="{{ form_values.get('cardmarket_version', '') }}" placeholder="For example: V.1"{{ invalid('cardmarket_version') }}{{ described('cardmarket_version', 'cardmarket-error', 'cardmarket-hint') }}>
               </div>
               {{ field_error('cardmarket_expansion cardmarket_version', 'cardmarket-error') }}
             </div>

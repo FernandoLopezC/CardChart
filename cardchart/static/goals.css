@@ -14,7 +14,8 @@
   gap: var(--s-3) var(--s-6);
 }
 .goal-header-main { display: grid; gap: var(--s-1); flex: 1 1 420px; min-width: 0; }
-.goal-lede { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The description is never truncated. */
+.goal-lede { max-width: 72ch; }
 .goal-export-text { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s-2); text-align: left; }
 .goal-export-meta {
   padding-left: var(--s-2);
@@ -49,9 +50,11 @@
 .goal-drop-value { display: inline-flex; align-items: center; gap: 0.25em; }
 .goal-drop-value .icon { width: 0.8em; height: 0.8em; color: var(--text-2); }
 
-/* Toolbar: view switch, filter chips, page information. */
+/* Toolbar: view switch, filter chips, page information. The chips take the free space, so the page
+   information sits at the right end when it shares their row and starts at the left when it wraps. */
 .goal-toolbar { align-items: center; gap: var(--s-3) var(--s-4); scroll-margin-top: var(--s-4); }
-.goal-toolbar > .goal-page-info { margin-top: 0; }
+.goal-toolbar > .goal-page-info { margin-top: 0; margin-left: 0; }
+.goal-toolbar > .goal-chips { flex: 1 1 auto; }
 .goal-page-info { margin-bottom: 0; color: var(--text-2); font-size: var(--fs-14); }
 .goal-chips .chip { gap: var(--s-2); white-space: nowrap; }
 .goal-highlight-note { display: flex; align-items: flex-start; gap: var(--s-2); margin: 0 0 var(--s-3); color: var(--text-2); font-size: var(--fs-14); }
@@ -80,22 +83,22 @@
   align-items: start;
   gap: var(--s-6) var(--s-8);
 }
-/* Three pockets per row; with enlarged text a pocket keeps a rem-based minimum and the page drops to fewer columns. */
+/* Three pockets per row, like a 9-pocket page, down to 360px phones; with enlarged text a pocket keeps
+   a rem-based minimum and the page drops to fewer columns. */
 .goal-binder .binder-page {
-  grid-template-columns: repeat(auto-fit, minmax(max(6.5rem, calc((100% - 2 * var(--s-3)) / 3)), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(max(5.5rem, calc((100% - 2 * var(--s-3)) / 3)), 1fr));
   gap: var(--s-3);
   padding: var(--s-3);
 }
 .pocket .badge-row { flex-wrap: wrap; }
 .pocket .badge { white-space: normal; }
-/* Pockets stretch to the row height; the price and badges sit at the bottom so they line up across a row. */
+/* Pockets stretch to the row height. The badges and then the price sit at the bottom, so prices line
+   up across a row even when one pocket has two badges. */
 .goal-binder .pocket { display: flex; flex-direction: column; }
 .pocket-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px var(--s-2);
+  display: grid;
+  justify-items: start;
+  gap: 4px;
   margin-top: auto;
 }
 .pocket-price { color: var(--text); font-size: var(--fs-13); font-weight: var(--fw-semibold); white-space: nowrap; }
@@ -131,17 +134,10 @@
 .binder-aside-counts > span { display: inline-flex; align-items: center; gap: 6px; }
 .binder-aside-counts .icon { width: 16px; height: 16px; color: var(--text-3); }
 .binder-aside-counts .icon-check-circle { color: var(--accent); }
-.binder-aside .binder-pager { gap: var(--s-2); margin-top: 0; padding-top: var(--s-4); border-top: 1px solid var(--border); }
-.binder-aside .binder-step { padding-inline: var(--s-3); font-size: var(--fs-14); }
-@media (min-width: 861px) {
-  /* The side panel is narrow: each step takes its own full-width row above the numbers. */
-  .binder-aside .binder-pager { grid-template-columns: minmax(0, 1fr); grid-template-areas: "prev" "next" "pages"; }
-  .binder-aside .binder-pager > .page-list { justify-content: flex-start; }
-  /* Both steps align to the same edge in the narrow side panel. */
-  .binder-aside .binder-step { justify-content: flex-start; }
-}
 
-/* Inspector content for goal cards. */
+/* Inspector content for goal cards. A badge slot is swapped by collector.js (saved status or "Unsaved change"). */
+.badge-slot { display: contents; }
+.badge-slot[hidden] { display: none; }
 .goal-printings { display: grid; gap: var(--s-2); }
 .goal-printings > li { display: grid; gap: 2px; }
 .goal-printing-name { color: var(--text); font-weight: var(--fw-semibold); }
@@ -175,18 +171,13 @@
   .goal-header { gap: var(--s-2); margin-bottom: var(--s-3); }
   .goal-header-top { gap: var(--s-3); }
   .goal-header .page-title { font-size: var(--fs-22); }
-  .goal-lede {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    white-space: normal;
-    font-size: var(--fs-14);
-  }
+  .goal-lede { font-size: var(--fs-14); }
   /* The actions share a row when they fit and stack (export first, full width) when text is enlarged. */
   .goal-actions { display: flex; flex-wrap: wrap; align-items: stretch; width: 100%; }
-  .goal-actions .goal-export { flex: 1 1 12rem; min-width: 0; }
-  .goal-actions .refresh-form { display: grid; flex: 1 0 auto; }
-  .goal-actions .refresh-form .btn { padding-inline: var(--s-3); font-size: var(--fs-14); }
+  .goal-actions .goal-export { flex: 1 1 10rem; min-width: 0; }
+  .goal-actions .refresh-form { display: grid; flex: 1 0 auto; width: auto; }
+  /* Both header buttons have the same height when they share a row. */
+  .goal-actions .refresh-form .btn { min-height: 52px; padding-inline: var(--s-3); font-size: var(--fs-14); }
   .goal-export { justify-content: flex-start; min-height: 52px; padding: var(--s-1) var(--s-3); }
   .goal-export-text { display: grid; gap: 0; }
   .goal-export-meta { padding-left: 0; border-left: 0; font-size: var(--fs-13); line-height: 1.2; }
@@ -194,13 +185,29 @@
   .goal-progress-figure strong { font-size: var(--fs-28); }
   .goal-progress-figure { font-size: var(--fs-14); }
 
-  /* Two value stats side by side and the price-drop stat on its own row; with enlarged text each stat takes a full row. */
-  .goal-stats { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: var(--s-2); }
-  .goal-stats > :nth-child(3) { grid-column: 1 / -1; }
-  .goal-stats .stat { padding: var(--s-2) var(--s-3); gap: 2px; }
-  .goal-stats .stat-label { font-size: var(--fs-13); }
-  .goal-stats .stat-value { font-size: var(--fs-16); }
-  .goal-stats .stat-meta { font-size: var(--fs-12); }
+  /* The three stats form one compact block: one row each, label and value on a line, the note below. */
+  .goal-stats {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    background: var(--surface-1);
+  }
+  .goal-stats .stat {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "label value" "meta meta";
+    align-items: baseline;
+    gap: 0 var(--s-3);
+    padding: var(--s-2) var(--s-3);
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  .goal-stats .stat + .stat { border-top: 1px solid var(--border); }
+  .goal-stats .stat-label { grid-area: label; font-size: var(--fs-13); }
+  .goal-stats .stat-value { grid-area: value; font-size: var(--fs-16); text-align: right; }
+  .goal-stats .stat-meta { grid-area: meta; font-size: var(--fs-12); }
+  .goal-stats a.stat .stat-label { justify-content: flex-start; }
   .goal-stats a.stat .stat-label .icon { width: 14px; height: 14px; }
 
   .goal-notes { margin: var(--s-2) 0 var(--s-4); }
@@ -208,7 +215,7 @@
 
   .goal-toolbar { gap: var(--s-2); }
   .goal-toolbar > .segmented { flex: none; }
-  .goal-page-info { order: 1; margin-left: auto; font-size: var(--fs-13); text-align: right; }
+  .goal-toolbar > .goal-page-info { order: 1; margin-left: auto; font-size: var(--fs-13); text-align: right; }
   .goal-chips { order: 2; gap: 6px; width: 100%; }
   .goal-chips .chip { justify-content: center; min-width: var(--tap); padding: 0 var(--s-3); }
 
@@ -217,7 +224,6 @@
   .goal-cards .card-tile-name { overflow-wrap: break-word; }
   .goal-cards .card-tile-price { font-size: var(--fs-16); }
   .goal-binder .binder-page { gap: 6px; padding: 6px; }
-  .pocket-foot { flex-direction: column; align-items: flex-start; }
   .pocket-price { font-size: var(--fs-12); }
   .binder-aside { padding: var(--s-4); }
   .binder-aside-title { font-size: var(--fs-18); }

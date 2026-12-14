@@ -50,7 +50,7 @@
   </table></div>{% else %}{{ ui.empty_state('No inventory changes were recorded for this batch', None, 'reconcile', heading_level=3) }}{% endif %}
   <div class="form-actions reconcile-actions"><a class="btn btn-secondary" href="{{ url_for('reconciliation.export_inventory') }}">{{ ui.icon('export') }}Export CSV</a><a class="btn btn-primary" href="{{ url_for('reconciliation.index') }}">{{ ui.icon('import') }}Upload another file</a></div>
 {% else %}
-  <div class="notice notice-info reconcile-notice">{{ ui.icon('info') }}<div class="notice-body"><p class="notice-title">Check each row before you apply it.</p><p>{% if batch.kind == 'snapshot' %}Each selected card's count is replaced by the total in the file. Counts from other trackers are never added to it.{% elif batch.basis == 'already_reflected' %}Each selected sale is recorded in history. Your counts do not change.{% else %}Each selected sale is subtracted from your current count.{% endif %}</p></div></div>
+  <div class="notice notice-info reconcile-notice">{{ ui.icon('info') }}<div class="notice-body"><p class="notice-title">Check each row before you apply it.</p><p>{% if batch.kind == 'snapshot' %}Each selected card's count is replaced by the total in the file. Counts from other trackers are never added to it.{% elif batch.basis == 'already_reflected' %}Each selected sale is recorded in history. CardChart counts do not change.{% else %}Each selected sale is subtracted from its CardChart count.{% endif %}</p></div></div>
   <form class="reconcile-review-form" data-kind="{{ batch.kind }}" data-basis="{{ batch.basis }}" method="post" action="{{ url_for('reconciliation.review', batch_id=batch.id) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="preview_token" value="{{ preview_token }}">
@@ -85,7 +85,7 @@
               </div>
             </details>{% endif %}
           </td>
-          <td class="num" data-label="Current" data-current>{{ row.current_quantity if row.current_quantity is not none else '—' }}</td>
+          <td class="num review-current" data-label="Current" data-current>{{ row.current_quantity if row.current_quantity is not none else '—' }}</td>
           <td class="review-quantity" data-label="CSV quantity">{% if batch.kind == 'snapshot' %}<label class="visually-hidden" for="quantity_{{ row.index }}">Snapshot quantity for CSV row {{ row.index }}</label><input id="quantity_{{ row.index }}" class="reconcile-quantity" type="number" name="quantity_{{ row.index }}" min="0" max="1000000" step="1" inputmode="numeric" value="{{ row.quantity }}">{% else %}{{ row.quantity }}{% endif %}</td>
           <td class="review-proposed" data-label="Proposed" data-proposed aria-live="polite">{% if batch.kind == 'snapshot' %}Set to entered total{% elif batch.basis == 'already_reflected' %}No count change{% elif row.proposed_quantity is not none %}{{ row.proposed_quantity }}{% else %}Review required{% endif %}</td>
           <td class="review-note stack-cell-full" data-label="Review note">{% if row.duplicate %}<span>Duplicate transaction. It was recorded previously.</span>{% elif row.message %}<span class="review-note-warn">{{ ui.icon('warning') }}<span>{{ row.message }}</span></span>{% elif row.blocked %}<span class="review-note-warn">{{ ui.icon('warning') }}<span>Review required before this row can be applied.</span></span>{% elif row.metadata %}<span>New printing from saved Scryfall card data. It is added when applied.</span>{% else %}<span>Exact printing match</span>{% endif %}</td>
@@ -93,9 +93,9 @@
       {% else %}<tr><td colspan="8">No rows are available to review.</td></tr>{% endfor %}</tbody>
     </table></div>
     <div class="panel reconcile-confirmation">
-  <p class="apply-effect" id="apply-effect">{% if batch.kind == 'snapshot' %}Applying sets each selected printing's count to the total you entered.{% elif batch.basis == 'already_reflected' %}Applying records the selected transactions without changing counts.{% else %}Applying subtracts each selected row's quantity from its current count.{% endif %}</p>
+  <p class="apply-effect" id="apply-effect">{% if batch.kind == 'snapshot' %}Applying sets each selected printing's count to the total you entered.{% elif batch.basis == 'already_reflected' %}Applying records the selected transactions without changing CardChart counts.{% else %}Applying subtracts each selected row's quantity from its CardChart count.{% endif %}</p>
       <label class="choice-row" for="confirmed"><input id="confirmed" name="confirmed" type="checkbox" value="yes" required aria-describedby="confirmed-hint">
-        <span class="choice-text"><span class="choice-title">{% if batch.kind == 'snapshot' %}I reviewed these rows as total counts, not sums from multiple trackers.{% elif batch.basis == 'already_reflected' %}I reviewed these completed disposals and confirm their quantities are already removed from the source counts.{% else %}I reviewed these completed disposals and confirm selected amounts should be deducted from current counts.{% endif %}</span><span class="choice-hint">Required before applying.</span></span>
+        <span class="choice-text"><span class="choice-title">{% if batch.kind == 'snapshot' %}I reviewed these rows as total counts, not sums from multiple trackers.{% elif batch.basis == 'already_reflected' %}I reviewed these completed disposals and confirm their quantities are already removed from CardChart counts.{% else %}I reviewed these completed disposals and confirm selected amounts should be deducted from CardChart counts.{% endif %}</span><span class="choice-hint">Required before applying.</span></span>
       </label>
       <div class="field-hint reconcile-guidance" id="confirmed-hint">
         <p>Select only the rows you want to apply. If a row matches the wrong card, choose the exact printing from its list. Rows already recorded cannot be selected.</p>
@@ -107,8 +107,8 @@
     {#- Sticky footer: one status line and the apply action. reconciliation.js keeps Apply disabled until
         the confirmation is ticked and a row is selected; without scripts it stays enabled and the server checks. -#}
     <div class="action-bar apply-bar">
-      <p class="action-bar-status apply-summary" aria-live="polite"><strong data-apply-count data-total="{{ selectable }}">0 of {{ selectable }} {{ 'row' if selectable == 1 else 'rows' }} selected</strong></p>
-      <div class="action-bar-actions"><button class="btn btn-primary" type="submit" name="action" value="apply" data-apply-button aria-describedby="apply-effect" data-pending-label="Applying…">{{ ui.icon('check') }}<span class="btn-label">Apply selected rows</span></button></div>
+      <p class="action-bar-status apply-summary" aria-live="polite"><strong data-apply-count data-total="{{ selectable }}">0 of {{ selectable }} {{ 'row' if selectable == 1 else 'rows' }} selected</strong><span class="apply-hint" id="apply-hint" data-apply-hint hidden>Tick the confirmation to apply.</span></p>
+      <div class="action-bar-actions"><button class="btn btn-primary" type="submit" name="action" value="apply" data-apply-button aria-describedby="apply-hint apply-effect" data-pending-label="Applying…">{{ ui.icon('check') }}<span class="btn-label">Apply selected rows</span></button></div>
     </div>
   </form>
 {% endif %}

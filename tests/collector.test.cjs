@@ -205,6 +205,47 @@ test('the save consequence appears only after a change and explains the chosen s
  assert.equal(fresh.consequence.hidden, false, 'a version change also shows it');
 });
 
+test('a changed status swaps the saved-status pill for an Unsaved change badge', () => {
+ const button = new Element(), dialog = new Element(), close = new Element(), status = new Element(), consequence = new Element();
+ const pill = new Element(), unsaved = new Element();
+ unsaved.hidden = true;
+ const owned = Object.assign(new Element(), {dataset:{consequenceFor:'owned'}});
+ consequence.querySelectorAll = s => s === '[data-consequence-for]' ? [owned] : [];
+ button.dataset.openDialog = 'one';
+ dialog.querySelector = s => ({'[data-close-dialog]':close,'[data-status]':status,'[data-consequence]':consequence,
+  '[data-status-pill]':pill,'[data-unsaved-badge]':unsaved})[s];
+ status.dataset.saved = 'missing'; status.value = 'missing';
+ runInNewContext(readFileSync('cardchart/static/collector.js','utf8'), {document:{querySelectorAll:s=>s === "[data-open-dialog]" ? [button] : [],getElementById:()=>dialog}});
+ status.value = 'owned'; status.listeners.change();
+ assert.equal(pill.hidden, true);
+ assert.equal(unsaved.hidden, false);
+ assert.equal(consequence.hidden, false);
+ status.value = 'missing'; status.listeners.change();
+ assert.equal(pill.hidden, false, 'back to the saved status');
+ assert.equal(unsaved.hidden, true);
+ assert.equal(consequence.hidden, true, 'nothing is recorded, so saving as Missing has no consequence line');
+});
+
+test('the ownership editor disables the copy fields while Missing is chosen', () => {
+ const form = new Element(), copy = new Element(), save = new Element();
+ const missing = Object.assign(new Element(), {value:'missing', checked:false});
+ const owned = Object.assign(new Element(), {value:'owned', checked:true});
+ const fields = [{disabled:false}, {disabled:false}];
+ save.dataset.missingDescribedby = 'save-consequence';
+ copy.querySelectorAll = s => s === 'input, select, textarea' ? fields : [];
+ form.querySelectorAll = s => s === 'input[name="status"]' ? [missing, owned] : [];
+ form.querySelector = s => ({'[data-copy-fields]':copy,'[data-missing-describedby]':save})[s];
+ runInNewContext(readFileSync('cardchart/static/collector.js','utf8'), {document:{querySelectorAll:s=>s === '[data-ownership-form]' ? [form] : []}});
+ assert.deepEqual(fields.map(f => f.disabled), [false, false], 'the saved Owned status keeps them active');
+ assert.equal(save.attrs['aria-describedby'], undefined);
+ missing.checked = true; owned.checked = false; missing.listeners.change();
+ assert.deepEqual(fields.map(f => f.disabled), [true, true]);
+ assert.equal(save.attrs['aria-describedby'], 'save-consequence');
+ owned.checked = true; missing.checked = false; owned.listeners.change();
+ assert.deepEqual(fields.map(f => f.disabled), [false, false]);
+ assert.equal(save.attrs['aria-describedby'], undefined);
+});
+
 test('the finish badge and identity line follow the selected version', () => {
  const {select, badge, identity} = inspectorFixture();
  select.selectedOptions = [{dataset:{finish:'Surge foil', special:'A special foil treatment listed by Scryfall', identity:'HOC · #53'}}];

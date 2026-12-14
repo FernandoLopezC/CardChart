@@ -58,7 +58,7 @@ def create_batch(upload, form):
     if source not in SOURCES or kind not in {"snapshot", "disposal"}:
         raise ReconciliationError("Choose a source and an import type.")
     if kind == "disposal" and basis not in {"unreflected", "already_reflected"}:
-        raise ReconciliationError("Choose whether these disposals are already removed from your collection counts.")
+        raise ReconciliationError("Choose whether these disposals are already removed from CardChart counts.")
     if source == "buylist" and not form.get("source_account", "").strip():
         raise ReconciliationError("Enter the buylist store or vendor so its statement references stay separate.")
     try:
@@ -301,7 +301,7 @@ def apply_review(batch, form):
     if batch.state != "review" or not batch.preview_token or batch.preview_token != form.get("preview_token"):
         raise ReconciliationError("This review is out of date or already applied. Reload it before continuing.")
     if form.get("confirmed") != "yes":
-        raise ReconciliationError("Confirm how the selected rows affect your collection counts.")
+        raise ReconciliationError("Confirm how the selected rows affect CardChart counts.")
     if any(key.startswith("printing_") and not key.startswith("printing_finish_") and value.strip() for key, value in form.items()):
         raise ReconciliationError("Use Update printing matches before applying newly entered printing IDs.")
     preview = json.loads(batch.preview_json)

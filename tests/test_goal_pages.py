@@ -180,8 +180,13 @@ class GoalPageTests(unittest.TestCase):
         save = dialog.select_one(f'.inspector-foot button[type=submit][form="quick-{ids[2]}"]')
         self.assertEqual(save.get_text(strip=True), "Save ownership")
         note = dialog.select_one(".inspector-foot .inspector-note").get_text(" ", strip=True)
-        self.assertIn("Saving as Missing deletes everything this goal has recorded for this card", note)
+        # Nothing is recorded for this missing card, so the note has no deletion warning.
+        self.assertNotIn("Saving as Missing deletes", note)
         self.assertIn("Your collection is not changed.", note)
+        self.assertEqual(fields["status"]["data-saved"], "missing")
+        unsaved = dialog.select_one("[data-unsaved-badge]")
+        self.assertTrue(unsaved.has_attr("hidden"))
+        self.assertEqual(unsaved.get_text(strip=True), "Unsaved change")
         self.assertEqual(len(dialog.select("[data-market-link]")), 1)
         self.assertEqual(len([a for a in dialog.select("a") if "Cardmarket" in a.get_text()]), 1)
 
@@ -192,9 +197,16 @@ class GoalPageTests(unittest.TestCase):
         self.assertIn("filter=missing", response.location)
         with self.app.app_context():
             self.assertTrue(CollectionGoal.query.filter_by(slug=HOC).one().cards[2].is_owned)
+        # Now that the card has a recorded printing, the inspector warns what saving as Missing deletes.
+        owned = self.soup(f"/goals/{HOC}?view=binder&page=1").select_one(f"dialog#inspect-{ids[2]}")
+        self.assertEqual(owned.select_one("[data-status]")["data-saved"], "owned")
+        warning = owned.select_one('[data-consequence-for="missing"]').get_text(" ", strip=True)
+        self.assertIn("Saving as Missing deletes everything this goal has recorded for this card", warning)
+        self.assertIn("Your collection is not changed.", warning)
 
     def test_empty_filters_have_their_own_heading(self):
         page = self.soup(f"/goals/{HOC}?filter=owned")
+        self.assertIsNone(page.select_one(".goal-page-info"), "no page information when the filter has no cards")
         self.assertEqual(page.select_one(".empty-state-title").get_text(strip=True), "No owned cards in this goal")
 
     def test_inspector_identity_and_finish_follow_the_version_options(self):
@@ -278,6 +290,13 @@ class GoalPriceDropPageTests(unittest.TestCase):
         self.assertEqual(chip.get_text(), "1")
         # The separator is drawn by CSS (.dot-item), so it can never end or start a line.
         self.assertEqual([item.get_text(strip=True) for item in page.select(".goal-page-info .dot-item")], ["1 card", "Page 1 of 1"])
+        # The binder pocket uses the same name as the filter: "Price drop", with the price after the badges.
+        with patch("cardchart.routes.load_eur_to_gbp_rate", return_value=self.rate):
+            binder = BeautifulSoup(self.client.get(f"/goals/{HOC}?view=binder&filter=drops").data, "html.parser")
+        foot = binder.select_one(f"#card-{self.card.id} .pocket-foot")
+        self.assertIn("Price drop", foot.select_one(".badge-row").get_text(" ", strip=True))
+        self.assertEqual(foot.find_all(recursive=False)[-1]["class"][0], "pocket-price")
+        self.assertIn("1 missing card has a lower guide price", binder.get_text(" ", strip=True))
 
 
 if __name__ == "__main__":

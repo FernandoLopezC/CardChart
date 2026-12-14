@@ -73,17 +73,33 @@
       const run = () => control.scrollIntoView({block: 'nearest'});
       if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run); else run();
     };
+    // A status without a line (Missing when nothing is recorded) has no consequence to explain.
     const explain = control => {
       if (!consequence || !status) return;
+      let shown = 0;
       consequence.querySelectorAll('[data-consequence-for]').forEach(line => {
         line.hidden = line.dataset.consequenceFor !== status.value;
+        if (!line.hidden) shown += 1;
       });
-      consequence.hidden = false;
-      keepInView(control);
+      consequence.hidden = shown === 0;
+      if (shown) keepInView(control);
     };
-    if (consequence && status) {
-      consequence.hidden = true;
-      status.addEventListener('change', () => explain(status));
+    // While the chosen status differs from the saved one, the saved-status pill gives way to a
+    // neutral "Unsaved change" badge. Without scripts the pill shows the saved status.
+    const statusPill = dialog.querySelector('[data-status-pill]');
+    const unsavedBadge = dialog.querySelector('[data-unsaved-badge]');
+    const markUnsaved = () => {
+      if (!status || !statusPill || !unsavedBadge || !status.dataset.saved) return;
+      const changed = status.value !== status.dataset.saved;
+      statusPill.hidden = changed;
+      unsavedBadge.hidden = !changed;
+    };
+    if (consequence && status) consequence.hidden = true;
+    if (status) {
+      status.addEventListener('change', () => {
+        markUnsaved();
+        explain(status);
+      });
     }
     // The header finish badge and identity line describe the selected version; recorded
     // printings stay listed separately under their own heading.
@@ -115,6 +131,27 @@
         if (consequence && status) explain(select);
       });
     }
+  });
+
+  // Ownership editor: saving as Missing ignores the copy fields (the route deletes every recorded
+  // printing), so they are disabled while Missing is chosen, and the save button is described by the
+  // deletion warning. CSS dims the fields and shows the warning without scripts.
+  document.querySelectorAll('[data-ownership-form]').forEach(form => {
+    const radios = Array.from(form.querySelectorAll('input[name="status"]'));
+    const copyFields = form.querySelector('[data-copy-fields]');
+    const save = form.querySelector('[data-missing-describedby]');
+    const apply = () => {
+      const missing = radios.some(radio => radio.checked && radio.value === 'missing');
+      if (copyFields) {
+        copyFields.querySelectorAll('input, select, textarea').forEach(field => { field.disabled = missing; });
+      }
+      if (save) {
+        if (missing) save.setAttribute('aria-describedby', save.dataset.missingDescribedby);
+        else save.removeAttribute('aria-describedby');
+      }
+    };
+    radios.forEach(radio => radio.addEventListener('change', apply));
+    apply();
   });
 
   // Auto-submit: a select with data-auto-submit applies its choice at once. The form keeps a

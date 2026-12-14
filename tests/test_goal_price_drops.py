@@ -61,11 +61,11 @@ class GoalPriceDropTests(unittest.TestCase):
 
     def test_refresh_tracks_missing_versions_without_inventing_inventory(self):
         self.source(2)
-        self.assertIn("A later change gives us a comparison", self.refresh().text)
+        self.assertIn("Price drops appear after two guide refreshes with a price change between them.", self.refresh().text)
         self.assertEqual(GoalPriceObservation.query.count(), 1)
         self.source(1, "12", "15")
         response = self.refresh()
-        self.assertIn("1 missing card has lower guide prices", response.text)
+        self.assertIn("1 missing card has a lower guide price", response.text)
         self.assertIn("down £5.00 (25.0%)", response.text)
         drop = self.drops()["cards"][self.card.id][0]
         self.assertEqual(drop["version"].key, self.foil.key)

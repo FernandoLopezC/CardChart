@@ -704,7 +704,7 @@ class GoalTests(unittest.TestCase):
                 response = self.app.test_client().get("/inventory")
 
             self.assertIn(b"Collection guide value", response.data)
-            self.assertIn(b"Exact printing guide", response.data)
+            self.assertIn(b"Guide price, each", response.data)
             self.assertIn(b"\xe2\x89\x88 \xc2\xa310.20", response.data)
             self.assertIn(b"\xe2\x89\x88 \xc2\xa320.40", response.data)
             self.assertIn(b"Exact printing and finish", response.data)

@@ -19,6 +19,7 @@
   const applyCount = form.querySelector("[data-apply-count]");
   const applyButton = form.querySelector("[data-apply-button]");
   const confirmed = form.querySelector('input[name="confirmed"]');
+  const applyHint = form.querySelector("[data-apply-hint]");
 
   function updatePreview() {
     const remaining = new Map();
@@ -56,6 +57,8 @@
     // Apply stays disabled until the confirmation is ticked and a row is selected. The server
     // checks both again; without scripts the button stays enabled.
     if (applyButton) applyButton.disabled = !(confirmed && confirmed.checked && selectedRows > 0);
+    // A disabled Apply states its reason beside it: rows are selected but the confirmation is not ticked.
+    if (applyHint) applyHint.hidden = !(selectedRows > 0 && confirmed && !confirmed.checked);
   }
 
   form.addEventListener("change", updatePreview);

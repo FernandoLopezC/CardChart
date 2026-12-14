@@ -32,7 +32,7 @@
 <form class="panel form-stack reconcile-form" method="post" action="{{ url_for('reconciliation.mapping', batch_id=batch.id) }}"{% if error %} aria-describedby="form-error-summary"{% endif %}>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <h2 class="panel-title">CSV columns</h2>
-  {% if error %}<div class="notice notice-error form-error-summary" id="form-error-summary" role="alert">{{ ui.icon('error') }}<div class="notice-body"><p class="notice-title">The columns were not saved</p><p>{{ error.message }}</p></div></div>{% endif %}
+  {% if error %}<div class="notice notice-error form-error-summary" id="form-error-summary" role="alert">{{ ui.icon('error') }}<div class="notice-body"><p class="notice-title">The columns were not saved</p><p>{% if err_field %}1 problem. <a href="#{{ err_field }}">Go to the field</a>.{% else %}{{ error.message }}{% endif %}</p></div></div>{% endif %}
   <div class="reconcile-fields mapping-fields">
     {% for key, label in fields %}
     <div class="field">
@@ -74,7 +74,8 @@
   <div class="table-wrap sample-wrap" tabindex="0" role="region" aria-labelledby="sample-title"{% if headers|length > 2 %} aria-describedby="sample-scroll-hint"{% endif %}><table class="data-table sample-table">
     <caption>First rows from <span class="break-anywhere">{{ batch.filename }}</span></caption>
     <thead><tr>{% for header in headers %}<th scope="col">{{ header }}</th>{% endfor %}</tr></thead>
-    <tbody>{% for row in sample %}<tr>{% for header in headers %}<td>{{ row.get(header, '') }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+    <tbody>{% for row in sample %}<tr>{% for header in headers %}{% set value = row.get(header, '')|string %}{#- A long identifier without spaces (a Scryfall ID) stays on one line; the full value is in the tooltip. -#}
+      {% if value|length > 20 and ' ' not in value %}<td title="{{ value }}"><span class="sample-id">{{ value }}</span></td>{% else %}<td>{{ value }}</td>{% endif %}{% endfor %}</tr>{% endfor %}</tbody>
   </table></div>{% else %}{{ ui.empty_state('No sample rows are available', None, 'file', heading_level=3) }}{% endif %}
 </section>
 </div>

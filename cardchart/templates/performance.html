@@ -37,6 +37,8 @@
 {%- else %}
 {%- if stale %}{{ ui.stale_banner(guide_metadata.source_updated_at, here) }}{% endif %}
 <section class="performance-summary" aria-label="Collection guide value and change">
+  {#- The trust line sits above the tiles, as on Home. #}
+  {{ ui.trust_line(guide_metadata, rate_info) }}
   <div class="stat-row performance-stats">
     <div class="stat">
       <p class="stat-label">Collection guide value</p>
@@ -47,10 +49,9 @@
     <a class="stat" href="#since-title">
       <p class="stat-label">Since added{{ ui.icon('chevron-down') }}</p>
       <p class="stat-value{% if performance.change_gbp is none %} is-unavailable{% endif %}">{{ ui.delta(performance.change_gbp, performance.percent) }}</p>
-      <p class="stat-meta"><span>{% if performance.baseline_gbp is not none %}{{ performance.comparable_quantity }} of {{ performance.total_quantity }} cards, <span class="nowrap">{{ ui.gbp(performance.baseline_gbp) }} →</span> {{ ui.gbp(performance.current_gbp) }}. Not profit.{% else %}No cards with a starting and a current guide price yet{% endif %}</span></p>
+      <p class="stat-meta"><span>{% if performance.baseline_gbp is not none %}{{ performance.comparable_quantity }} of {{ performance.total_quantity }} cards, {{ ui.gbp(performance.baseline_gbp) }} <span class="nowrap">→ {{ ui.gbp(performance.current_gbp) }}</span>. Not profit.{% else %}No cards with a starting and a current guide price yet{% endif %}</span></p>
     </a>
   </div>
-  {{ ui.trust_line(guide_metadata, rate_info) }}
 </section>
 
 {{ charts.chart(history, history_rows, '#hero-period') }}
@@ -86,7 +87,7 @@
       <span class="rank-main">
         <a class="rank-label" href="{{ url_for('main.card_detail', card_id=mover.card.id) }}">{{ ui.keep_hyphens(mover.card.name) }}</a>
         <span class="rank-meta">{{ ui.sep_list(mover.identity.split(' · ')) }}</span>
-        <span class="rank-meta mover-values">{{ ui.sep_list(['×' ~ mover.quantity, ui.gbp(mover.baseline_gbp) ~ ' → ' ~ ui.gbp(mover.current_gbp)], wrap=(1,)) }}</span>
+        <span class="rank-meta mover-values">{{ ui.sep_list(['×' ~ mover.quantity, ui.gbp(mover.baseline_gbp) ~ ' '|safe ~ '<span class="nowrap">→ '|safe ~ ui.gbp(mover.current_gbp) ~ '</span>'|safe], wrap=(1,)) }}</span>
       </span>
       <span class="rank-value">{{ ui.delta(mover.change_gbp) }}{% if mover.percent is not none %}<small>{{ mover.percent|signed_percent }}</small>{% endif %}</span>
       <span class="diverging-bar mover-bar" aria-hidden="true"><span class="diverging-fill {{ 'is-down' if mover.direction == 'negative' else 'is-up' }}" style="--value: {{ mover.bar_percent }}%"></span></span>

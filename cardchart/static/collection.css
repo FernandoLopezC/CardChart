@@ -19,7 +19,10 @@
   font-weight: var(--fw-semibold);
   line-height: var(--lh-heading);
 }
-.collection-summary-counts { display: inline-flex; gap: var(--s-2); }
+/* On one line with "whole collection" the counts' first separator shows in place of the row gap
+   ("whole collection · 133 cards · 64 lines"); on phones the counts start their own line and the
+   shared pattern hides that separator again. */
+.collection-summary-counts { margin-left: calc(-1 * var(--s-3)); max-width: none; clip-path: none; }
 .collection-summary .badge { align-self: center; }
 
 
@@ -201,8 +204,9 @@
 /* Desktop: line value and since-added sit beside the unit value as two facts, and the summary's
    divider runs to the same right edge as the sections below. */
 @media (min-width: 1024px) {
+  /* The value column has the same width whether the card is priced or not (its note wraps). */
   .card-detail-summary {
-    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+    grid-template-columns: minmax(min-content, 16rem) minmax(0, 1fr);
     align-items: start;
     gap: var(--s-8);
     padding-bottom: var(--s-5);
@@ -254,7 +258,10 @@
   .collection-header .page-actions .btn { flex: 1 1 8rem; padding: 0 var(--s-3); }
   .collection-summary-value { font-size: var(--fs-18); }
 
-  .collection-toolbar > .collection-sort { flex: 1 1 8rem; }
+  /* The sort select matches the grid/list toggle's height (the toggle keeps full tap targets). */
+  .collection-toolbar { align-items: stretch; }
+  .collection-toolbar > .collection-sort { display: flex; flex: 1 1 8rem; }
+  .collection-toolbar > .collection-sort > select { flex: 1 1 auto; height: auto; min-height: 100%; }
   .collection-views .segmented-option { min-width: var(--tap); padding: 0 var(--s-2); }
   .collection-views .segmented-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
@@ -274,6 +281,7 @@
   .collection-results { margin: var(--s-4) 0; padding-top: var(--s-3); }
 
   .summary-break { display: block; flex-basis: 100%; height: 0; }
+  .collection-summary-counts { max-width: calc(100% + 1.25em); margin-left: -1.25em; clip-path: inset(-0.5em -0.5em -0.5em 1.25em); }
   /* Phone rows: name, then finish and quantity, then the two labelled figures side by side:
      the line value (with the unit amount for several copies) and the change since added. */
   .collection-list .card-row {
@@ -291,6 +299,17 @@
   .collection-list .row-label { position: static; width: auto; height: auto; overflow: visible; clip: auto; color: var(--text-3); font-size: var(--fs-12); font-weight: var(--fw-regular); white-space: normal; }
   .collection-list .row-each { display: block; color: var(--text-3); font-size: var(--fs-13); font-weight: var(--fw-regular); white-space: nowrap; }
   .collection-list .card-row-delta .delta { justify-content: flex-end; font-size: var(--fs-13); }
+  /* Enlarged text (the list is narrow for its font size): the change since added stacks under the
+     line value, both left-aligned, so no label wraps one word per line. em is the list's font size. */
+  .collection-list { container-type: inline-size; }
+  @container (max-width: 19em) {
+    .collection-list .card-row {
+      grid-template-columns: var(--thumb) minmax(0, 1fr);
+      grid-template-areas: "thumb main" "thumb inline" "thumb value" "thumb delta";
+    }
+    .collection-list .card-row-delta { justify-self: start; justify-items: start; text-align: left; }
+    .collection-list .card-row-delta .delta { justify-content: flex-start; }
+  }
 
   .collection-foot { margin-top: var(--s-8); }
   .collection-foot .refresh-form,

@@ -8,6 +8,16 @@
 .workflow-header { margin-bottom: var(--s-6); }
 .workflow-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-6); }
 .workflow-body > .workflow-section { margin-top: var(--s-4); }
+/* Reconcile upload page: the body opts out of the narrow page cap; below 1200px each block keeps the
+   narrow width, and from 1200px the card-data section sits beside the form with the history below. */
+.reconcile-body > * { max-width: 760px; }
+@media (min-width: 1200px) {
+  .reconcile-body { grid-template-columns: minmax(0, 760px) minmax(0, 1fr); align-items: start; gap: var(--s-6) var(--s-7); }
+  .reconcile-body > * { max-width: none; }
+  .reconcile-body > .reconcile-form { grid-column: 1; grid-row: 1; }
+  .reconcile-body > .reconcile-card-data { grid-column: 2; grid-row: 1; margin-top: 0; }
+  .reconcile-body > .reconcile-history { grid-column: 1 / -1; grid-row: 2; margin-top: 0; }
+}
 .workflow-subtitle { margin-top: var(--s-2); }
 /* Visually hidden labels inside a scrolling table are absolutely positioned; a positioned wrap keeps
    them inside the scroll box instead of widening the page. */
@@ -126,6 +136,9 @@
   font-weight: var(--fw-semibold);
   white-space: nowrap;
 }
+/* A required column the uploaded file lacks: marked in the list instead of repeated in the error. */
+.csv-headers .is-missing code { display: inline-flex; align-items: center; gap: 4px; border-color: var(--danger-border); background: var(--danger-surface); color: var(--danger); }
+.csv-headers .is-missing svg { width: 14px; height: 14px; flex: none; }
 
 /* Reconcile: upload and mapping ------------------------------------------------ */
 .reconcile-fields {
@@ -146,6 +159,7 @@
 .sample-table { min-width: 560px; }
 .sample-table th,
 .sample-table td { min-width: 7.5rem; max-width: 280px; overflow-wrap: break-word; }
+.sample-id { display: block; max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Shown only on phones, where the sample table scrolls sideways. */
 .table-scroll-hint { display: none; align-items: center; gap: 6px; margin-bottom: var(--s-2); color: var(--text-2); font-size: var(--fs-14); }
 .table-scroll-hint > .icon { width: 1.1em; height: 1.1em; color: var(--text-3); }
@@ -204,8 +218,37 @@
   .review-table tr.row-blocked { background: var(--warn-surface); box-shadow: inset 3px 0 0 var(--warn); }
   .review-table tr.row-blocked td { background: transparent; box-shadow: none; }
 }
+/* Tablet and small laptop (721-1180px): each row stays one card, laid out as a compact grid.
+   Card and Apply share the first line, the four counts sit side by side with their labels above,
+   and the printing select and review note share the last line. */
+@media (min-width: 721px) and (max-width: 1180px) {
+  .review-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-areas:
+      "card card card apply"
+      "line current quantity proposed"
+      "printing printing note note";
+    align-items: start;
+    gap: var(--s-1) var(--s-4);
+    padding: var(--s-3) var(--s-4);
+  }
+  .review-table td { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 2px; padding: 0; }
+  .review-table td > * { grid-column: 1; }
+  .review-table .review-card { grid-area: card; padding-bottom: 0; }
+  .review-table .review-apply { grid-area: apply; justify-content: flex-end; justify-items: end; padding-bottom: 0; }
+  .review-table .review-line { grid-area: line; }
+  .review-table .review-current { grid-area: current; }
+  .review-table .review-quantity { grid-area: quantity; }
+  .review-table .review-proposed { grid-area: proposed; }
+  .review-table .review-printing { grid-area: printing; }
+  .review-table .review-note { grid-area: note; }
+  .review-table td[colspan] { grid-column: 1 / -1; }
+}
 @media (min-width: 1181px) {
   .review-table { min-width: 1080px; }
+  /* Every count column and its header share one alignment (left, like the quantity input). */
+  .review-table :is(th, td).num { text-align: left; }
   .review-table td { vertical-align: middle; }
   .review-table .review-card { min-width: 12rem; }
   .review-table .review-note { min-width: 9rem; }
@@ -257,6 +300,9 @@
 .reconcile-secondary-actions { justify-content: space-between; margin-top: var(--s-5); }
 .apply-effect { margin: 0; color: var(--text-2); font-size: var(--fs-14); }
 .apply-summary strong { font-weight: var(--fw-semibold); }
+/* Second status line, shown while rows are selected but the confirmation is not ticked. */
+.apply-hint { display: block; color: var(--text-2); font-size: var(--fs-14); }
+.apply-hint[hidden] { display: none; }
 .reconcile-actions { justify-content: flex-end; }
 .reconcile-actions > .btn-quiet:first-child { margin-right: auto; }
 .workflow-body > .reconcile-actions { margin-top: 0; }
@@ -398,7 +444,7 @@
 .preview-card-art img { width: 100%; height: 100%; object-fit: cover; }
 .preview-card-placeholder { display: grid; place-items: center; height: 100%; color: var(--text-2); font-size: var(--fs-13); }
 .preview-card-body { display: grid; align-content: start; gap: 4px; padding: var(--s-2) var(--s-3) var(--s-3); }
-.preview-card-name { color: var(--text); font-size: var(--fs-14); line-height: var(--lh-snug); overflow-wrap: anywhere; }
+.preview-card-name { color: var(--text); font-size: var(--fs-14); line-height: var(--lh-snug); }
 .preview-card-meta { color: var(--text-2); font-size: var(--fs-13); }
 .treatment-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
 .treatment-badges:empty { display: none; }
@@ -469,6 +515,13 @@
 /* Ownership editor --------------------------------------------------------------- */
 .save-bar { display: grid; gap: var(--s-3); margin-top: var(--s-2); padding-top: var(--s-4); border-top: 1px solid var(--border); }
 .save-bar .form-actions { margin-top: 0; }
+/* Ownership editor: the copy fields and the deletion warning follow the chosen status, without scripts. */
+.copy-unused-note { display: none; align-items: center; gap: var(--s-2); margin: 0; color: var(--text-2); font-size: var(--fs-14); }
+.copy-unused-note svg { flex: none; width: 16px; height: 16px; }
+.ownership-form .save-consequence { display: none; }
+.ownership-form:has(input[name="status"][value="missing"]:checked) .save-consequence { display: flex; }
+.ownership-form:has(input[name="status"][value="missing"]:checked) .copy-unused-note { display: flex; }
+.ownership-form:has(input[name="status"][value="missing"]:checked) .ownership-copy > :not(.copy-unused-note) { opacity: 0.5; }
 .record-list > li > a { justify-content: space-between; gap: var(--s-3); text-decoration: none; }
 .record-list > li > a .icon { width: 18px; height: 18px; color: var(--text-3); }
 
@@ -479,12 +532,16 @@
 }
 
 @media (max-width: 720px) {
+  /* Columns keep a gap between labels; the connector is sized in rem from the marker, so it keeps
+     its spacing from both circles when text is enlarged. */
   .workflow-stepper {
+    --step-gap: var(--s-2);
+    --step-marker: 1.625rem;
     display: grid;
     grid-auto-columns: minmax(0, 1fr);
     grid-auto-flow: column;
     align-items: start;
-    gap: 0;
+    gap: 0 var(--step-gap);
   }
   .workflow-stepper .step {
     position: relative;
@@ -496,9 +553,9 @@
   }
   .workflow-stepper .step + .step::before {
     position: absolute;
-    top: 13px;
-    right: calc(50% + 19px);
-    width: calc(100% - 38px);
+    top: calc(var(--step-marker) / 2);
+    right: calc(50% + var(--step-marker) / 2 + 6px);
+    width: max(0px, calc(100% + var(--step-gap) - var(--step-marker) - 12px));
     margin: 0;
   }
   .workflow-body .form-actions > .btn { flex: 1 1 auto; }
@@ -513,8 +570,12 @@
   .bulk-status { padding: var(--s-2) var(--s-2) var(--s-2) var(--s-3); }
   /* Two tiles per row; with enlarged text a tile keeps a rem-based minimum and the grid drops to one column. */
   .preview-card-grid { grid-template-columns: repeat(auto-fit, minmax(max(8rem, calc((100% - var(--s-3)) / 2)), 1fr)); }
-  .preview-toolbar-actions { width: 100%; }
-  .preview-toolbar-actions > .btn { flex: 1 1 9rem; }
+  /* The two selection buttons (Select visible, Deselect visible) share a row as equal halves, or stack
+     as two equal full-width buttons when text is enlarged. */
+  .preview-toolbar-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); width: 100%; }
+  .preview-toolbar-actions > .btn { min-width: 0; }
+  /* The view toggle takes its own row above them. */
+  .preview-toolbar-actions > #toggle-selected-only { grid-column: 1 / -1; }
   .preview-card-state { min-height: 36px; padding: 0 10px 0 36px; }
   .preview-state { min-height: 220px; padding: var(--s-5); }
   .bulk-status > form { width: 100%; }
@@ -523,3 +584,7 @@
   .activation-panel > .btn,
   .discard-draft-form > .btn { width: 100%; }
 }
+
+/* An empty required date input shows its "dd/mm/yyyy" hint in the placeholder colour (Chromium and
+   WebKit). An empty optional date input is valid, so CSS cannot tell it apart from a filled one. */
+input[type="date"]:required:invalid::-webkit-datetime-edit { color: #6f7a76; }

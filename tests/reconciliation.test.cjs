@@ -4,7 +4,7 @@ const {test} = require("node:test");
 const assert = require("node:assert/strict");
 const script = readFileSync("cardchart/static/reconciliation.js", "utf8");
 
-function preview(kind, basis, inputs, {applyCount = null, applyButton = null, confirmed = null} = {}) {
+function preview(kind, basis, inputs, {applyCount = null, applyButton = null, confirmed = null, applyHint = null} = {}) {
   const rows = inputs.map(({checked = true, disabled = false, quantity = 2, current = 5, id = "1", total}) => {
     const proposed = {textContent: ""};
     const currentCell = {textContent: ""};
@@ -20,7 +20,7 @@ function preview(kind, basis, inputs, {applyCount = null, applyButton = null, co
   const form = {
     dataset: {kind, basis},
     querySelectorAll: () => rows,
-    querySelector: (selector) => ({"[data-apply-count]": applyCount, "[data-apply-button]": applyButton, 'input[name="confirmed"]': confirmed}[selector] ?? null),
+    querySelector: (selector) => ({"[data-apply-count]": applyCount, "[data-apply-button]": applyButton, 'input[name="confirmed"]': confirmed, "[data-apply-hint]": applyHint}[selector] ?? null),
     addEventListener(name, fn) { listeners[name] = fn; },
   };
   runInNewContext(script, {document: {querySelector: () => form, querySelectorAll: () => []}});
@@ -101,4 +101,17 @@ test("the printing select carries its full label as a tooltip, and none for a ne
   const long = "Sheoldred, the Apocalypse · DMU #107 · Non-foil · Qty 1";
   assert.equal(run("7", long), long);
   assert.equal(run("", "New printing from saved Scryfall card data"), "");
+});
+
+test("the bar says why Apply is disabled while rows are selected and the confirmation is not ticked", () => {
+  const applyHint = {hidden: false};
+  const confirmed = {checked: false};
+  const result = preview("snapshot", "", [{checked: false, total: 3}], {applyButton: {disabled: false}, confirmed, applyHint});
+  assert.equal(applyHint.hidden, true, "no row selected: nothing to explain");
+  result.rows[0].querySelector('input[type="checkbox"]').checked = true;
+  result.listeners.change();
+  assert.equal(applyHint.hidden, false, "selected but not confirmed");
+  confirmed.checked = true;
+  result.listeners.change();
+  assert.equal(applyHint.hidden, true, "confirmed: Apply is enabled");
 });

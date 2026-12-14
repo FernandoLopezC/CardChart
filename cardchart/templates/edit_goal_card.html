@@ -14,7 +14,10 @@
   </div>
 </header>
 <div class="workflow-body">
-<form class="panel form-stack ownership-form" method="post" action="{{ url_for('main.update_goal_card', slug=goal.slug, goal_card_id=goal_card.id) }}">
+{#- Saving as Missing deletes every printing this goal has recorded for the card and ignores the copy
+    fields (routes.update_goal_card). The page renders the saved status; CSS (:has) dims the copy fields
+    and shows the warning while Missing is chosen, and collector.js also disables those fields. -#}
+<form class="panel form-stack ownership-form" data-ownership-form method="post" action="{{ url_for('main.update_goal_card', slug=goal.slug, goal_card_id=goal_card.id) }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   {% if printing %}<input type="hidden" name="printing_id" value="{{ printing.id }}">{% endif %}
   {% if printing and not selected_version %}<p class="notice notice-warning">{{ ui.icon('warning') }}<span class="notice-body">This stored printing is outside the goal's accepted versions. It is kept for review and does not count toward progress or value.</span></p>{% endif %}
@@ -25,10 +28,12 @@
     <label class="choice-row"><input type="radio" name="status" value="owned" {{ 'checked' if printing }}><span class="choice-text"><span class="choice-title">Owned</span><span class="choice-hint">Saves the version, quantity and details below.</span></span></label>
   </fieldset>
 
+  <div class="ownership-copy form-stack" data-copy-fields>
+  <p class="copy-unused-note" id="copy-unused-note">{{ ui.icon('info') }}<span>Not used while the status is Missing.</span></p>
   <fieldset class="choice-group">
     <legend>Accepted version <span class="field-flag">Required when owned</span></legend>
     {% for version in versions %}
-    <label class="choice-row"><input type="radio" name="version" value="{{ version.key }}" {{ 'checked' if version.key == selected_version }}><span class="choice-text"><span class="choice-title"{% if version.label.endswith(' (special)') %} title="A special foil treatment listed by Scryfall"{% endif %}>{{ version.label[:-10] if version.label.endswith(' (special)') else version.label }}</span><span class="choice-hint dot-facts"><span class="dot-list"><span class="dot-item nowrap">{{ (version.set_code or goal_card.expected_set_code)|upper }} #{{ version.collector_number }}</span><span class="dot-item">{{ finish_labels.get(version.finish, version.finish) }}</span><span class="dot-item">{{ language_labels.get(version.language, version.language) }}</span></span></span></span></label>
+    <label class="choice-row"><input type="radio" name="version" value="{{ version.key }}" {{ 'checked' if version.key == selected_version }}><span class="choice-text"><span class="choice-title"{% if version.label.endswith(' (special)') %} title="A special foil treatment listed by Scryfall"{% endif %}>{{ version.label[:-10] if version.label.endswith(' (special)') else version.label }}</span><span class="choice-hint dot-facts"><span class="dot-list"><span class="dot-item nowrap">{{ (version.set_code or goal_card.expected_set_code)|upper }} #{{ version.collector_number }}</span><span class="dot-item">{{ language_labels.get(version.language, version.language) }}</span></span></span></span></label>
     {% else %}
     <p class="field-hint">This goal card has no accepted versions to choose from.</p>
     {% endfor %}
@@ -44,11 +49,14 @@
     <div class="field"><label class="field-label" for="acquired_at">Acquisition date <span class="field-flag">Optional</span></label><input id="acquired_at" name="acquired_at" type="date" value="{{ printing.acquired_at.isoformat() if printing and printing.acquired_at else '' }}"></div>
   </div>
   <div class="field"><label class="field-label" for="notes">Notes <span class="field-flag">Optional</span></label><textarea id="notes" name="notes">{{ printing.notes if printing and printing.notes else '' }}</textarea></div>
+  </div>
   <div class="save-bar">
-    <p class="notice notice-info save-consequence" id="save-consequence">{{ ui.icon('info') }}<span class="notice-body">Saving as Missing deletes everything this goal has recorded for this card, including quantities, notes and dates. Your collection is not changed.</span></p>
+    {%- if goal_card.printings %}
+    <p class="notice notice-warning save-consequence" id="save-consequence" data-missing-warning>{{ ui.icon('warning') }}<span class="notice-body">Saving as Missing deletes everything this goal has recorded for this card, including quantities, notes and dates. Your collection is not changed.</span></p>
+    {%- endif %}
     <div class="form-actions">
       <a class="btn btn-quiet" href="{{ url_for('main.goal_detail', slug=goal.slug) }}">Cancel</a>
-      <button class="btn btn-primary" type="submit" data-pending-label="Saving…" aria-describedby="save-consequence">{{ ui.icon('check') }}<span class="btn-label">Save ownership</span></button>
+      <button class="btn btn-primary" type="submit" data-pending-label="Saving…"{% if goal_card.printings %} data-missing-describedby="save-consequence"{% endif %}>{{ ui.icon('check') }}<span class="btn-label">Save ownership</span></button>
     </div>
   </div>
 </form>

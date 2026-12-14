@@ -40,10 +40,10 @@
       <p class="inspector-price{% if view.line_gbp is none %} is-unavailable{% endif %}">{% if view.line_gbp is not none %}{{ ui.gbp(view.line_gbp) }}{% else %}No guide price{% endif %}</p>
       {%- if view.line_gbp is none %}<p class="inspector-why">Scryfall lists no guide price for this exact printing and finish.</p>{% endif %}
       <dl class="facts">
-        <dt>Exact printing guide, each</dt><dd>{% if view.price.gbp is not none %}{{ ui.gbp(view.price.gbp) }}{% if view.price.eur is not none %} <span class="facts-sub nowrap">({{ view.price.eur|money('€') }})</span>{% endif %}{% else %}<span class="text-3">No guide price</span>{% endif %}</dd>
-        <dt>Since added</dt><dd>{% if view.movement %}{{ ui.delta(view.movement.change_gbp, view.movement.percent) }}{% else %}<span class="facts-sub">Not enough price history yet</span>{% endif %}</dd>
+        <dt>Guide price, each</dt><dd>{% if view.price.gbp is not none %}{{ ui.gbp(view.price.gbp) }}{% if view.price.eur is not none %} <span class="facts-sub nowrap">({{ view.price.eur|money('€') }})</span>{% endif %}{% else %}<span class="text-3">No guide price</span>{% endif %}</dd>
+        <dt>Since added</dt><dd>{% if view.movement %}{{ ui.delta(view.movement.change_gbp, view.movement.percent) }}{% else %}<span class="facts-sub">Not enough price history</span>{% endif %}</dd>
         {%- if view.movement %}
-        <dt>Starting guide, for {{ view.movement.quantity }} {{ 'copy' if view.movement.quantity == 1 else 'copies' }}</dt><dd>{{ ui.gbp(view.movement.baseline_gbp) }} <span class="facts-sub nowrap">from {{ view.movement.baseline_from|shortdate }}</span></dd>
+        <dt>Starting guide, for {{ view.movement.quantity }} {{ 'copy' if view.movement.quantity == 1 else 'copies' }}</dt><dd>{{ ui.gbp(view.movement.baseline_gbp) }} <span class="facts-sub nowrap">recorded {{ view.movement.baseline_from|shortdate }}</span></dd>
         {%- endif %}
       </dl>
     </div>
@@ -80,7 +80,7 @@
   <span class="collection-summary-value">{% if inventory_total is not none %}{{ ui.gbp(inventory_total) }}{% else %}Value unavailable{% endif %}</span>
   <span class="collection-summary-scope">whole collection</span>
   <span class="summary-break" aria-hidden="true"></span>
-  {{ ui.sep_list([inventory_count ~ (' line' if inventory_count == 1 else ' lines'), inventory_quantity ~ (' card' if inventory_quantity == 1 else ' cards')], 'collection-summary-counts') }}
+  {{ ui.sep_list([inventory_quantity ~ (' card' if inventory_quantity == 1 else ' cards'), inventory_count ~ (' line' if inventory_count == 1 else ' lines')], 'collection-summary-counts') }}
   {%- if partial %}{{ ui.badge('Partial estimate', 'warn', 'warning') }}{% endif %}
 </p>
 
@@ -112,7 +112,7 @@
       <span class="filter-label" id="filter-finish">Finish</span>
       <div class="chip-row">
         {%- for option in facets.finish %}
-        <a class="chip" href="{{ collection_url(finish=option.value) }}"{% if filters.finish == option.value %} aria-current="true"{% endif %}>{{ option.label }}{% if option.value != 'all' %} <span class="chip-count">{{ option.count }}</span>{% endif %}</a>
+        <a class="chip{% if option.value != 'all' and not option.count %} is-zero{% endif %}" href="{{ collection_url(finish=option.value) }}"{% if filters.finish == option.value %} aria-current="true"{% endif %}>{{ option.label }}{% if option.value != 'all' %} <span class="chip-count">{{ option.count }}</span>{% endif %}</a>
         {%- endfor %}
       </div>
     </div>
@@ -121,7 +121,7 @@
       <div class="chip-row">
         {#- Every rarity in the collection stays listed (a count may be 0), so the filters never shift. -#}
         {%- for option in facets.rarity %}
-        <a class="chip" href="{{ collection_url(rarity=option.value) }}"{% if filters.rarity == option.value %} aria-current="true"{% endif %}>{{ option.label }}{% if option.value %} <span class="chip-count">{{ option.count }}</span>{% endif %}</a>
+        <a class="chip{% if option.value and not option.count %} is-zero{% endif %}" href="{{ collection_url(rarity=option.value) }}"{% if filters.rarity == option.value %} aria-current="true"{% endif %}>{{ option.label }}{% if option.value %} <span class="chip-count">{{ option.count }}</span>{% endif %}</a>
         {%- endfor %}
       </div>
     </div>
@@ -136,7 +136,7 @@
         </select>
       </label>
       {%- if partial or filters.priced %}
-      <a class="chip" href="{{ collection_url(priced='' if filters.priced else 'no') }}"{% if filters.priced %} aria-current="true"{% endif %}>{{ ui.icon('tag') }}Unpriced only <span class="chip-count">{{ facets.unpriced }}</span></a>
+      <a class="chip{% if not facets.unpriced %} is-zero{% endif %}" href="{{ collection_url(priced='' if filters.priced else 'no') }}"{% if filters.priced %} aria-current="true"{% endif %}>{{ ui.icon('tag') }}Unpriced only <span class="chip-count">{{ facets.unpriced }}</span></a>
       {%- endif %}
     </div>
   </div>
@@ -147,7 +147,7 @@
   <span class="filter-label">Showing</span>
   <ul class="chip-row" aria-label="Active search and filters">
     {%- for item in active_filters %}
-    <li><a class="chip chip-remove" href="{{ item.remove_url }}" aria-label="Remove {{ item.kind|lower }} {{ item.label }}"><span class="chip-kind">{{ item.kind }}</span>{{ item.label }}{{ ui.icon('close') }}</a></li>
+    <li><a class="chip chip-remove" href="{{ item.remove_url }}" aria-label="Remove {% if item.kind != 'Price' %}{{ item.kind|lower }} {% endif %}{{ item.label }}">{#- "Unpriced only" names itself; no control is labelled Price. #}{% if item.kind != 'Price' %}<span class="chip-kind">{{ item.kind }}</span>{% endif %}{{ item.label }}{{ ui.icon('close') }}</a></li>
     {%- endfor %}
   </ul>
   <a class="clear-all" href="{{ clear_url }}">Clear all</a>
@@ -156,8 +156,9 @@
 
 {%- set filtered = active_filters|length > 0 %}
 {#- The whole-collection counts sit in the summary above, so the results line appears only under a
-    search or filter (matching counts) or on a later page. -#}
-{%- if filtered or page > 1 %}
+    search or filter (matching counts) or when there is more than one page ("Page 1 of 4" on every
+    page, so page 1 and later pages look the same). -#}
+{%- if filtered or total_pages > 1 %}
 <div class="results-line collection-results">
   {%- if filtered %}
   <p>
@@ -173,12 +174,16 @@
 {%- endif %}
 
 {%- if not card_views %}
-{%- set described = [] %}
-{%- for item in active_filters %}{% set _ = described.append(item.label|lower if item.kind == 'Price' else item.kind|lower ~ ' ' ~ item.label) %}{% endfor %}
-{{ ui.empty_state('No cards match', 'Your search and filters: ' ~ described|join(', ') ~ '. Clear them, or try another name, set, number or finish.', 'search', clear_url, 'Clear all') }}
+{#- One plain sentence: No cards match “term” with Foil and etched foil and Mythic. A hyphenated term
+    does not break at its hyphen. -#}
+{%- set searched = active_filters|selectattr('kind', 'equalto', 'Search')|list %}
+{%- set others = active_filters|rejectattr('kind', 'equalto', 'Search')|map(attribute='label')|list %}
+{%- set filter_words %}{% for label in others %}{% if not loop.first %}{{ ' and ' if loop.last else ', ' }}{% endif %}{{ ui.keep_hyphens(label) }}{% endfor %}{% endset %}
+{%- set no_match_text %}No cards match {% if searched %}{{ ui.keep_hyphens(searched[0].label) }}{% if others %} with {{ filter_words }}{% endif %}{% else %}the filters {{ filter_words }}{% endif %}. Try another name, set, number or finish, or clear them.{% endset %}
+{{ ui.empty_state('No cards match', no_match_text, 'search', clear_url, 'Clear all') }}
 {%- elif selected_view == 'list' %}
 <div class="card-list collection-list" role="list">
-  <div class="card-list-head" aria-hidden="true"><span></span><span>Card</span><span class="card-list-finish">Finish</span><span class="card-list-qty">Qty</span><span>Unit</span><span>Line value</span><span>Since added</span></div>
+  <div class="card-list-head" aria-hidden="true"><span></span><span>Card</span><span class="card-list-finish">Finish</span><span class="card-list-qty">Qty</span><span>Each</span><span>Line value</span><span>Since added</span></div>
   {%- for view in card_views %}
   {%- set card = view.card %}
   <article class="card-row" role="listitem">
@@ -193,7 +198,7 @@
     <span class="card-row-unit num">{% if view.price.gbp is not none %}{{ ui.gbp(view.price.gbp) }}{% else %}<span class="text-3">No guide price</span>{% endif %}</span>
     {#- row-label names the figure: visible on phones (no column heads there), for screen readers elsewhere. -#}
     <span class="card-row-value num"><span class="row-label">Line value{% if card.quantity > 1 %}, {{ card.quantity }} copies{% endif %}</span>{% if view.line_gbp is not none %}<span>{{ ui.gbp(view.line_gbp) }}</span>{% if card.quantity > 1 and view.price.gbp is not none %}<small class="row-each">{{ ui.gbp(view.price.gbp) }} each</small>{% endif %}{% else %}<span class="row-unpriced">No guide price</span>{% endif %}</span>
-    <span class="card-row-delta"><span class="row-label">Since added</span>{% if view.movement %}{{ ui.delta(view.movement.change_gbp, view.movement.percent) }}{% else %}<span class="row-none">Not enough history</span>{% endif %}</span>
+    <span class="card-row-delta"><span class="row-label">Since added</span>{% if view.movement %}{{ ui.delta(view.movement.change_gbp, view.movement.percent) }}{% else %}<span class="row-none">Not enough price history</span>{% endif %}</span>
   </article>
   {%- endfor %}
 </div>

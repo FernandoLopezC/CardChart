@@ -249,7 +249,8 @@
       const body = document.createElement("span");
       body.className = "preview-card-body";
       const heading = document.createElement("strong");
-      heading.className = "preview-card-name";
+      // Long card names hyphenate first (shared .hyphenate); breaking anywhere is the last resort.
+      heading.className = "preview-card-name hyphenate";
       heading.textContent = entry.name;
       const metadata = document.createElement("span");
       // Separators belong to the fact that follows them and are clipped at a line start (.dot-facts).

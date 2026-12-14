@@ -18,8 +18,10 @@
 .chart-readout-value { color: var(--text); font-size: var(--fs-22); font-weight: var(--fw-semibold); line-height: var(--lh-heading); }
 .chart-readout-meta { color: var(--text-2); font-size: var(--fs-14); }
 /* The inspected change carries the same up, down or flat icon as ui.delta. */
-.chart-readout-change { display: inline-flex; align-items: center; gap: 0.25em; font-size: var(--fs-14); font-weight: var(--fw-semibold); }
-.chart-readout-change .delta-icon { display: inline-flex; }
+/* The row aligns on the text baseline: the change box takes its baseline from its text, not from
+   the icon, so date, amount and change share one baseline. */
+.chart-readout-change { display: inline-flex; align-items: baseline; gap: 0.25em; font-size: var(--fs-14); font-weight: var(--fw-semibold); }
+.chart-readout-change .delta-icon { display: inline-flex; align-self: center; }
 .chart-readout-change .delta-icon[hidden] { display: none; }
 .chart-readout-change .icon { width: 1.1em; height: 1.1em; }
 .chart-readout-value:empty,
@@ -66,7 +68,13 @@
 .history-chart svg:focus-visible { outline: none; }
 .chart-body { border-radius: var(--r-sm); }
 .chart-body:has(svg:focus-visible) { outline: 2px solid var(--focus); outline-offset: var(--s-2); }
-.chart-table { margin-top: var(--s-3); }
+.chart-table { margin-top: var(--s-3); container-type: inline-size; }
+/* Enlarged text: the snapshot count goes under "Show snapshots as a table" (the chevron stays on the
+   first line) instead of squeezing the label. em is the disclosure's font size. */
+@container (max-width: 18em) {
+  .chart-table > summary { flex-wrap: wrap; row-gap: 2px; }
+  .chart-table > summary > .details-meta { order: 2; flex-basis: 100%; margin-left: 0; }
+}
 .chart-table .data-table th[scope="row"] { color: var(--text); background: none; font-size: var(--fs-14); font-weight: var(--fw-regular); }
 .chart-table .delta { justify-content: flex-end; }
 .snapshot-toggle { justify-self: start; }
