@@ -16,8 +16,8 @@
 <span class="delta-icon" data-dir="up"{% if direction != 'up' %} hidden{% endif %}>{{ ui.icon('arrow-up') }}</span>
 <span class="delta-icon" data-dir="down"{% if direction != 'down' %} hidden{% endif %}>{{ ui.icon('arrow-down') }}</span>
 <span class="delta-icon" data-dir="flat"{% if direction not in ('flat', none) %} hidden{% endif %}>{{ ui.icon('minus') }}</span>
-<span class="delta-amount" data-period-amount>{{ period.change_gbp|signed_money }}</span>
-<span class="delta-percent" data-period-percent{% if period.percent is none or direction is none %} hidden{% endif %}>{% if period.percent is not none %}{{ period.percent|signed_percent }}{% endif %}</span>
+<span class="delta-values"><span class="delta-amount" data-period-amount>{{ period.change_gbp|signed_money }}</span>
+<span class="delta-percent" data-period-percent{% if period.percent is none or direction is none %} hidden{% endif %}>{% if period.percent is not none %}{{ period.percent|signed_percent }}{% endif %}</span></span>
 </span>{% endset %}
 {%- if layout == 'stat' %}
 <div class="stat period-stat" id="hero-period">
@@ -61,8 +61,8 @@
 {#- At rest the readout names the range only; the hero above already shows the latest value and
     the period change. Inspecting a point (pointer, touch or keys) fills in that point's value. -#}
 <div class="chart-readout" data-readout-state="rest">
-<p class="chart-readout-main"><span class="chart-readout-date" data-readout-date>{{ history[0].observed_at|shortdate }} – {{ latest.observed_at|shortdate }}</span><span class="chart-readout-value" data-readout-value></span><span class="chart-readout-change" data-readout-change></span></p>
-<p class="chart-readout-meta" data-readout-meta>{{ history|length }} snapshots&nbsp;· Hover, tap or use the arrow keys to inspect one</p>
+<p class="chart-readout-main"><span class="chart-readout-date" data-readout-date>{{ history[0].observed_at|shortdate }} – {{ latest.observed_at|shortdate }}</span><span class="chart-readout-value" data-readout-value></span><span class="chart-readout-change" data-readout-change-box><span class="delta-icon" data-dir="up" hidden>{{ ui.icon('arrow-up') }}</span><span class="delta-icon" data-dir="down" hidden>{{ ui.icon('arrow-down') }}</span><span class="delta-icon" data-dir="flat" hidden>{{ ui.icon('minus') }}</span><span data-readout-change></span></span></p>
+<p class="chart-readout-meta" data-readout-meta>{{ history|length }} snapshots. Hover, tap or use the arrow keys to inspect one.</p>
 </div>
 <p class="visually-hidden" aria-live="polite" data-chart-status></p>
 <div class="chart-body">
@@ -94,7 +94,7 @@
 {%- endif %}
 <tbody data-snapshot-rows>
 {%- for row in history_rows %}
-<tr data-observed-at="{{ row.observed_at }}"><th scope="row" data-label="Date"><time datetime="{{ row.observed_at }}">{{ row.observed_at|shortdate }}</time></th><td class="num" data-label="{{ unit_label }}">{{ ui.gbp(row.gbp) }}</td><td class="num" data-label="Change">{% if loop.last %}<span class="text-3">First snapshot</span>{% else %}{{ ui.delta(row.change_gbp) }}{% endif %}</td>{% if card_subject %}<td class="num" data-label="Copies held">{{ row.quantity }}</td>{% else %}<td class="num" data-label="Lines priced">{{ row.priced_count }} of {{ row.inventory_count }}</td><td class="num" data-label="Cards">{{ row.quantity }}</td>{% endif %}</tr>
+<tr data-observed-at="{{ row.observed_at }}"><th scope="row" data-label="Date"><time datetime="{{ row.observed_at }}">{{ row.observed_at|shortdate }}</time></th><td class="num" data-label="{{ unit_label }}">{{ ui.gbp(row.gbp, 'No guide price' if card_subject else 'Value unavailable') }}</td><td class="num" data-label="Change">{% if loop.last %}<span class="text-3">First snapshot</span>{% else %}{{ ui.delta(row.change_gbp) }}{% endif %}</td>{% if card_subject %}<td class="num" data-label="Copies held">{{ row.quantity }}</td>{% else %}<td class="num" data-label="Lines priced">{{ row.priced_count }} of {{ row.inventory_count }}</td><td class="num" data-label="Cards">{{ row.quantity }}</td>{% endif %}</tr>
 {%- endfor %}
 </tbody>
 </table>
@@ -106,14 +106,14 @@
 {%- elif card_subject %}
 {%- if history|length == 1 %}
 {% call ui.empty_state('One guide price recorded', 'The chart starts after the next guide refresh records a second price for this card.', 'performance', heading_level=3) %}
-<p class="empty-state-text">{{ history[0].observed_at|shortdate }} · {% if history[0].gbp is not none %}{{ ui.gbp(history[0].gbp) }} for one copy{% else %}Guide price unavailable{% endif %}</p>
+<p class="empty-state-text">{{ ui.sep_list([history[0].observed_at|shortdate, ui.gbp(history[0].gbp) ~ ' for one copy' if history[0].gbp is not none else 'No guide price']) }}</p>
 {% endcall %}
 {%- else %}
 {{ ui.empty_state('No guide prices recorded for this card yet', 'CardChart records this card’s guide price at each guide refresh while you hold it. Earlier prices are never filled in.', 'performance', heading_level=3) }}
 {%- endif %}
 {%- elif history|length == 1 %}
 {% call ui.empty_state('One snapshot recorded', 'The chart starts after the next guide refresh records a second value.', 'performance', heading_level=3) %}
-<p class="empty-state-text">{{ history[0].observed_at|shortdate }} · {% if history[0].gbp is not none %}{{ ui.gbp(history[0].gbp) }}{% else %}Value unavailable{% endif %} · {{ history[0].priced_count }} of {{ history[0].inventory_count }} lines priced</p>
+<p class="empty-state-text">{{ ui.sep_list([history[0].observed_at|shortdate, ui.gbp(history[0].gbp, 'Value unavailable'), history[0].priced_count ~ ' of ' ~ history[0].inventory_count ~ ' lines priced']) }}</p>
 {% endcall %}
 {%- else %}
 {% call ui.empty_state('No collection value snapshots yet', 'CardChart records a snapshot when you refresh guides, import cards or apply a reconciliation. Refresh guides to record the first one.', 'performance', heading_level=3) %}

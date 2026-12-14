@@ -11,7 +11,7 @@
 {%- for item in items %}
 <li class="bar-item">
 <span class="bar-label">{{ ui.keep_hyphens(item.label) }}{% if item.group_count %} <span class="text-3">({{ item.group_count }} sets)</span>{% endif %}</span>
-<span class="bar-value"><strong>{{ ui.gbp(item.gbp) }}</strong> · {{ item.share }}%</span>
+<span class="bar-value">{{ ui.sep_list(['<strong>'|safe ~ ui.gbp(item.gbp) ~ '</strong>'|safe, item.share ~ '%']) }}</span>
 <span class="bar-track" aria-hidden="true"><span class="bar-fill{% if item.group_count %} is-muted{% endif %}" style="--value: {{ item.share }}%"></span></span>
 <span class="bar-meta">{{ item.line_count }} {{ 'line' if item.line_count == 1 else 'lines' }}</span>
 </li>
@@ -40,8 +40,8 @@
   <div class="stat-row performance-stats">
     <div class="stat">
       <p class="stat-label">Collection guide value</p>
-      <p class="stat-value{% if portfolio.gbp is none %} is-unavailable{% endif %}">{% if portfolio.gbp is not none %}{{ ui.gbp(portfolio.gbp) }}{% else %}Unavailable{% endif %}</p>
-      <p class="stat-meta"><span class="nowrap">{{ portfolio.quantity }} cards</span><span aria-hidden="true">·</span><span class="nowrap">{{ portfolio.priced_count }} of {{ portfolio.inventory_count }} lines priced</span>{% if partial %} {{ ui.badge('Partial estimate', 'warn', 'warning') }}{% endif %}</p>
+      <p class="stat-value{% if portfolio.gbp is none %} is-unavailable{% endif %}">{% if portfolio.gbp is not none %}{{ ui.gbp(portfolio.gbp) }}{% else %}Value unavailable{% endif %}</p>
+      <p class="stat-meta">{{ ui.sep_list([portfolio.quantity ~ ' cards', portfolio.priced_count ~ ' of ' ~ portfolio.inventory_count ~ ' lines priced']) }}{% if partial %}{{ ui.badge('Partial estimate', 'warn', 'warning') }}{% endif %}</p>
     </div>
     {{ charts.period_delta(period, 'stat') }}
     <a class="stat" href="#since-title">
@@ -85,8 +85,8 @@
       <span class="card-art rank-thumb">{% if mover.card.image_url %}<img src="{{ mover.card.image_url }}" alt="" loading="lazy">{% endif %}</span>
       <span class="rank-main">
         <a class="rank-label" href="{{ url_for('main.card_detail', card_id=mover.card.id) }}">{{ ui.keep_hyphens(mover.card.name) }}</a>
-        <span class="rank-meta">{{ mover.identity }}</span>
-        <span class="rank-meta mover-values">×{{ mover.quantity }} · {{ ui.gbp(mover.baseline_gbp) }} → {{ ui.gbp(mover.current_gbp) }}</span>
+        <span class="rank-meta">{{ ui.sep_list(mover.identity.split(' · ')) }}</span>
+        <span class="rank-meta mover-values">{{ ui.sep_list(['×' ~ mover.quantity, ui.gbp(mover.baseline_gbp) ~ ' → ' ~ ui.gbp(mover.current_gbp)], wrap=(1,)) }}</span>
       </span>
       <span class="rank-value">{{ ui.delta(mover.change_gbp) }}{% if mover.percent is not none %}<small>{{ mover.percent|signed_percent }}</small>{% endif %}</span>
       <span class="diverging-bar mover-bar" aria-hidden="true"><span class="diverging-fill {{ 'is-down' if mover.direction == 'negative' else 'is-up' }}" style="--value: {{ mover.bar_percent }}%"></span></span>

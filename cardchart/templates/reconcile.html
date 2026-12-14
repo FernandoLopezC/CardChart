@@ -68,7 +68,7 @@
 
   <div class="action-bar workflow-action-bar">
     <p class="action-bar-status">Step 1 of 4</p>
-    <div class="action-bar-actions"><button class="btn btn-primary" type="submit" data-pending-label="Uploading…"><span class="btn-label">Continue to column mapping</span>{{ ui.icon('arrow-right') }}</button></div>
+    <div class="action-bar-actions"><button class="btn btn-primary" type="submit" data-pending-label="Uploading…"><span class="btn-label">Map columns</span>{{ ui.icon('arrow-right') }}</button></div>
   </div>
 </form>
 
@@ -85,12 +85,14 @@
     <h2 class="section-title" id="history-title">Previous reconciliations</h2>
   </div>
   {% if batches %}
-  <div class="table-wrap"><table class="data-table reconcile-table history-table stack-table">
+  <div class="table-wrap stack-table-wrap"><table class="data-table reconcile-table history-table stack-table">
     <caption>Uploaded reconciliation files and their current status</caption>
     <thead><tr><th scope="col">Date</th><th scope="col">Source</th><th scope="col">Type</th><th scope="col">File</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Action</span></th></tr></thead>
     <tbody>{% for b in batches %}<tr>
       <td data-label="Date" class="history-date"><time datetime="{{ b.observed_on }}">{{ b.observed_on|shortdate }}</time></td><td data-label="Source" class="history-source">{{ sources.get(b.source, b.source) }}</td>
       <td data-label="Type" class="history-type">{{ b.kind|title }}</td><td data-label="File" class="reconcile-filename">{{ b.filename }}</td>
+      {#- Phones only: date, source and type as one summary line (the three cells above are hidden there). -#}
+      <td class="history-summary"><span class="dot-facts"><span class="dot-list"><span class="dot-item nowrap"><time datetime="{{ b.observed_on }}">{{ b.observed_on|shortdate }}</time></span><span class="dot-item">{{ sources.get(b.source, b.source) }}</span><span class="dot-item">{{ b.kind|title }}</span></span></span></td>
       <td data-label="Status" class="history-status">{% if b.state == 'applied' %}{{ ui.badge('Applied', 'neutral', 'check') }}{% elif b.state == 'mapping' %}{{ ui.badge('Needs mapping', 'neutral', 'circle-dashed') }}{% else %}{{ ui.badge('Ready to review', 'warn', 'clock') }}{% endif %}</td>
       <td class="stack-table-action history-action">{% if b.state == 'mapping' %}<a href="{{ url_for('reconciliation.mapping', batch_id=b.id) }}">Continue mapping<span class="visually-hidden"> {{ b.filename }}</span></a>{% else %}<a href="{{ url_for('reconciliation.review', batch_id=b.id) }}">View reconciliation<span class="visually-hidden"> {{ b.filename }}</span></a>{% endif %}</td>
     </tr>{% endfor %}</tbody>

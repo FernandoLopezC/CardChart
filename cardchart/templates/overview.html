@@ -8,7 +8,7 @@
 <li class="rank-item">
 <span class="rank-num">{{ index }}</span>
 <span class="card-art rank-thumb">{% if mover.card.image_url %}<img src="{{ mover.card.image_url }}" alt="" loading="lazy">{% endif %}</span>
-<span class="rank-main"><a class="rank-label" href="{{ url_for('main.card_detail', card_id=mover.card.id) }}">{{ ui.keep_hyphens(mover.card.name) }}</a><span class="rank-meta">{{ mover.identity }}</span></span>
+<span class="rank-main"><a class="rank-label" href="{{ url_for('main.card_detail', card_id=mover.card.id) }}">{{ ui.keep_hyphens(mover.card.name) }}</a><span class="rank-meta">{{ ui.sep_list(mover.identity.split(' · ')) }}</span></span>
 <span class="rank-value">{{ ui.delta(mover.change_gbp) }}{% if mover.percent is not none %}<small>{{ mover.percent|signed_percent }}</small>{% endif %}</span>
 </li>
 {%- endmacro %}
@@ -58,9 +58,9 @@
 <section class="hero-value home-hero" aria-labelledby="home-title">
   <div class="home-hero-main">
     <h1 class="hero-value-label" id="home-title">Collection guide value</h1>
-    <p class="hero-value-amount{% if portfolio.gbp is none %} is-unavailable{% endif %}">{% if portfolio.gbp is not none %}{{ ui.gbp(portfolio.gbp) }}{% else %}Unavailable{% endif %}</p>
+    <p class="hero-value-amount{% if portfolio.gbp is none %} is-unavailable{% endif %}">{% if portfolio.gbp is not none %}{{ ui.gbp(portfolio.gbp) }}{% else %}Value unavailable{% endif %}</p>
     {{ charts.period_delta(period) }}
-    <p class="hero-value-meta"><span class="nowrap">{{ portfolio.quantity }} cards</span><span aria-hidden="true">·</span><span class="nowrap">{{ portfolio.priced_count }} of {{ portfolio.inventory_count }} lines priced</span>{% if partial %} {{ ui.badge('Partial estimate', 'warn', 'warning') }}{% endif %}</p>
+    <p class="hero-value-meta">{{ ui.sep_list([portfolio.quantity ~ ' cards', portfolio.priced_count ~ ' of ' ~ portfolio.inventory_count ~ ' lines priced']) }}{% if partial %}{{ ui.badge('Partial estimate', 'warn', 'warning') }}{% endif %}</p>
   </div>
   <div class="home-hero-side">
     {{ ui.trust_line(guide_metadata, rate_info) }}
@@ -82,7 +82,7 @@
     <a class="stat" href="{{ url_for('main.inventory') }}">
       <p class="stat-label">Cards held{{ ui.icon('chevron-right') }}</p>
       <p class="stat-value">{{ portfolio.quantity }} <span class="stat-unit">cards</span></p>
-      <p class="stat-meta">{{ portfolio.inventory_count }} lines{% if partial %} · {{ portfolio.inventory_count - portfolio.priced_count }} without a guide price{% endif %}</p>
+      <p class="stat-meta">{{ ui.sep_list([portfolio.inventory_count ~ ' lines', (portfolio.inventory_count - portfolio.priced_count) ~ ' without a guide price' if partial else '']) }}</p>
     </a>
     {%- if drop_goals %}
     <a class="stat home-drops" href="{% if drop_goals|length == 1 %}{{ url_for('main.goal_detail', slug=drop_goals[0].goal.slug, filter='drops') }}{% else %}#goals-title{% endif %}">
@@ -143,7 +143,7 @@
     <li class="rank-item">
       <span class="rank-num">{{ loop.index }}</span>
       <span class="card-art rank-thumb">{% if view.card.image_url %}<img src="{{ view.card.image_url }}" alt="" loading="lazy">{% endif %}</span>
-      <span class="rank-main"><a class="rank-label" href="{{ url_for('main.card_detail', card_id=view.card.id) }}">{{ ui.keep_hyphens(view.card.name) }}</a><span class="rank-meta">{{ view.identity }} · ×{{ view.card.quantity }}</span></span>
+      <span class="rank-main"><a class="rank-label" href="{{ url_for('main.card_detail', card_id=view.card.id) }}">{{ ui.keep_hyphens(view.card.name) }}</a><span class="rank-meta">{{ ui.sep_list(view.identity.split(' · ') + ['×' ~ view.card.quantity]) }}</span></span>
       <span class="rank-value"><span>{{ ui.gbp(view.line_gbp) }}</span>{% if view.card.quantity > 1 %}<small>{{ ui.gbp(view.price.gbp) }} each</small>{% endif %}</span>
     </li>
     {%- endfor %}

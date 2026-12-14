@@ -7,6 +7,7 @@
 {%- set source_labels = {'collectr': 'Collectr', 'deckcheck': 'Deckcheck', 'ebay': 'eBay', 'buylist': 'Buylist'} -%}
 <header class="page-header workflow-header">
   <div class="page-header-main">
+    <a class="back-link" href="{{ url_for('reconciliation.index') }}">{{ ui.icon('chevron-left') }}Reconcile</a>
     <ol class="stepper workflow-stepper" aria-label="Reconciliation progress">
       <li class="step is-complete"><span class="step-marker">{{ ui.icon('check') }}</span><span class="step-label">Upload<span class="visually-hidden"> (done)</span></span></li>
       <li class="step" aria-current="step"><span class="step-marker">2</span><span class="step-label">Map columns</span></li>
@@ -15,7 +16,7 @@
     </ol>
     <h1 class="page-title">Map the columns</h1>
     <p class="page-lede">Tell CardChart which column in your file holds each value. Only Quantity is required.</p>
-    <p class="workflow-file">{{ ui.icon('file') }}<span class="workflow-file-name">{{ batch.filename }}</span><span class="workflow-file-meta">{{ source_labels.get(batch.source, batch.source|title) }} · {{ batch.kind|title }} · as of {{ batch.observed_on|shortdate }}{% if batch.reference %} · reference {{ batch.reference }}{% endif %}</span></p>
+    <p class="workflow-file">{{ ui.icon('file') }}<span class="workflow-file-name">{{ batch.filename }}</span><span class="workflow-file-meta dot-facts"><span class="dot-list"><span class="dot-item">{{ source_labels.get(batch.source, batch.source|title) }}</span><span class="dot-item">{{ batch.kind|title }}</span><span class="dot-item nowrap">as of {{ batch.observed_on|shortdate }}</span>{% if batch.reference %}<span class="dot-item">reference {{ batch.reference }}</span>{% endif %}</span></span></p>
   </div>
 </header>
 

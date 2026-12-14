@@ -5,12 +5,12 @@
 
 {#- "LTR · #246 · Mythic": the printing identity shown on tiles, rows and the inspector. -#}
 {% macro identity(card) -%}
-{{ card.set_code|upper }} · #{{ card.collector_number }} · {{ card.rarity|capitalize }}
+{{ ui.sep_list([card.set_code|upper, '#' ~ card.collector_number, card.rarity|capitalize]) }}
 {%- endmacro %}
 
 {% macro since_added(movement, card) -%}
 {%- if movement %}
-<p class="since-added">{{ ui.delta(movement.change_gbp, movement.percent) }}<span class="since-added-label">since added{% if movement.quantity < card.quantity %} · {{ movement.quantity }} of {{ card.quantity }} copies{% endif %}</span></p>
+<p class="since-added">{{ ui.delta(movement.change_gbp, movement.percent) }}<span class="since-added-label">{{ ui.sep_list(['since added', movement.quantity ~ ' of ' ~ card.quantity ~ ' copies' if movement.quantity < card.quantity else '']) }}</span></p>
 {%- endif %}
 {%- endmacro %}
 
@@ -37,10 +37,10 @@
     </div>
     <div class="inspector-section">
       <p class="inspector-label">Line value, {{ card.quantity }} {{ 'copy' if card.quantity == 1 else 'copies' }}</p>
-      <p class="inspector-price{% if view.line_gbp is none %} is-unavailable{% endif %}">{% if view.line_gbp is not none %}{{ ui.gbp(view.line_gbp) }}{% else %}Unavailable{% endif %}</p>
+      <p class="inspector-price{% if view.line_gbp is none %} is-unavailable{% endif %}">{% if view.line_gbp is not none %}{{ ui.gbp(view.line_gbp) }}{% else %}No guide price{% endif %}</p>
       {%- if view.line_gbp is none %}<p class="inspector-why">Scryfall lists no guide price for this exact printing and finish.</p>{% endif %}
       <dl class="facts">
-        <dt>Exact printing guide, each</dt><dd>{% if view.price.gbp is not none %}{{ ui.gbp(view.price.gbp) }}{% if view.price.eur is not none %} <span class="facts-sub nowrap">({{ view.price.eur|money('€') }})</span>{% endif %}{% else %}<span class="text-3">Unavailable</span>{% endif %}</dd>
+        <dt>Exact printing guide, each</dt><dd>{% if view.price.gbp is not none %}{{ ui.gbp(view.price.gbp) }}{% if view.price.eur is not none %} <span class="facts-sub nowrap">({{ view.price.eur|money('€') }})</span>{% endif %}{% else %}<span class="text-3">No guide price</span>{% endif %}</dd>
         <dt>Since added</dt><dd>{% if view.movement %}{{ ui.delta(view.movement.change_gbp, view.movement.percent) }}{% else %}<span class="facts-sub">Not enough price history yet</span>{% endif %}</dd>
         {%- if view.movement %}
         <dt>Starting guide, for {{ view.movement.quantity }} {{ 'copy' if view.movement.quantity == 1 else 'copies' }}</dt><dd>{{ ui.gbp(view.movement.baseline_gbp) }} <span class="facts-sub nowrap">from {{ view.movement.baseline_from|shortdate }}</span></dd>
@@ -80,7 +80,7 @@
   <span class="collection-summary-value">{% if inventory_total is not none %}{{ ui.gbp(inventory_total) }}{% else %}Value unavailable{% endif %}</span>
   <span class="collection-summary-scope">whole collection</span>
   <span class="summary-break" aria-hidden="true"></span>
-  <span class="collection-summary-counts"><span class="nowrap">{{ inventory_count }} {{ 'line' if inventory_count == 1 else 'lines' }}</span><span aria-hidden="true">·</span><span class="nowrap">{{ inventory_quantity }} {{ 'card' if inventory_quantity == 1 else 'cards' }}</span></span>
+  {{ ui.sep_list([inventory_count ~ (' line' if inventory_count == 1 else ' lines'), inventory_quantity ~ (' card' if inventory_quantity == 1 else ' cards')], 'collection-summary-counts') }}
   {%- if partial %}{{ ui.badge('Partial estimate', 'warn', 'warning') }}{% endif %}
 </p>
 
@@ -106,7 +106,7 @@
 </form>
 
 <details class="filter-panel" id="collection-filters" data-collapse-on-phone open>
-  <summary class="btn btn-secondary filter-toggle">{{ ui.icon('filter') }}<span>Filters</span>{% if active_filters %}<span class="filter-count" aria-label="{{ active_filters|length }} active">{{ active_filters|length }}</span>{% endif %}{{ ui.icon('chevron-down', cls='filter-toggle-chevron') }}</summary>
+  <summary class="btn btn-secondary filter-toggle">{{ ui.icon('filter') }}<span>Filters</span>{#- Counts only the filters inside this panel; the search box sits outside it. -#}{% if filter_count %}<span class="filter-count" aria-label="{{ filter_count }} active">{{ filter_count }}</span>{% endif %}{{ ui.icon('chevron-down', cls='filter-toggle-chevron') }}</summary>
   <div class="filter-body">
     <div class="filter-group" role="group" aria-labelledby="filter-finish">
       <span class="filter-label" id="filter-finish">Finish</span>
@@ -161,8 +161,8 @@
 <div class="results-line collection-results">
   {%- if filtered %}
   <p>
-    <strong>{{ matching_total.line_count }} matching {{ 'line' if matching_total.line_count == 1 else 'lines' }}</strong><span aria-hidden="true">·</span><span class="nowrap">{{ matching_total.quantity }} {{ 'card' if matching_total.quantity == 1 else 'cards' }}</span>
-    {%- if matching_total.line_count %}<span aria-hidden="true">·</span><span class="nowrap">{% if matching_total.gbp is not none %}{{ ui.gbp(matching_total.gbp) }} matching value{% else %}Matching value unavailable{% endif %}</span>{% endif %}
+    {%- set matching_value %}{% if matching_total.gbp is not none %}{{ ui.gbp(matching_total.gbp) }} matching value{% else %}Matching value unavailable{% endif %}{% endset %}
+    {{ ui.sep_list(['<strong>'|safe ~ matching_total.line_count ~ (' matching line' if matching_total.line_count == 1 else ' matching lines') ~ '</strong>'|safe, matching_total.quantity ~ (' card' if matching_total.quantity == 1 else ' cards'), matching_value if matching_total.line_count else '']) }}
   </p>
   {%- if matching_total.unpriced_count and matching_total.gbp is not none %}
   <p class="results-note">{{ ui.icon('info') }}{{ matching_total.unpriced_count }} unpriced {{ 'line is' if matching_total.unpriced_count == 1 else 'lines are' }} not counted</p>
@@ -190,9 +190,10 @@
     <span class="row-inline"><span class="visually-hidden">, </span>{{ finish_badge(card) }}<span class="tile-qty">×{{ card.quantity }}</span></span>
     <span class="card-row-finish">{{ finish_badge(card) }}</span>
     <span class="card-row-qty num">×{{ card.quantity }}</span>
-    <span class="card-row-unit num">{% if view.price.gbp is not none %}{{ ui.gbp(view.price.gbp) }}{% else %}<span class="text-3">Unavailable</span>{% endif %}</span>
-    <span class="card-row-value num">{% if view.line_gbp is not none %}{{ ui.gbp(view.line_gbp) }}{% else %}<span class="row-unpriced">Unavailable</span>{% endif %}</span>
-    <span class="card-row-delta">{% if view.movement %}{{ ui.delta(view.movement.change_gbp, view.movement.percent) }}{% else %}<span class="row-none">Not enough history</span>{% endif %}</span>
+    <span class="card-row-unit num">{% if view.price.gbp is not none %}{{ ui.gbp(view.price.gbp) }}{% else %}<span class="text-3">No guide price</span>{% endif %}</span>
+    {#- row-label names the figure: visible on phones (no column heads there), for screen readers elsewhere. -#}
+    <span class="card-row-value num"><span class="row-label">Line value{% if card.quantity > 1 %}, {{ card.quantity }} copies{% endif %}</span>{% if view.line_gbp is not none %}<span>{{ ui.gbp(view.line_gbp) }}</span>{% if card.quantity > 1 and view.price.gbp is not none %}<small class="row-each">{{ ui.gbp(view.price.gbp) }} each</small>{% endif %}{% else %}<span class="row-unpriced">No guide price</span>{% endif %}</span>
+    <span class="card-row-delta"><span class="row-label">Since added</span>{% if view.movement %}{{ ui.delta(view.movement.change_gbp, view.movement.percent) }}{% else %}<span class="row-none">Not enough history</span>{% endif %}</span>
   </article>
   {%- endfor %}
 </div>
@@ -214,7 +215,7 @@
       {%- if view.line_gbp is not none %}
       <p class="card-tile-price"><span>{{ ui.gbp(view.line_gbp) }}</span>{% if card.quantity > 1 %}<span class="card-tile-sub">{{ ui.gbp(view.price.gbp) }} each</span>{% endif %}</p>
       {%- else %}
-      <p class="card-tile-price is-unavailable">Guide price unavailable</p>
+      <p class="card-tile-price is-unavailable">No guide price</p>
       {%- endif %}
       {{ since_added(view.movement, card) }}
     </div>

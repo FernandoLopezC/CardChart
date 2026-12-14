@@ -17,9 +17,14 @@
 .chart-readout-date { color: var(--text-2); font-size: var(--fs-14); font-weight: var(--fw-semibold); }
 .chart-readout-value { color: var(--text); font-size: var(--fs-22); font-weight: var(--fw-semibold); line-height: var(--lh-heading); }
 .chart-readout-meta { color: var(--text-2); font-size: var(--fs-14); }
-.chart-readout-change { font-size: var(--fs-14); font-weight: var(--fw-semibold); }
+/* The inspected change carries the same up, down or flat icon as ui.delta. */
+.chart-readout-change { display: inline-flex; align-items: center; gap: 0.25em; font-size: var(--fs-14); font-weight: var(--fw-semibold); }
+.chart-readout-change .delta-icon { display: inline-flex; }
+.chart-readout-change .delta-icon[hidden] { display: none; }
+.chart-readout-change .icon { width: 1.1em; height: 1.1em; }
 .chart-readout-value:empty,
-.chart-readout-change:empty { display: none; }
+.chart-readout-change:empty,
+.chart-readout-change:has(> [data-readout-change]:empty) { display: none; }
 /* At rest only the range shows; the value and change appear while a point is inspected. */
 [data-readout-state="rest"] .chart-readout-date { color: var(--text); font-size: var(--fs-16); }
 [data-readout-state="rest"] .chart-readout-meta { color: var(--text-3); }
@@ -53,7 +58,10 @@
 .chart-dates-mid > span { position: absolute; top: 0; left: var(--x); transform: translateX(-50%); }
 .chart-tick { stroke: var(--border-strong); }
 .chart-ranges[hidden] { display: none; }
-.chart-ranges .segmented-option { min-width: var(--tap); }
+/* Each range option is one tap target wide; with enlarged text the four options share the row
+   (their side padding and width shrink) instead of passing the page edge. */
+.chart-ranges { max-width: 100%; }
+.chart-ranges .segmented-option { flex: 0 1 auto; min-width: min(var(--tap), 21vw); padding-inline: min(14px, 3vw); }
 /* Keyboard focus rings the whole chart (axis, plot and dates), clear of the date labels. */
 .history-chart svg:focus-visible { outline: none; }
 .chart-body { border-radius: var(--r-sm); }

@@ -39,16 +39,13 @@
 .goal-progress-strong { color: var(--text); font-weight: var(--fw-semibold); }
 
 .goal-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.goal-notes {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: 0 var(--s-6);
-  margin: var(--s-4) 0 var(--s-6);
-}
-/* Each disclosure keeps its own top and bottom border, so side-by-side panels line up. */
-.goal-notes > .details + .details { border-top: 1px solid var(--border); }
+.goal-notes { margin: var(--s-4) 0 var(--s-6); }
+.goal-notes .details-body { max-width: 72ch; }
+.goal-notes-title { margin-top: var(--s-1); color: var(--text); font-size: var(--fs-14); font-weight: var(--fw-semibold); }
 .goal-stats .stat-meta { flex-wrap: wrap; }
+.goal-stats .badge { white-space: normal; }
+
+.goal-progress-figure .dot-facts { flex: 1 1 12rem; }
 .goal-drop-value { display: inline-flex; align-items: center; gap: 0.25em; }
 .goal-drop-value .icon { width: 0.8em; height: 0.8em; color: var(--text-2); }
 
@@ -57,7 +54,8 @@
 .goal-toolbar > .goal-page-info { margin-top: 0; }
 .goal-page-info { margin-bottom: 0; color: var(--text-2); font-size: var(--fs-14); }
 .goal-chips .chip { gap: var(--s-2); white-space: nowrap; }
-.goal-highlight-note .icon { width: 1.125em; height: 1.125em; color: var(--accent); }
+.goal-highlight-note { display: flex; align-items: flex-start; gap: var(--s-2); margin: 0 0 var(--s-3); color: var(--text-2); font-size: var(--fs-14); }
+.goal-highlight-note .icon { flex: none; width: 1.125em; height: 1.125em; margin-top: 0.15em; color: var(--accent); }
 
 /* Cards view tile extras. */
 .goal-cards .card-tile-name { font-size: var(--fs-16); }
@@ -72,17 +70,24 @@
   font-weight: var(--fw-semibold);
 }
 /* A price drop is neutral text with a trending-down icon (R2). */
-.goal-drop-flag .icon { width: 1.15em; height: 1.15em; color: var(--text-2); }
+.goal-drop-flag .icon { flex: none; width: 1.15em; height: 1.15em; color: var(--text-2); }
 .goal-cards .tile-holding { display: flex; flex-wrap: wrap; gap: 4px; }
 
 /* Binder: page frame beside a compact page summary with the page controls.
    The page is capped so a full 3x3 page fits on a 1440 screen with art about 180px wide. */
 .goal-binder {
-  grid-template-columns: minmax(0, 640px) minmax(280px, 320px);
+  grid-template-columns: minmax(0, 640px) minmax(280px, 1fr);
   align-items: start;
   gap: var(--s-6) var(--s-8);
 }
-.goal-binder .binder-page { gap: var(--s-3); padding: var(--s-3); }
+/* Three pockets per row; with enlarged text a pocket keeps a rem-based minimum and the page drops to fewer columns. */
+.goal-binder .binder-page {
+  grid-template-columns: repeat(auto-fit, minmax(max(6.5rem, calc((100% - 2 * var(--s-3)) / 3)), 1fr));
+  gap: var(--s-3);
+  padding: var(--s-3);
+}
+.pocket .badge-row { flex-wrap: wrap; }
+.pocket .badge { white-space: normal; }
 /* Pockets stretch to the row height; the price and badges sit at the bottom so they line up across a row. */
 .goal-binder .pocket { display: flex; flex-direction: column; }
 .pocket-foot {
@@ -95,11 +100,13 @@
 }
 .pocket-price { color: var(--text); font-size: var(--fs-13); font-weight: var(--fw-semibold); white-space: nowrap; }
 .pocket-price.is-unavailable { color: var(--text-3); font-weight: var(--fw-regular); white-space: normal; }
-/* Filtered states: matches get a solid teal edge; other pockets stay readable at half opacity. */
+/* Filtered states: matches get a solid teal edge. Pockets outside the filter fade as a whole, so
+   an owned pocket outside the filter does not look like missing (dimmed) art. */
 .pocket.is-match { border-style: solid; }
 .pocket.is-filtered-out .card-art > img,
-.pocket.is-filtered-out .card-art-placeholder { opacity: 0.5; }
-.pocket.is-filtered-out .pocket-name { color: var(--text-2); }
+.pocket.is-filtered-out .card-art-placeholder { opacity: 1; }
+.pocket.is-filtered-out { opacity: 0.55; }
+.pocket.is-filtered-out .pocket-name { color: var(--text); }
 .binder-aside {
   position: sticky;
   top: var(--s-6);
@@ -130,12 +137,16 @@
   /* The side panel is narrow: each step takes its own full-width row above the numbers. */
   .binder-aside .binder-pager { grid-template-columns: minmax(0, 1fr); grid-template-areas: "prev" "next" "pages"; }
   .binder-aside .binder-pager > .page-list { justify-content: flex-start; }
+  /* Both steps align to the same edge in the narrow side panel. */
+  .binder-aside .binder-step { justify-content: flex-start; }
 }
 
 /* Inspector content for goal cards. */
 .goal-printings { display: grid; gap: var(--s-2); }
 .goal-printings > li { display: grid; gap: 2px; }
 .goal-printing-name { color: var(--text); font-weight: var(--fw-semibold); }
+.inspector-identity { color: var(--text-2); font-size: var(--fs-14); }
+.inspector-facts .badge { white-space: normal; }
 .goal-printing-review { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--s-2); margin-top: 2px; font-size: var(--fs-13); }
 .goal-price-drop .notice-title { margin-bottom: 2px; }
 /* The save consequence uses the same info icon as the edit page. */
@@ -171,8 +182,10 @@
     white-space: normal;
     font-size: var(--fs-14);
   }
-  .goal-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; width: 100%; }
-  .goal-actions .refresh-form { display: grid; }
+  /* The actions share a row when they fit and stack (export first, full width) when text is enlarged. */
+  .goal-actions { display: flex; flex-wrap: wrap; align-items: stretch; width: 100%; }
+  .goal-actions .goal-export { flex: 1 1 12rem; min-width: 0; }
+  .goal-actions .refresh-form { display: grid; flex: 1 0 auto; }
   .goal-actions .refresh-form .btn { padding-inline: var(--s-3); font-size: var(--fs-14); }
   .goal-export { justify-content: flex-start; min-height: 52px; padding: var(--s-1) var(--s-3); }
   .goal-export-text { display: grid; gap: 0; }
@@ -181,8 +194,8 @@
   .goal-progress-figure strong { font-size: var(--fs-28); }
   .goal-progress-figure { font-size: var(--fs-14); }
 
-  /* Two value stats side by side; the price-drop stat takes the full row so badges never overflow. */
-  .goal-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }
+  /* Two value stats side by side and the price-drop stat on its own row; with enlarged text each stat takes a full row. */
+  .goal-stats { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: var(--s-2); }
   .goal-stats > :nth-child(3) { grid-column: 1 / -1; }
   .goal-stats .stat { padding: var(--s-2) var(--s-3); gap: 2px; }
   .goal-stats .stat-label { font-size: var(--fs-13); }
@@ -190,17 +203,18 @@
   .goal-stats .stat-meta { font-size: var(--fs-12); }
   .goal-stats a.stat .stat-label .icon { width: 14px; height: 14px; }
 
-  .goal-notes { gap: 0 var(--s-4); margin: var(--s-2) 0 var(--s-4); }
+  .goal-notes { margin: var(--s-2) 0 var(--s-4); }
   .goal-notes > .details > summary { font-size: var(--fs-14); }
-  .goal-notes > .details[open] { grid-column: 1 / -1; }
-  .goal-notes > .details[open] + .details[open] { border-top: 0; }
 
   .goal-toolbar { gap: var(--s-2); }
   .goal-toolbar > .segmented { flex: none; }
   .goal-page-info { order: 1; margin-left: auto; font-size: var(--fs-13); text-align: right; }
   .goal-chips { order: 2; gap: 6px; width: 100%; }
-  .goal-chips .chip { padding: 0 var(--s-3); }
+  .goal-chips .chip { justify-content: center; min-width: var(--tap); padding: 0 var(--s-3); }
 
+  /* Two tiles per row on phones; with enlarged text a tile keeps a rem-based minimum and the grid drops to one column. */
+  .goal-cards.card-grid { grid-template-columns: repeat(auto-fit, minmax(max(9.5rem, calc((100% - var(--s-4)) / 2)), 1fr)); }
+  .goal-cards .card-tile-name { overflow-wrap: break-word; }
   .goal-cards .card-tile-price { font-size: var(--fs-16); }
   .goal-binder .binder-page { gap: 6px; padding: 6px; }
   .pocket-foot { flex-direction: column; align-items: flex-start; }
@@ -209,10 +223,11 @@
   .binder-aside-title { font-size: var(--fs-18); }
 }
 
-/* After a quick-save the route returns to #card-<id>: mark the card that changed. */
-.goal-pocket:target { outline: 2px solid var(--accent); outline-offset: 6px; border-radius: var(--r-md); }
-.pocket:target { outline-offset: 3px; }
-@media (max-width: 720px) {
-  /* Keep the ring inside the page gutter on phones. */
-  .goal-pocket:target, .pocket:target { outline-offset: 0; }
-}
+/* After a quick-save the route returns to #card-<id>: mark the card that changed. The tile gets
+   padding inside the ring so the ring clears the name and price, and stays inside the page gutter. */
+.goal-pocket:target { outline: 2px solid var(--accent); border-radius: var(--r-md); }
+.card-tile.goal-pocket:target { outline-offset: 0; padding: var(--s-2); margin: calc(-1 * var(--s-2)); }
+.pocket:target { outline-offset: -1px; }
+
+/* A control scrolled into view above the inspector footer keeps some space below it. */
+.inspector-form :is(select, input) { scroll-margin-block: var(--s-4); }

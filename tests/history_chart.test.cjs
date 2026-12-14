@@ -12,10 +12,13 @@ class Element {
   setAttribute(key, value) { this.attrs[key] = String(value); }
   append(child) { this.children.push(child); }
   replaceChildren() { this.children = []; }
-  getBoundingClientRect() { return {left: 100, width: 400, height: 200}; }
+  // Text labels measure by their length, so date-label fitting can be tested (charWidth: px per character).
+  getBoundingClientRect() { return {left: 100, width: this.textContent.length * Element.charWidth, height: 20}; }
 }
+Element.charWidth = 7;
 
-function mount(points, {ranges = false, subject, table = false, width = 400} = {}) {
+function mount(points, {ranges = false, subject, table = false, width = 400, charWidth = 7} = {}) {
+  Element.charWidth = charWidth;
   const parts = {};
   for (const name of ['svg', 'lines', 'grid', 'cursor', 'marker', 'axis', 'status', 'value', 'date', 'meta', 'change', 'first', 'last', 'mids', 'count', 'toggle']) parts[name] = new Element();
   parts.svg.getBoundingClientRect = () => ({left: 100, width, height: 200});
@@ -26,16 +29,21 @@ function mount(points, {ranges = false, subject, table = false, width = 400} = {
   const switcher = new Element();
   switcher.querySelectorAll = () => buttons;
   const icons = ['up', 'down', 'flat'].map(dir => new Element({dir}));
+  // The readout change box holds the same three direction icons as ui.delta.
+  const changeIcons = ['up', 'down', 'flat'].map(dir => new Element({dir}));
+  const changeBox = new Element();
+  changeBox.querySelectorAll = () => changeIcons;
   const hero = new Element();
   const heroParts = {'[data-period-delta]': new Element(), '[data-period-amount]': new Element(), '[data-period-percent]': new Element(), '[data-period-since]': new Element()};
   hero.querySelector = selector => heroParts[selector];
   hero.querySelectorAll = () => icons;
   const map = {
-    'svg': parts.svg, '.chart-lines': parts.lines, '.chart-grid': parts.grid, '.chart-cursor': parts.cursor, '.chart-marker': parts.marker,
+    'svg[role="img"]': parts.svg, '.chart-lines': parts.lines, '.chart-grid': parts.grid, '.chart-cursor': parts.cursor, '.chart-marker': parts.marker,
     '[data-chart-axis]': parts.axis, '[data-chart-status]': parts.status, '[data-readout-value]': parts.value, '[data-readout-date]': parts.date,
     '[data-readout-meta]': parts.meta, '[data-readout-change]': parts.change, '[data-chart-first]': parts.first, '[data-chart-last]': parts.last,
     '[data-chart-ranges]': ranges ? switcher : null,
     '[data-chart-mid]': parts.mids,
+    '[data-readout-change-box]': changeBox,
     '[data-snapshot-rows]': table ? tbody : null,
     '[data-snapshot-count]': table ? parts.count : null,
     '[data-snapshot-toggle]': table ? parts.toggle : null,
@@ -51,7 +59,7 @@ function mount(points, {ranges = false, subject, table = false, width = 400} = {
   runInNewContext(source, {document, setTimeout: fn => { timers.push(fn); return timers.length; }, clearTimeout: id => { timers[id - 1] = null; }});
   const key = name => { let prevented = false; parts.svg.listeners.keydown({key: name, preventDefault() { prevented = true; }}); assert.equal(prevented, true); };
   const flush = () => { timers.splice(0).forEach(fn => fn && fn()); };
-  return {...parts, rows, buttons, switcher, hero, heroParts, icons, key, flush, timers};
+  return {...parts, rows, buttons, switcher, hero, heroParts, icons, changeBox, changeIcons, key, flush, timers};
 }
 
 const point = (observed_at, gbp, extra = {}) => ({observed_at, gbp, priced_count: 2, inventory_count: 2, quantity: 2, ...extra});
@@ -66,7 +74,7 @@ test('history uses dates, keeps unavailable gaps, and supports pointer and keybo
   chart.key('ArrowLeft');
   assert.equal(chart.value.textContent, '≈ £10.00');
   assert.equal(chart.date.textContent, '1 Jan 2026');
-  assert.equal(chart.meta.textContent, '1 of 2 lines priced · 2 cards');
+  assert.equal(chart.meta.textContent, '1 of 2 lines priced, 2 cards');
   assert.equal(chart.change.textContent, 'Start of range');
   chart.key('End');
   assert.equal(chart.date.textContent, '11 Jan 2026');
@@ -88,13 +96,15 @@ test('readout rests on the range, then shows the inspected point with formatted 
   assert.equal(chart.value.textContent, '');
   assert.equal(chart.change.textContent, '');
   assert.equal(chart.date.textContent, '12 Aug 2026 – 10 Dec 2026');
-  assert.equal(chart.meta.textContent, '3 snapshots · Hover, tap or use the arrow keys to inspect one');
+  assert.equal(chart.meta.textContent, '3 snapshots. Hover, tap or use the arrow keys to inspect one.');
+  assert.deepEqual(chart.changeIcons.map(icon => icon.hidden), [true, true, true], 'no direction icon at rest');
   chart.key('End');
   assert.equal(chart.value.textContent, '≈ £4,693.17');
   assert.equal(chart.date.textContent, '10 Dec 2026');
-  assert.equal(chart.meta.textContent, '2 of 2 lines priced · 4 cards · 0 added, 1 removed since previous snapshot');
+  assert.equal(chart.meta.textContent, '2 of 2 lines priced, 4 cards, 0 added, 1 removed since previous snapshot');
   assert.equal(chart.change.textContent, '+£821.84 (+21.2%) since 12 Aug 2026');
-  assert.equal(chart.change.className, 'chart-readout-change text-up');
+  assert.equal(chart.changeBox.className, 'chart-readout-change text-up');
+  assert.deepEqual(chart.changeIcons.map(icon => icon.hidden), [false, true, true], 'the up icon, as ui.delta shows');
   assert.equal(chart.first.textContent, '12 Aug 2026');
   assert.equal(chart.last.textContent, '10 Dec 2026');
   // The hero shows the same period change as the range's last point.
@@ -116,7 +126,8 @@ test('falling values use a true minus sign everywhere', () => {
   chart.key('End');
   assert.equal(chart.value.textContent, '≈ £1,000.00');
   assert.equal(chart.change.textContent, `${MINUS}£234.50 (${MINUS}19.0%) since 1 Jan 2026`);
-  assert.equal(chart.change.className, 'chart-readout-change text-down');
+  assert.equal(chart.changeBox.className, 'chart-readout-change text-down');
+  assert.deepEqual(chart.changeIcons.map(icon => icon.hidden), [true, false, true], 'the down icon');
   assert.equal(chart.heroParts['[data-period-amount]'].textContent, `${MINUS}£234.50`);
   assert.equal(chart.heroParts['[data-period-delta]'].className, 'delta delta-down');
   assert.deepEqual(chart.icons.map(icon => icon.hidden), [true, false, true]);
@@ -179,7 +190,7 @@ test('card subject reads one card\'s unit guide value and copies held, never col
   assert.equal(chart.meta.textContent, '2 copies held');
   assert.equal(chart.change.textContent, '+£746.86 (+35.4%) since 12 Aug 2026');
   chart.key('ArrowLeft');
-  assert.equal(chart.value.textContent, 'Guide price unavailable');
+  assert.equal(chart.value.textContent, 'No guide price');
   chart.key('Home');
   assert.equal(chart.meta.textContent, '1 copy held');
   assert.doesNotMatch(chart.meta.textContent, /lines priced/);
@@ -239,4 +250,25 @@ test('snapshot table shows the latest ten rows, expands in place and follows the
   assert.equal(shown(), 19, 'expanding shows every row in the range');
   assert.equal(chart.toggle.hidden, true);
   assert.equal(chart.rows.slice(19).every(row => row.hidden), true, 'rows before the range stay hidden');
+});
+
+test('date labels never collide: intermediate dates drop first, then the end dates shorten', () => {
+  const points = [point('2026-08-12T07:30:00+00:00', '10.00'), point('2026-10-11T07:30:00+00:00', '11.00'), point('2026-12-10T07:30:00+00:00', '12.00')];
+  // Enlarged text (20px per character): three intermediate dates would overlap at 900px, one fits.
+  const large = mount(points, {width: 900, charWidth: 20});
+  assert.equal(large.mids.children.length, 1);
+  assert.equal(large.first.textContent, '12 Aug 2026');
+  // A phone at 200% text: no intermediate date fits and the full end dates would touch, so they shorten.
+  const phone = mount(points, {width: 342, charWidth: 16});
+  assert.equal(phone.mids.children.length, 0);
+  assert.equal(phone.first.textContent, '12 Aug');
+  assert.equal(phone.last.textContent, '10 Dec');
+  // Across a year boundary the short form keeps the year.
+  const years = mount([point('2025-11-02T07:30:00+00:00', '10.00'), point('2026-02-01T07:30:00+00:00', '12.00')], {width: 300, charWidth: 16});
+  assert.equal(years.first.textContent, 'Nov 2025');
+  assert.equal(years.last.textContent, 'Feb 2026');
+  // Normal text keeps the full dates and an intermediate date.
+  const normal = mount(points, {width: 342});
+  assert.equal(normal.last.textContent, '10 Dec 2026');
+  assert.equal(normal.mids.children.length, 1);
 });

@@ -57,6 +57,13 @@
 {%- endfor -%}
 {%- endmacro %}
 
+{#- Separated facts with no separator at a line start or end (see .sep-list in styles.css).
+    items: strings or markup; empty items are left out. wrap: names of items that may wrap inside
+    (long names); other items never break. -#}
+{% macro sep_list(items, cls='', wrap=()) -%}
+<span class="sep-list{% if cls %} {{ cls }}{% endif %}">{% for item in items if item %}<span class="sep-item{% if loop.index0 in wrap %} sep-wrap{% endif %}">{{ item }}</span>{% endfor %}</span>
+{%- endmacro %}
+
 {#- Status pill. tone: neutral | accent | up | down | warn | danger. -#}
 {% macro badge(text, tone='neutral', icon_name=None) -%}
 <span class="badge badge-{{ tone }}">{% if icon_name %}{{ icon(icon_name) }}{% endif %}{{ text }}</span>
@@ -64,8 +71,10 @@
 
 {#- A GBP amount derived from guide prices: always an estimate, so always "≈". The one place
     that rule lives. Signed changes (delta), axis ticks, percentages and EUR source prices do not use it.
-    None is shown as the unavailable text, never as zero. -#}
-{% macro gbp(amount, unavailable='Unavailable') -%}
+    None is shown as the unavailable text, never as zero. The default names a card or version with no
+    guide price ("No guide price", the one term for that everywhere); a total that cannot be computed
+    passes unavailable='Value unavailable'. -#}
+{% macro gbp(amount, unavailable='No guide price') -%}
 {%- if amount is none -%}{{ unavailable }}{%- else -%}<span class="gbp">≈ {{ amount|money }}</span>{%- endif -%}
 {%- endmacro %}
 
@@ -75,7 +84,7 @@
 {%- if direction is none -%}
 <span class="delta delta-none{% if cls %} {{ cls }}{% endif %}">{{ icon('minus') }}<span class="delta-amount">{{ unavailable }}</span></span>
 {%- else -%}
-<span class="delta delta-{{ direction }}{% if cls %} {{ cls }}{% endif %}">{{ icon('arrow-up' if direction == 'up' else 'arrow-down' if direction == 'down' else 'minus') }}<span class="delta-amount">{{ amount|signed_money }}</span>{% if percent is not none and percent|trend is not none %}<span class="delta-percent">{{ percent|signed_percent }}</span>{% endif %}</span>
+<span class="delta delta-{{ direction }}{% if cls %} {{ cls }}{% endif %}">{{ icon('arrow-up' if direction == 'up' else 'arrow-down' if direction == 'down' else 'minus') }}<span class="delta-values"><span class="delta-amount">{{ amount|signed_money }}</span>{% if percent is not none and percent|trend is not none %}<span class="delta-percent">{{ percent|signed_percent }}</span>{% endif %}</span></span>
 {%- endif -%}
 {%- endmacro %}
 

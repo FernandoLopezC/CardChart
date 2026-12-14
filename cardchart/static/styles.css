@@ -126,7 +126,8 @@
 @media (min-width: 1100px) {
   :root { --gutter: 40px; }
 }
-@media (max-width: 720px) {
+/* Phone shell (below 900px): touch-sized controls, 44px. */
+@media (max-width: 899px) {
   :root {
     --control-h: 2.75rem;
     --control-h-sm: 2.75rem;
@@ -294,11 +295,12 @@ p, li, dd, figcaption, .field-hint { text-wrap: pretty; }
   display: grid;
   gap: var(--s-2);
   min-width: 0;
-  flex: 1 1 420px;
+  /* Small basis, so a short title and its actions share one row whenever they fit. */
+  flex: 1 1 16rem;
 }
 .page-title { font-size: var(--fs-28); }
-/* Ledes are short: balanced lines, never one or two words left alone on the last line. */
-.page-lede { max-width: 68ch; color: var(--text-2); font-size: var(--fs-16); text-wrap: balance; }
+/* Ledes run to about 60 characters a line (not balanced into two short lines), with no lone last word. */
+.page-lede { max-width: 60ch; color: var(--text-2); font-size: var(--fs-16); text-wrap: pretty; }
 .page-actions {
   display: flex;
   flex-wrap: wrap;
@@ -682,12 +684,20 @@ p, li, dd, figcaption, .field-hint { text-wrap: pretty; }
 
 /* Sticky action footer for long forms and every step of a multi-step flow that scrolls:
    <div class="action-bar"><p class="action-bar-status">…one line…</p><div class="action-bar-actions">buttons</div></div>
-   Opaque, so nothing shows through; on the phone shell it sits directly above the bottom navigation. */
+   Opaque, so nothing shows through; on the phone shell it sits directly above the bottom navigation.
+   The status never wraps inside itself. When the status and the actions do not fit on one row, the bar
+   wraps: status on the first row, actions on the second row at full width (the status's large grow
+   factor keeps the actions at their own width while both share a row). The strip below the bar is
+   painted with the surface behind the bar (the page, or a panel's surface inside a .panel), so scrolled
+   content never shows between the bar and the screen edge or the bottom navigation. With enlarged text
+   the actions shrink to the bar's width and a button label wraps inside its button. */
 .action-bar {
+  --action-bar-gap: var(--s-3);
   position: sticky;
   z-index: 30;
-  bottom: var(--s-3);
+  bottom: var(--action-bar-gap);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--s-2) var(--s-4);
   margin-top: var(--s-5);
@@ -697,18 +707,44 @@ p, li, dd, figcaption, .field-hint { text-wrap: pretty; }
   background: var(--surface-1);
   box-shadow: 0 -6px 24px rgb(0 0 0 / 0.55);
 }
+.action-bar::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  right: -1px;
+  left: -1px;
+  height: calc(var(--action-bar-gap) + 1px);
+  background: var(--action-bar-backdrop, var(--bg));
+  pointer-events: none;
+}
+.panel { --action-bar-backdrop: var(--surface-1); }
 .action-bar-status {
-  flex: 1 1 auto;
+  flex: 1000 1 auto;
   min-width: 0;
   margin: 0;
   color: var(--text);
   font-size: var(--fs-16);
   line-height: var(--lh-snug);
+  white-space: nowrap;
 }
-.action-bar-actions { display: flex; flex: none; align-items: center; gap: var(--s-2); margin-left: auto; }
-/* Phone shell: the bar sits directly above the bottom navigation. This override must follow the base rule. */
+.action-bar-actions { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s-2); min-width: 0; max-width: 100%; }
+/* On its own row the actions fill the width; each button shares it. */
+.action-bar-actions > :is(.btn, form) { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.action-bar-actions .btn { min-width: 0; max-width: 100%; white-space: normal; }
+/* Phone shell: the bar sits directly on the bottom navigation, with no strip between them.
+   This override must follow the base rule. */
 @media (max-width: 899px) {
-  .action-bar { bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom) + var(--s-2)); }
+  .action-bar {
+    --action-bar-gap: 0px;
+    bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom));
+    margin-bottom: 0;
+    border-bottom-right-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+  .action-bar::after { display: none; }
+  /* Wrapped below the status, every button shares the full row. */
+  .action-bar-actions > :is(.btn, form) { flex: 1 1 auto; }
+  .action-bar-actions > form > .btn { width: 100%; }
 }
 
 /* Fields: labelled control stacks. */
@@ -981,15 +1017,26 @@ legend {
 .badge-danger { border-color: var(--danger-border); background: var(--danger-surface); color: var(--danger); }
 .badge-row { display: flex; flex-wrap: wrap; gap: 6px; }
 
-/* A change keeps its amount and its percentage whole; the percentage moves to the next line when
-   the space is too narrow for both. */
+/* A change keeps its amount and its percentage whole. The arrow stays beside the amount; when the
+   space is too narrow for both, the percentage moves to the next line under the amount (not under
+   the arrow), aligned the same way as the value: left in left-aligned places, right where the value
+   is right-aligned (justify-content: flex-end on .delta carries to .delta-values). */
 .delta {
   display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
   gap: 0 4px;
   color: var(--text-2);
   font-weight: var(--fw-semibold);
+}
+.delta > .icon,
+.delta > .delta-icon { align-self: center; flex: none; }
+.delta-values {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: inherit;
+  gap: 0 4px;
+  min-width: 0;
 }
 .delta-amount,
 .delta-percent { white-space: nowrap; }
@@ -1056,7 +1103,7 @@ legend {
    last tile spans the row, so no tile sits alone at half width. A compact row keeps all tiles in one row. */
 .stat-row {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.25rem), 1fr));
   gap: var(--s-3);
 }
 .stat {
@@ -1106,21 +1153,51 @@ a.stat .stat-label .icon { color: var(--text-3); }
    separator width and clipped, so a separator that would start a wrapped line is
    hidden, and no separator can end a line. */
 .trust-items { flex: 1 1 auto; min-width: 0; overflow: hidden; }
-.trust-list { display: flex; flex-wrap: wrap; align-items: center; row-gap: 4px; margin-left: -1.25em; }
-.trust-item { min-width: 0; }
-.trust-item::before {
+.trust-list { display: flex; flex-wrap: wrap; align-items: baseline; row-gap: 4px; margin-left: -1.25em; }
+/* The same pattern for block-level fact lists (goal and workflow summaries):
+   <div class="dot-facts"><ul class="dot-list"><li class="dot-item">…</li></ul></div> */
+.dot-facts { display: block; min-width: 0; overflow: hidden; }
+.dot-list { display: flex; flex-wrap: wrap; align-items: baseline; margin-left: -1.25em; }
+/* The Stale badge keeps clear space from the date it qualifies. */
+.trust-item .badge { margin-left: var(--s-1); vertical-align: baseline; }
+.trust-item,
+.dot-item { min-width: 0; }
+.trust-item::before,
+.sep-item::before,
+.dot-item::before {
   content: "·" / "";
   display: inline-block;
   width: 1.25em;
   color: var(--border-hover);
   text-align: center;
 }
+/* Separated facts anywhere ("133 cards · 59 of 64 lines priced", "LTR · #246 · Mythic"): the same
+   pattern as the trust line in one element. Each item carries the separator before it; the list is
+   shifted left by one separator width and clips that strip, so a separator that would start a
+   wrapped line is hidden and none can end a line. Items never break inside. Markup:
+   <span class="sep-list"><span class="sep-item">…</span><span class="sep-item">…</span></span> */
+.sep-list {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  row-gap: 2px;
+  max-width: calc(100% + 1.25em);
+  margin-left: -1.25em;
+  clip-path: inset(-0.5em -0.5em -0.5em 1.25em);
+}
+.sep-item { min-width: 0; white-space: nowrap; }
+.sep-item.sep-wrap { white-space: normal; overflow-wrap: anywhere; }
+.sep-item::before { color: inherit; opacity: 0.7; }
+.dot-item::before { color: var(--text-3); }
 
 @media (max-width: 720px) {
-  .hero-value-amount { font-size: var(--fs-40); }
+  /* The headline amount is already display size: with enlarged text it grows only while a whole
+     amount ("≈ £4,693.17") still fits the phone width. */
+  .hero-value-amount { font-size: min(var(--fs-40), 11.5vw); }
   .hero-value-amount.is-unavailable { font-size: var(--fs-28); }
   .hero-value-sm .hero-value-amount { font-size: var(--fs-28); }
-  .stat-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }
+  /* Two tiles per row at normal text size; one when enlarged text needs the width. */
+  .stat-row { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: var(--s-2); }
   .stat-row:not(.stat-row-compact) > :last-child:nth-child(odd) { grid-column: 1 / -1; }
   .stat { padding: var(--s-3); }
   .stat-value { font-size: var(--fs-18); }
@@ -1231,9 +1308,11 @@ a.stat .stat-label .icon { color: var(--text-3); }
   font-size: var(--fs-14);
 }
 
-@media (max-width: 720px) {
+@media (max-width: 899px) {
   .chip { min-height: var(--tap); padding: 0 var(--s-4); }
   .segmented-option { min-height: var(--tap); }
+}
+@media (max-width: 720px) {
   .segmented { padding: 2px; }
   .toolbar { gap: var(--s-2) var(--s-2); }
   .toolbar > .field { flex: 1 1 100%; }
@@ -1287,9 +1366,9 @@ a.card-art:focus-visible { outline-offset: 3px; }
 .card-art.is-dimmed > img { filter: saturate(0.35) brightness(0.62); }
 
 .card-grid {
-  --tile-min: 184px;
+  --tile-min: 11.5rem;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(var(--tile-min), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--tile-min)), 1fr));
   gap: var(--s-7) var(--s-5);
 }
 .card-grid > .empty-state,
@@ -1369,7 +1448,8 @@ a.card-row-name:hover { color: var(--accent-strong); text-decoration: underline;
 .card-list-head > :nth-child(n + 4) { text-align: right; }
 
 @media (max-width: 720px) {
-  .card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-6) var(--s-3); }
+  /* Two columns at normal text size; one column when enlarged text needs the width. */
+  .card-grid { --tile-min: 9rem; gap: var(--s-6) var(--s-3); }
   .card-tile-name a { display: flex; align-items: flex-start; min-height: var(--tap); }
   .card-tile-price { font-size: var(--fs-16); }
   .card-list-head { display: none; }
@@ -1390,8 +1470,8 @@ a.card-row-name:hover { color: var(--accent-strong); text-decoration: underline;
 }
 
 /* Goal cards: cover, name, state, progress. Shared by Home and Goals. */
-/* Goal grid (Home and Goals): three columns from 1024px; two on tablets, where a single last card
-   spans the row with its cover on the left, so no row is left half empty; one column on phones. */
+/* Goal grid (Home and Goals): three columns from 1024px, two on tablets, one on phones. Every card,
+   the last one included, keeps the same shape. */
 .goal-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1399,8 +1479,6 @@ a.card-row-name:hover { color: var(--accent-strong); text-decoration: underline;
 }
 @media (min-width: 721px) and (max-width: 1023px) {
   .goal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .goal-grid > .goal-card:last-child:nth-child(odd) { grid-column: 1 / -1; flex-direction: row; }
-  .goal-grid > .goal-card:last-child:nth-child(odd) > .goal-card-cover { flex: 0 0 calc(50% - var(--s-5) / 2); aspect-ratio: auto; min-height: 100%; }
 }
 .goal-grid > .empty-state { grid-column: 1 / -1; }
 .goal-card {
@@ -1412,9 +1490,14 @@ a.card-row-name:hover { color: var(--accent-strong); text-decoration: underline;
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
   background: var(--surface-1);
-  transition: border-color var(--dur) var(--ease);
+  transition: border-color var(--dur) var(--ease), background-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease), transform var(--dur) var(--ease);
 }
-.goal-card:hover { border-color: var(--border-hover); background: var(--surface-2); }
+.goal-card:is(:hover, :has(.goal-card-title a:focus-visible)) {
+  border-color: var(--border-hover);
+  background: var(--surface-2);
+  box-shadow: 0 0 0 1px var(--border-hover), 0 10px 24px rgb(0 0 0 / 0.45);
+  transform: translateY(-2px);
+}
 .goal-card-cover {
   position: relative;
   display: block;
@@ -1470,8 +1553,6 @@ a.card-row-name:hover { color: var(--accent-strong); text-decoration: underline;
   font-size: var(--fs-14);
 }
 .goal-card-cost strong { color: var(--text); }
-.goal-card-chunk { white-space: nowrap; }
-.goal-card-sep { margin-left: var(--s-2); color: var(--text-3); }
 .goal-card-done { display: inline-flex; align-items: center; gap: 4px; color: var(--accent-strong); font-weight: var(--fw-semibold); }
 .goal-card-done .icon { width: 1.15em; height: 1.15em; stroke-width: 2.25; }
 .goal-card-value { color: var(--text-3); font-size: var(--fs-14); }
@@ -1575,8 +1656,15 @@ a.rank-label:hover { color: var(--accent-strong); text-decoration: underline; }
 .rank-meta { color: var(--text-2); font-size: var(--fs-13); overflow-wrap: anywhere; }
 .rank-value { display: grid; justify-items: end; gap: 2px; font-weight: var(--fw-semibold); text-align: right; white-space: nowrap; }
 .rank-value small { color: var(--text-3); font-size: var(--fs-13); font-weight: var(--fw-regular); }
+/* When the row is narrow for its text size (enlarged text on a phone), the value moves under the name
+   before a word in the name would break. em here is the row's own font size. */
+.rank-list > .rank-item { container-type: inline-size; }
+@container (max-width: 17em) {
+  .rank-item > .rank-value { grid-column: 3 / -1; justify-items: start; text-align: left; }
+  .rank-item > .rank-value .delta { justify-content: flex-start; }
+}
 
-@media (max-width: 720px) {
+@media (max-width: 899px) {
   .back-link { min-height: var(--tap); }
   .rank-label,
   .data-table td a { display: inline-flex; align-items: center; min-height: var(--tap); }
@@ -1638,14 +1726,18 @@ a.rank-label:hover { color: var(--accent-strong); text-decoration: underline; }
 .diverging-fill.is-up { left: 50%; border-radius: 0 var(--r-pill) var(--r-pill) 0; background: var(--up); }
 .diverging-fill.is-down { right: 50%; border-radius: var(--r-pill) 0 0 var(--r-pill); background: var(--down); }
 
+/* The value column never shrinks below its own content (an amount stays whole); the label column
+   takes what is left and wraps, so enlarged text never pushes a value past the edge. */
 .facts {
   display: grid;
-  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  grid-template-columns: minmax(0, max-content) minmax(min-content, 1fr);
   gap: var(--s-2) var(--s-4);
   font-size: var(--fs-14);
 }
 .facts dt { color: var(--text-2); }
 .facts dd { margin: 0; color: var(--text); font-weight: var(--fw-semibold); text-align: right; overflow-wrap: anywhere; }
+.facts dd .delta { justify-content: flex-end; }
+.rank-value .delta { justify-content: flex-end; }
 
 .plain-list { display: grid; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border); }
 .plain-list > li { border-bottom: 1px solid var(--border); }
@@ -1694,9 +1786,16 @@ a.rank-label:hover { color: var(--accent-strong); text-decoration: underline; }
 .data-table a { overflow-wrap: anywhere; }
 .data-table .cell-wide { min-width: 14rem; }
 
-/* Stack tables (snapshot table, holdings, archive): a normal table from tablet width up; on phones
-   each record is one card of label/value rows (labels come from each cell's data-label), so no
-   column is clipped and nothing scrolls sideways. */
+/* Stack tables (snapshot table, holdings, archive, workflow tables): a normal table from tablet width
+   up; on phones each record is one card of label/value rows (labels come from each cell's data-label),
+   so no column is clipped and nothing scrolls sideways.
+   The one stacked-row rule, the same on every stacked table:
+   - a label column (two fifths of the card, between 7rem and 12rem when the card allows) and a value
+     column taking the rest; values are left-aligned, numbers and changes included;
+   - a cell without data-label (a title or an action) spans the card with no label;
+   - page styles do not set cell widths in the stacked layout;
+   - td.stack-cell-full: the label sits above a full-width value (for a select or a long note);
+   - .stack-hide: hidden in the stacked layout (a sub-line that repeats another row's value). */
 .stack-table tbody tr:last-child th { border-bottom: 0; }
 .stack-table tbody th { background: none; color: var(--text); font-size: var(--fs-14); font-weight: var(--fw-regular); white-space: nowrap; }
 .stack-table .delta { justify-content: flex-end; }
@@ -1719,22 +1818,32 @@ a.rank-label:hover { color: var(--accent-strong); text-decoration: underline; }
   .stack-table tbody th,
   .stack-table td {
     display: grid;
-    grid-template-columns: minmax(7.5rem, 40%) minmax(0, 1fr);
+    grid-template-columns: minmax(min(7rem, 40%), min(12rem, 40%)) minmax(0, 1fr);
     align-items: baseline;
     gap: 2px var(--s-3);
+    width: auto;
+    min-width: 0;
+    max-width: none;
     padding: 6px 0;
     border-bottom: 0;
     text-align: left;
     white-space: normal;
   }
   .stack-table tbody th::before,
-  .stack-table td::before { content: attr(data-label); color: var(--text-3); font-size: var(--fs-13); font-weight: var(--fw-regular); }
+  .stack-table td::before { content: attr(data-label); color: var(--text-3); font-size: var(--fs-13); font-weight: var(--fw-regular); overflow-wrap: anywhere; }
   .stack-table td > *,
-  .stack-table th > * { grid-column: 2; }
+  .stack-table th > * { grid-column: 2; justify-self: start; }
+  /* A long value (a date with a time, a listing title) wraps in its column instead of being clipped. */
+  .stack-table :is(td, th) > * { max-width: 100%; overflow-wrap: anywhere; }
+  .stack-table td.stack-cell-full { grid-template-columns: minmax(0, 1fr); }
+  .stack-table td.stack-cell-full > * { grid-column: 1; justify-self: stretch; }
   .stack-table .num { text-align: left; }
   .stack-table .delta { justify-content: flex-start; }
   .stack-table .cell-wide { min-width: 0; }
   .stack-table td small { margin-top: 0; }
+  .stack-table .stack-hide { display: none; }
+  .stack-table td:not([data-label]) { display: block; }
+  .stack-table td:not([data-label])::before { content: none; }
 }
 
 /* 13 Disclosure, notice, empty state, stepper, pagination ---------------- */
@@ -1918,12 +2027,21 @@ a.page-link[aria-current]:hover { border-color: var(--accent); color: var(--acce
   .stale-banner > .refresh-form,
   .stale-banner > .refresh-form .btn { flex: 1 1 100%; width: 100%; }
   .empty-state { padding: var(--s-7) var(--s-4); }
-  .pagination {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas: "prev next" "pages pages";
+  /* Phone pager: one wrapping row, numbers first. With one step (first or last page) the numbers
+     and the step share the row; with both steps they move together to a second row. */
+  .pagination:not(.pagination-stacked) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
     gap: var(--s-2);
     margin-top: var(--s-7);
   }
+  .pagination:not(.pagination-stacked) > .page-list { order: -1; gap: 0; justify-content: flex-start; }
+  .pagination:not(.pagination-stacked) > .page-step-next { margin-left: auto; }
+  .pagination:not(.pagination-stacked):has(> .page-step-prev):has(> .page-step-next) > .page-list { flex-basis: 100%; }
+  .pagination:not(.pagination-stacked):has(> .page-step-prev):has(> .page-step-next) > .page-step { flex: 1 1 0; }
+  .pagination-stacked { gap: var(--s-2); margin-top: var(--s-7); }
   .page-step { justify-self: stretch; padding-inline: var(--s-3); font-size: var(--fs-14); }
   .page-step-prev { justify-content: flex-start; }
   .page-step-next { justify-content: flex-end; }
@@ -2138,6 +2256,7 @@ a.page-link[aria-current]:hover { border-color: var(--accent); color: var(--acce
   }
   button.card-art:hover,
   a.card-art:hover,
+  .goal-card:is(:hover, :has(.goal-card-title a:focus-visible)),
   .goal-card:hover .goal-card-cover > img,
   .goal-card:hover .goal-card-action .icon { transform: none; }
 }

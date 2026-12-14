@@ -66,32 +66,53 @@
     // the chosen status does. Without scripts it is always shown, with both statuses explained.
     const consequence = dialog.querySelector('[data-consequence]');
     const status = dialog.querySelector('[data-status]');
-    const explain = () => {
+    // The note sits in the footer, so showing it shortens the scrolling body: keep the changed
+    // control in view above the footer.
+    const keepInView = control => {
+      if (!control || typeof control.scrollIntoView !== 'function') return;
+      const run = () => control.scrollIntoView({block: 'nearest'});
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run); else run();
+    };
+    const explain = control => {
       if (!consequence || !status) return;
       consequence.querySelectorAll('[data-consequence-for]').forEach(line => {
         line.hidden = line.dataset.consequenceFor !== status.value;
       });
       consequence.hidden = false;
+      keepInView(control);
     };
     if (consequence && status) {
       consequence.hidden = true;
-      status.addEventListener('change', explain);
+      status.addEventListener('change', () => explain(status));
     }
+    // The header finish badge and identity line describe the selected version; recorded
+    // printings stay listed separately under their own heading.
+    const finishBadge = dialog.querySelector('[data-finish-badge]');
+    const identityLine = dialog.querySelector('[data-identity]');
     const select = dialog.querySelector('[data-version]');
     if (select) {
       showDrops(select.value);
       select.addEventListener('change', () => {
         const option = select.selectedOptions[0];
-        const {gbp, eur, cardmarketUrl} = option.dataset;
+        const {gbp, eur, cardmarketUrl, finish, special, identity} = option.dataset;
         dialog.querySelector('[data-price]').textContent = gbp
           ? `≈ £${formatAmount(gbp)}${eur ? ` (€${formatAmount(eur)})` : ''}`
-          : 'Price unavailable';
+          : 'No guide price';
         const link = dialog.querySelector('[data-market-link]');
         link.hidden = !cardmarketUrl;
         if (cardmarketUrl) link.href = cardmarketUrl;
         else link.removeAttribute('href');
+        if (finishBadge && finish) {
+          finishBadge.textContent = finish;
+          if (special) finishBadge.setAttribute('title', special);
+          else finishBadge.removeAttribute('title');
+        }
+        if (identityLine) {
+          identityLine.textContent = identity || '';
+          identityLine.hidden = !identity;
+        }
         showDrops(select.value);
-        if (consequence && status) explain();
+        if (consequence && status) explain(select);
       });
     }
   });
@@ -105,6 +126,16 @@
       if (form.requestSubmit) form.requestSubmit(); else form.submit();
     });
   });
+
+  // A field that fails validation inside a closed disclosure opens it, so the browser can show
+  // the message at the field.
+  if (typeof document.addEventListener === 'function') {
+    document.addEventListener('invalid', event => {
+      const target = event.target;
+      const details = target && target.closest ? target.closest('details:not([open])') : null;
+      if (details) details.open = true;
+    }, true);
+  }
 
   // Disclosures marked data-collapse-on-phone start closed on phone widths and open elsewhere.
   const phone = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(max-width: 720px)') : null;

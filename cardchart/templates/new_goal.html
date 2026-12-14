@@ -50,7 +50,7 @@
         <h2 class="panel-title" id="details-title">Goal details</h2>
         <div class="field">
           <label class="field-label" for="goal-title">Goal title <span class="field-flag">Required</span></label>
-          <input id="goal-title" name="title" required value="{{ form_values.get('title', '') }}" placeholder="For example: Spider-Man source material"{{ invalid('title') }}{{ described('title', 'goal-title-error') }}>
+          <input id="goal-title" name="title" required value="{{ form_values.get('title', '') }}" placeholder="For example: Source material"{{ invalid('title') }}{{ described('title', 'goal-title-error') }}>
           {{ field_error('title', 'goal-title-error') }}
         </div>
         <div class="field">

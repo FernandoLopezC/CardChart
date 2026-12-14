@@ -193,6 +193,25 @@ class GoalPageTests(unittest.TestCase):
         with self.app.app_context():
             self.assertTrue(CollectionGoal.query.filter_by(slug=HOC).one().cards[2].is_owned)
 
+    def test_empty_filters_have_their_own_heading(self):
+        page = self.soup(f"/goals/{HOC}?filter=owned")
+        self.assertEqual(page.select_one(".empty-state-title").get_text(strip=True), "No owned cards in this goal")
+
+    def test_inspector_identity_and_finish_follow_the_version_options(self):
+        ids = self.card_ids(HOC)
+        dialog = self.soup(f"/goals/{HOC}").select_one(f"dialog#inspect-{ids[0]}")
+        badge = dialog.select_one("[data-finish-badge]")
+        identity = dialog.select_one("[data-identity]")
+        options = dialog.select("select[data-version] option")
+        selected = dialog.select_one("select[data-version] option[selected]")
+        self.assertEqual(badge.get_text(strip=True), selected["data-finish"])
+        self.assertEqual(identity.get_text(strip=True), selected["data-identity"])
+        self.assertRegex(identity.get_text(strip=True), r"^[A-Z0-9]+ · #\w+$")
+        self.assertTrue(all(option["data-finish"] and not option["data-finish"].endswith("(special)") for option in options))
+        special = [option for option in options if option["data-special"]]
+        self.assertTrue(special, "the HOC fixture has a special foil version")
+        self.assertEqual(dialog.select_one("[data-price]").get_text(strip=True) if not selected["data-gbp"] else "No guide price", "No guide price")
+
     def test_export_button_counts_every_missing_entry(self):
         self.own(HOC, [0, 5])
         page = self.soup(f"/goals/{HOC}")
@@ -257,7 +276,8 @@ class GoalPriceDropPageTests(unittest.TestCase):
         self.assertIn("≈ £20.00 → ≈ £15.00 per copy", drop)
         chip = page.select_one('nav.goal-chips a[href*="filter=drops"] [data-chip-count]')
         self.assertEqual(chip.get_text(), "1")
-        self.assertEqual(page.select_one(".goal-page-info").get_text(" ", strip=True), "1 card · Page 1 of 1")
+        # The separator is drawn by CSS (.dot-item), so it can never end or start a line.
+        self.assertEqual([item.get_text(strip=True) for item in page.select(".goal-page-info .dot-item")], ["1 card", "Page 1 of 1"])
 
 
 if __name__ == "__main__":

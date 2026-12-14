@@ -252,8 +252,17 @@
       heading.className = "preview-card-name";
       heading.textContent = entry.name;
       const metadata = document.createElement("span");
-      metadata.className = "preview-card-meta";
-      metadata.textContent = `#${entry.collector_number} · ${entry.version_count} version${entry.version_count === 1 ? "" : "s"}`;
+      // Separators belong to the fact that follows them and are clipped at a line start (.dot-facts).
+      metadata.className = "preview-card-meta dot-facts";
+      const facts = document.createElement("span");
+      facts.className = "dot-list";
+      for (const text of [`#${entry.collector_number}`, `${entry.version_count} version${entry.version_count === 1 ? "" : "s"}`]) {
+        const fact = document.createElement("span");
+        fact.className = "dot-item nowrap";
+        fact.textContent = text;
+        facts.append(fact);
+      }
+      metadata.append(facts);
       const badges = document.createElement("span");
       badges.className = "treatment-badges";
       for (const treatment of entry.treatments) {

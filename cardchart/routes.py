@@ -1291,8 +1291,8 @@ def upload():
     if request.method == "POST":
         file = request.files.get("csv_file")
         if not file:
-            flash("Choose a CSV file to upload.", "error")
-            return redirect(url_for("main.upload"))
+            # Shown once as a summary and once at the file field; no toast.
+            return render_template("upload.html", upload_error="Choose a CSV file to upload.", upload_missing=True, required_headers=REQUIRED_HEADERS)
 
         try:
             result = import_cards(file)

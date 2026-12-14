@@ -255,7 +255,9 @@ class DashboardContextTests(RouteContextCase):
         items = soup.select("ol.mover-list > li")
         self.assertEqual(len(items), 10)
         self.assertEqual(items[0].select_one(".rank-label").get_text(strip=True), movers[0]["card"].name)
-        self.assertIn(movers[0]["identity"], items[0].get_text())
+        # The identity parts render as separate items; CSS draws the separators so none starts or ends a line.
+        identity_items = [item.get_text(strip=True) for item in items[0].select(".rank-meta:not(.mover-values) .sep-item")]
+        self.assertEqual(identity_items, movers[0]["identity"].split(" · "))
         self.assertIn("Show all 12 movers", soup.get_text())
         bars = [float(mover["bar_percent"]) for mover in context["mover_rows"]]
         self.assertEqual(bars[0], 100.0)
@@ -469,11 +471,15 @@ class CollectionPageTests(RouteContextCase):
         self.assertIn("Etched foil", badges)
         self.assertEqual(soup.select(".card-tile .badge-accent"), [], "finish is a neutral badge, never teal")
 
-    def test_filter_badge_counts_every_active_chip_and_controls_need_no_inline_script(self):
+    def test_filter_badge_counts_panel_filters_and_controls_need_no_inline_script(self):
         soup, _context = self.collection("?q=a&finish=foil")
         chips = soup.select(".active-filters .chip-remove")
         self.assertEqual(len(chips), 2, "search and finish both show as removable chips")
-        self.assertEqual(soup.select_one(".filter-toggle .filter-count").get_text(), "2")
+        # The badge sits on the Filters panel toggle, so it counts only the filters inside the panel.
+        self.assertEqual(soup.select_one(".filter-toggle .filter-count").get_text(), "1")
+        soup, _context = self.collection("?q=a")
+        self.assertIsNone(soup.select_one(".filter-toggle .filter-count"), "a search alone is not a panel filter")
+        self.assertEqual(len(soup.select(".active-filters .chip-remove")), 1)
         self.assertEqual(soup.select("script:not([src])"), [s for s in soup.select("head script:not([src])")], "no inline script in the page body")
         self.assertIsNone(soup.select_one("[onchange]"))
         self.assertEqual({select["name"] for select in soup.select("select[data-auto-submit]")}, {"sort", "set"})
@@ -513,6 +519,17 @@ class CollectionPageTests(RouteContextCase):
         row = soup.select_one("article.card-row")
         self.assertIsNotNone(row.select_one(".card-row-unit"))
         self.assertIsNotNone(row.select_one("a.card-row-link[href^='/cards/']"))
+        # Phone rows have no column heads, so each figure carries its own label; multi-copy rows add the unit price.
+        for article, view in zip(soup.select("article.card-row"), context["card_views"]):
+            quantity = view["card"].quantity
+            value_label = article.select_one(".card-row-value .row-label").get_text(strip=True)
+            self.assertEqual(value_label, f"Line value, {quantity} copies" if quantity > 1 else "Line value")
+            self.assertEqual(article.select_one(".card-row-delta .row-label").get_text(strip=True), "Since added")
+            each = article.select_one(".row-each")
+            if quantity > 1 and view["price"]["gbp"] is not None:
+                self.assertIn("each", each.get_text())
+            else:
+                self.assertIsNone(each)
         links = [link["href"] for link in soup.select(".pagination a.page-link")]
         self.assertTrue(links)
         for href in links:
@@ -542,7 +559,7 @@ class CollectionPageTests(RouteContextCase):
         self.assertEqual(tile.select_one(".inspector-title").get_text(strip=True), view["card"].name)
         self.assertEqual(tile.select_one("[data-close-dialog]")["aria-label"], "Close inspector")
         soup, _context = self.collection("?priced=no")
-        self.assertIn("Guide price unavailable", soup.select_one(".card-tile-price").get_text())
+        self.assertIn("No guide price", soup.select_one(".card-tile-price").get_text())
 
     def test_empty_states(self):
         soup, _context = self.collection("?q=zzzz&finish=foil")
@@ -586,6 +603,10 @@ class CardDetailTests(RouteContextCase):
         points = json.loads(soup.select_one("[data-history-chart]")["data-points"])
         self.assertEqual([Decimal(point["gbp"]) for point in points], stored)
         self.assertEqual(soup.select_one("[data-history-chart]")["data-subject"], "card")
+        # history-chart.js finds its plot as the chart's one svg[role=img]; the readout icons are svgs too.
+        plots = soup.select("[data-history-chart] svg[role=img]")
+        self.assertEqual(len(plots), 1)
+        self.assertIsNotNone(plots[0].find_parent(class_="chart-body"))
         self.assertEqual(soup.select_one("#history-title").get_text(strip=True), "Guide price history")
         self.assertNotIn("Collection value", soup.select_one(".history-section").get_text())
         self.assertEqual(len(soup.select("details.chart-table tbody tr")), 2)
@@ -619,6 +640,10 @@ class CardDetailTests(RouteContextCase):
         self.assertIn(f"£{before:.2f}", cells[2])
         self.assertIn(f"£{after:.2f}", cells[3])
         self.assertIn(f"£{abs(change):.2f}", cells[4])
+        # The stacked phone layout hides the baseline date when it repeats the Added date.
+        baseline_date = soup.select_one(".holdings-table tbody tr > :nth-child(3) small")
+        repeated = lots[0]["baseline_at"].date() == lots[0]["tracked_at"].date()
+        self.assertEqual("stack-hide" in (baseline_date.get("class") or []), repeated)
 
     def test_goal_links_and_cardmarket_link(self):
         soup, _context = self.detail(self.card_id)
@@ -647,7 +672,7 @@ class CardDetailTests(RouteContextCase):
         soup, context = self.detail(self.unpriced_id)
         self.assertIsNone(context["view"]["price"]["gbp"])
         self.assertIsNone(context["movement"])
-        self.assertEqual(soup.select_one(".hero-value-amount").get_text(strip=True), "Unavailable")
+        self.assertEqual(soup.select_one(".hero-value-amount").get_text(strip=True), "No guide price")
         self.assertIn("exact printing and finish", soup.select_one(".card-detail-why").get_text())
         self.assertNotIn("£0.00", soup.get_text())
 

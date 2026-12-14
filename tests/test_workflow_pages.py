@@ -201,6 +201,18 @@ class WorkflowPageTests(unittest.TestCase):
         # The hint lists the same header names the error uses; no toast repeats the message.
         self.assertIn("<code>Card Scryfall ID</code>", response.text)
         self.assertNotIn("data-toast-region", response.text)
+        # The appended instruction is a separate sentence; the header chips carry no punctuation.
+        self.assertRegex(response.text, r"Missing CSV headers: [^<]*[^.]\. Choose a corrected file, then select Import cards again\.")
+        self.assertNotRegex(response.text, r"</code></li>\s*[,.]")
+
+    def test_upload_without_a_file_shows_one_summary_and_one_field_error(self):
+        response = self.client.post("/upload", data={})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.text.count("No file was chosen. Choose a file, then select Import cards again."), 1)
+        self.assertEqual(response.text.count('class="field-error" id="csv_file-error"'), 1)
+        self.assertEqual(response.text.count("Choose a CSV file to upload."), 1)
+        self.assertNotIn("corrected file", response.text)
+        self.assertNotIn("data-toast-region", response.text)
 
     # Reconcile -----------------------------------------------------------------------
     def test_reconcile_upload_error_is_shown_at_its_field_and_keeps_the_choices(self):

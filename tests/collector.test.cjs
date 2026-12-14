@@ -12,7 +12,7 @@ test('inspector restores focus and switches exact version price and link', () =>
  const window = {scrollY:42,scrollX:0,scrollTo(x,y){this.restored=y;}};
  runInNewContext(readFileSync('cardchart/static/collector.js','utf8'), {document:{querySelectorAll:s=>s === "[data-open-dialog]" ? [button] : [],getElementById:()=>dialog},window});
  button.listeners.click(); assert.equal(dialog.open,true); select.listeners.change(); assert.equal(price.textContent,'≈ £3.20 (€4.00)'); assert.equal(link.href,'https://example.test/card');
- select.selectedOptions = [{dataset:{}}]; select.listeners.change(); assert.equal(price.textContent,'Price unavailable'); assert.equal(link.hidden,true);
+ select.selectedOptions = [{dataset:{}}]; select.listeners.change(); assert.equal(price.textContent,'No guide price'); assert.equal(link.hidden,true);
  close.listeners.click(); assert.equal(window.restored,42); assert.equal(button.focused,true);
 });
 
@@ -166,18 +166,20 @@ test('toasts reveal a dismiss button that removes the message and keeps focus on
 
 function inspectorFixture() {
  const button = new Element(), dialog = new Element(), close = new Element(), select = new Element(), price = new Element(), link = new Element();
- const status = new Element(), consequence = new Element(), panel = new Element();
+ const status = new Element(), consequence = new Element(), panel = new Element(), badge = new Element(), identity = new Element();
  const drops = [Object.assign(new Element(), {dataset:{dropVersion:'nonfoil'}}), Object.assign(new Element(), {dataset:{dropVersion:'foil'}})];
  panel.querySelectorAll = s => s === '[data-drop-version]' ? drops : [];
  const lines = [Object.assign(new Element(), {dataset:{consequenceFor:'missing'}}), Object.assign(new Element(), {dataset:{consequenceFor:'owned'}})];
  consequence.querySelectorAll = s => s === '[data-consequence-for]' ? lines : [];
  button.dataset.openDialog = 'one';
  dialog.querySelector = s => ({'[data-close-dialog]':close,'[data-version]':select,'[data-price]':price,'[data-market-link]':link,
-  '[data-drop-panel]':panel,'[data-consequence]':consequence,'[data-status]':status})[s];
+  '[data-drop-panel]':panel,'[data-consequence]':consequence,'[data-status]':status,'[data-finish-badge]':badge,'[data-identity]':identity})[s];
+ status.scrollIntoView = options => { status.scrolled = options; };
+ select.scrollIntoView = options => { select.scrolled = options; };
  select.value = 'nonfoil'; select.selectedOptions = [{dataset:{}}];
  status.value = 'missing';
  runInNewContext(readFileSync('cardchart/static/collector.js','utf8'), {document:{querySelectorAll:s=>s === "[data-open-dialog]" ? [button] : [],getElementById:()=>dialog}});
- return {select, status, consequence, lines, panel, drops};
+ return {select, status, consequence, lines, panel, drops, badge, identity};
 }
 
 test('the price-drop panel shows only the selected version and hides when it has no drop', () => {
@@ -201,4 +203,39 @@ test('the save consequence appears only after a change and explains the chosen s
  const fresh = inspectorFixture();
  fresh.select.value = 'foil'; fresh.select.listeners.change();
  assert.equal(fresh.consequence.hidden, false, 'a version change also shows it');
+});
+
+test('the finish badge and identity line follow the selected version', () => {
+ const {select, badge, identity} = inspectorFixture();
+ select.selectedOptions = [{dataset:{finish:'Surge foil', special:'A special foil treatment listed by Scryfall', identity:'HOC · #53'}}];
+ select.listeners.change();
+ assert.equal(badge.textContent, 'Surge foil');
+ assert.equal(badge.attrs.title, 'A special foil treatment listed by Scryfall');
+ assert.equal(identity.textContent, 'HOC · #53');
+ assert.equal(identity.hidden, false);
+ select.selectedOptions = [{dataset:{finish:'Non-foil', special:'', identity:''}}];
+ select.listeners.change();
+ assert.equal(badge.textContent, 'Non-foil');
+ assert.equal(badge.attrs.title, undefined, 'no tooltip for an ordinary finish');
+ assert.equal(identity.hidden, true, 'no identity line without a collector number');
+});
+
+test('the changed control is scrolled into view when the save note appears', () => {
+ const {status, select} = inspectorFixture();
+ status.value = 'owned'; status.listeners.change();
+ assert.deepEqual({...status.scrolled}, {block:'nearest'});
+ select.value = 'foil'; select.listeners.change();
+ assert.deepEqual({...select.scrolled}, {block:'nearest'});
+});
+
+test('a field that fails validation inside a closed disclosure opens it', () => {
+ const listeners = {};
+ const details = {open: false};
+ const field = {closest: s => s === 'details:not([open])' ? details : null};
+ const document = {querySelectorAll: () => [], addEventListener: (k, f, capture) => { listeners[k] = {f, capture}; }};
+ runInNewContext(readFileSync('cardchart/static/collector.js','utf8'), {document});
+ assert.equal(listeners.invalid.capture, true, 'invalid does not bubble, so it is caught in the capture phase');
+ listeners.invalid.f({target: field});
+ assert.equal(details.open, true);
+ listeners.invalid.f({target: {closest: () => null}});
 });

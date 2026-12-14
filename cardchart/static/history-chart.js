@@ -27,6 +27,17 @@
     const moment = new Date(time);
     return `${moment.getUTCDate()} ${MONTHS[moment.getUTCMonth()]} ${moment.getUTCFullYear()}`;
   }
+  // Compact end dates for a narrow axis: "12 Aug" when both ends share a year (the readout above
+  // names the full range), otherwise "Aug 2025".
+  function compactDate(time, sameYear) {
+    const moment = new Date(time);
+    return sameYear ? `${moment.getUTCDate()} ${MONTHS[moment.getUTCMonth()]}` : `${MONTHS[moment.getUTCMonth()]} ${moment.getUTCFullYear()}`;
+  }
+  const LABEL_GAP = 8;
+  const widthOf = element => {
+    const box = element && element.getBoundingClientRect ? element.getBoundingClientRect() : null;
+    return box && box.width ? box.width : 0;
+  };
   function direction(value) {
     if (value === null) return 'none';
     const rounded = Number(Math.abs(value).toFixed(2));
@@ -59,7 +70,8 @@
     });
     if (all.length < 2) return;
     const find = selector => chart.querySelector(selector);
-    const svg = find('svg'), lines = find('.chart-lines'), grid = find('.chart-grid');
+    // The plot is the chart's only svg with role=img (the readout's direction icons are svgs too).
+    const svg = find('svg[role="img"]'), lines = find('.chart-lines'), grid = find('.chart-grid');
     const cursor = find('.chart-cursor'), marker = find('.chart-marker');
     const axis = find('[data-chart-axis]'), status = find('[data-chart-status]');
     const readout = find('.chart-readout');
@@ -68,6 +80,8 @@
       meta: find('[data-readout-meta]'), change: find('[data-readout-change]'),
       first: find('[data-chart-first]'), last: find('[data-chart-last]'),
     };
+    const changeBox = find('[data-readout-change-box]');
+    const changeIcons = changeBox && changeBox.querySelectorAll ? Array.from(changeBox.querySelectorAll('[data-dir]')) : [];
     const section = chart.closest ? chart.closest('.history-section') : null;
     const scope = section || chart;
     const switcher = scope.querySelector('[data-chart-ranges]');
@@ -89,7 +103,7 @@
     const hero = chart.dataset.periodTarget && document.querySelector ? document.querySelector(chart.dataset.periodTarget) : null;
     // 'collection' points are collection totals; 'card' points are one card's unit guide value.
     const cardSubject = chart.dataset.subject === 'card';
-    const unavailable = cardSubject ? 'Guide price unavailable' : 'Value unavailable';
+    const unavailable = cardSubject ? 'No guide price' : 'Value unavailable';
     const timed = all.every(point => Number.isFinite(point.time)) && all[all.length - 1].time > all[0].time;
 
     function inRange(key) {
@@ -100,6 +114,52 @@
     }
 
     let points = all, coords = [], selected = all.length - 1, announceTimer = null;
+
+    // End and intermediate date labels; re-run when the text size changes the row's height.
+    function layoutDates(first, last, spread) {
+      if (out.first) out.first.textContent = timed ? shortDate(first) : points[0].observed_at;
+      if (out.last) out.last.textContent = timed ? shortDate(last) : points[points.length - 1].observed_at;
+      // Intermediate date ticks: evenly spaced in time, as many as fit the plot width without touching
+      // each other or the end dates (measured, so enlarged text drops them). If the end dates alone
+      // still collide, they shorten.
+      if (mids) {
+        clear(mids);
+        const width = svg.getBoundingClientRect().width || 0;
+        const most = !spread ? 0 : width >= 640 ? 3 : width >= 280 ? 1 : 0;
+        const fitsWith = ticks => {
+          let right = widthOf(out.first);
+          for (const {tick, fraction} of ticks) {
+            const half = widthOf(tick) / 2, centre = fraction * width;
+            if (centre - half < right + LABEL_GAP) return false;
+            right = centre + half;
+          }
+          return right + LABEL_GAP <= width - widthOf(out.last);
+        };
+        for (const count of [3, 1, 0].filter(candidate => candidate <= most)) {
+          const ticks = [];
+          for (let index = 1; index <= count; index++) {
+            const fraction = index / (count + 1);
+            const tick = document.createElement('span');
+            tick.textContent = shortDate(first + (last - first) * fraction);
+            if (tick.style && tick.style.setProperty) tick.style.setProperty('--x', `${(fraction * 100).toFixed(2)}%`);
+            mids.append(tick);
+            ticks.push({tick, fraction});
+          }
+          if (!count || fitsWith(ticks)) break;
+          clear(mids);
+        }
+        // The date row is narrower than the plot (padding and gap), so a rendered row checks its own
+        // overflow; without layout (tests) the plot width stands in.
+        const row = out.first && out.first.parentElement;
+        const collide = row && row.clientWidth ? row.scrollWidth > row.clientWidth
+          : widthOf(out.first) + widthOf(out.last) + LABEL_GAP > width;
+        if (timed && width && out.first && out.last && collide) {
+          const sameYear = new Date(first).getUTCFullYear() === new Date(last).getUTCFullYear();
+          out.first.textContent = compactDate(first, sameYear);
+          out.last.textContent = compactDate(last, sameYear);
+        }
+      }
+    }
 
     function render() {
       clear(grid); clear(lines); if (axis) clear(axis);
@@ -144,21 +204,7 @@
       };
       coords.forEach(point => { if (point.y === null) draw(); else run.push(`${point.x},${point.y}`); });
       draw();
-      if (out.first) out.first.textContent = timed ? shortDate(first) : points[0].observed_at;
-      if (out.last) out.last.textContent = timed ? shortDate(last) : points[points.length - 1].observed_at;
-      // Intermediate date ticks: evenly spaced in time, as many as fit the plot width.
-      if (mids) {
-        clear(mids);
-        const width = svg.getBoundingClientRect().width || 0;
-        const count = !spread ? 0 : width >= 640 ? 3 : width >= 280 ? 1 : 0;
-        for (let index = 1; index <= count; index++) {
-          const fraction = index / (count + 1);
-          const tick = document.createElement('span');
-          tick.textContent = shortDate(first + (last - first) * fraction);
-          if (tick.style && tick.style.setProperty) tick.style.setProperty('--x', `${(fraction * 100).toFixed(2)}%`);
-          mids.append(tick);
-        }
-      }
+      layoutDates(first, last, spread);
       updateHero();
       syncTable();
       rest();
@@ -206,8 +252,17 @@
       if (readout && readout.setAttribute) readout.setAttribute('data-readout-state', 'rest');
       out.date.textContent = `${label(points[0])} – ${label(points[points.length - 1])}`;
       out.value.textContent = '';
-      if (out.change) { out.change.textContent = ''; out.change.className = 'chart-readout-change'; }
-      out.meta.textContent = `${points.length} snapshots · ${HINT}`;
+      if (out.change) { out.change.textContent = ''; setChangeTone('none', false); }
+      out.meta.textContent = `${points.length} snapshots. ${HINT}.`;
+    }
+
+    // The change sits in a box with three direction icons (data-dir up, down, flat); the box carries
+    // the colour class. Without the box (older markup) the change element itself takes the class.
+    function setChangeTone(dir, withIcon) {
+      const target = changeBox || out.change;
+      if (!target) return;
+      target.className = `chart-readout-change text-${dir}`;
+      changeIcons.forEach(icon => { icon.hidden = !withIcon || icon.dataset.dir !== dir; });
     }
 
     function changeFor(index) {
@@ -249,12 +304,13 @@
         const removed = changes.reduce((sum, entry) => sum + Math.max(0, -entry.quantity_change), 0);
         const meta = [`${point.priced_count} of ${point.inventory_count} lines priced`, `${point.quantity} cards`];
         if (selected > 0 && (added || removed)) meta.push(`${added} added, ${removed} removed since previous snapshot`);
-        out.meta.textContent = meta.join('\u00a0\u00b7 ');
+        out.meta.textContent = meta.join(', ');
       }
       if (out.change) {
         const {amount, percent} = changeFor(selected);
         const since = label(points[0]);
-        out.change.className = `chart-readout-change text-${direction(amount)}`;
+        // The same up, down or flat icon that ui.delta shows; none at the start of the range.
+        setChangeTone(direction(amount), selected > 0 && amount !== null);
         out.change.textContent = selected === 0 ? `Start of range` : amount === null ? `Change since ${since} unavailable`
           : `${signedMoney(amount)}${percent === null ? '' : ` (${signedPercent(percent)})`} since ${since}`;
       }
@@ -304,5 +360,18 @@
       switcher.hidden = available < 2;
     }
     render();
+    // Enlarged text (zoom or a user font size) after the first render: fit the labels again. The end
+    // date's box resizes with its text; only a change of the row's font size triggers a new fit, so
+    // shortening the labels here cannot loop.
+    const dateRow = out.last && out.last.parentElement;
+    if (dateRow && typeof ResizeObserver === 'function' && typeof getComputedStyle === 'function') {
+      let fontSize = getComputedStyle(dateRow).fontSize;
+      new ResizeObserver(() => {
+        const now = getComputedStyle(dateRow).fontSize;
+        if (now === fontSize || !points.length) return;
+        fontSize = now;
+        layoutDates(points[0].time, points[points.length - 1].time, timed && points[points.length - 1].time > points[0].time);
+      }).observe(out.last);
+    }
   });
 })();

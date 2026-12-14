@@ -19,9 +19,11 @@
 <p class="goal-card-meta"><span><strong>{{ goal_view.owned_count }}</strong> of {{ goal_view.total_count }} owned</span><span class="goal-card-percent">{{ goal_view.percentage }}%</span></p>
 <p class="goal-card-cost">
 {%- if complete %}<span class="goal-card-done">{{ ui.icon('check') }}Every card owned</span>
-{%- else %}<span class="goal-card-chunk"><strong>{{ goal_view.remaining }}</strong> to go<span class="goal-card-sep" aria-hidden="true">·</span></span>
-{%- if missing.gbp is not none %}<span class="goal-card-chunk"><strong>{{ ui.gbp(missing.gbp) }}</strong> to complete</span>{% if missing.priced_count < missing.card_count %}{{ ui.badge('Partial estimate', 'warn', 'warning') }}{% endif %}
-{%- else %}<span class="goal-card-chunk text-3">Cost to complete unavailable</span>{% endif %}
+{%- else %}
+{%- set to_go %}<strong>{{ goal_view.remaining }}</strong> to go{% endset %}
+{%- set to_complete %}{% if missing.gbp is not none %}<strong>{{ ui.gbp(missing.gbp) }}</strong> to complete{% else %}<span class="text-3">Cost to complete unavailable</span>{% endif %}{% endset %}
+{{- ui.sep_list([to_go, to_complete], 'goal-card-chunks') }}
+{%- if missing.gbp is not none and missing.priced_count < missing.card_count %}{{ ui.badge('Partial estimate', 'warn', 'warning') }}{% endif %}
 {%- endif %}
 </p>
 <p class="goal-card-value">

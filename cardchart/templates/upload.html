@@ -4,9 +4,9 @@
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='workflows.css') }}"><script defer src="{{ url_for('static', filename='reconciliation.js') }}"></script>{% endblock %}
 {% block page_class %} page-narrow{% endblock %}
 {% block content %}
-{#- An import error is shown at the file field: upload_error comes from a failed import on this
-    request; a missing file arrives as an error message after the redirect. -#}
-{%- set error = upload_error or (get_flashed_messages(category_filter=['error'])|first) -%}
+{#- An upload error is shown once as a summary and once at the file field (no toast). upload_missing
+    marks a submit without a file; otherwise upload_error is the reason the file was rejected. -#}
+{%- set error = upload_error -%}
 {%- set headers = required_headers or [] -%}
 <header class="page-header workflow-header">
   <div class="page-header-main">
@@ -21,7 +21,7 @@
 <div class="workflow-body">
 <form method="post" enctype="multipart/form-data" class="panel form-stack import-form" data-import-form{% if error %} aria-describedby="csv_file-error"{% endif %}>
   <h2 class="panel-title">Choose your export</h2>
-  {% if error %}<div class="notice notice-error form-error-summary" role="alert">{{ ui.icon('error') }}<div class="notice-body"><p class="notice-title">No cards were imported</p><p>{{ error }} Choose a corrected file, then select Import cards again.</p></div></div>{% endif %}
+  {% if error %}<div class="notice notice-error form-error-summary" role="alert">{{ ui.icon('error') }}<div class="notice-body"><p class="notice-title">No cards were imported</p><p>{% if upload_missing %}No file was chosen. Choose a file, then select Import cards again.{% else %}{{ error }}{% if error.rstrip()[-1:] not in ('.', '!', '?') %}.{% endif %} Choose a corrected file, then select Import cards again.{% endif %}</p></div></div>{% endif %}
   <ol class="workflow-steps-list">
     <li><span>Get a CSV file with the columns listed below. <strong>Export CSV</strong> on the Collection page makes one from CardChart.</span></li>
     <li><span>Choose the file below, then select <strong>Import cards</strong>.</span></li>
@@ -30,12 +30,13 @@
   <div class="field">
     <label class="field-label" for="csv_file">CSV file <span class="field-flag">Required</span></label>
     <div class="file-picker{% if error %} is-invalid{% endif %}" data-file-picker>
-      <input class="file-picker-input" id="csv_file" name="csv_file" type="file" accept=".csv" required{% if error %} aria-invalid="true"{% endif %} aria-describedby="{% if error %}csv_file-error {% endif %}csv_file-hint csv_file-name">
+      <input class="file-picker-input" id="csv_file" name="csv_file" type="file" accept=".csv" required{% if error %} aria-invalid="true"{% endif %} aria-describedby="{% if error %}csv_file-error {% endif %}csv_file-hint{% if headers %} csv_file-headers{% endif %} csv_file-name">
       <span class="file-picker-face" aria-hidden="true">{{ ui.icon('file') }}<span class="file-picker-button">Choose file</span></span>
       <span class="file-picker-name" id="csv_file-name" data-file-name data-empty-text="No file chosen">No file chosen</span>
     </div>
     {% if error %}<p class="field-error" id="csv_file-error">{{ ui.icon('error') }}<span>{{ error }}</span></p>{% endif %}
-    <p class="field-hint" id="csv_file-hint">Accepted format: .csv with these column headers{% if headers %}: <span class="csv-headers">{% for header in headers %}<code>{{ header }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</span>{% endif %}.</p>
+    <p class="field-hint" id="csv_file-hint">Accepted format: .csv with these column headers{% if headers %}:</p>
+    <ul class="csv-headers" id="csv_file-headers" aria-label="Required column headers">{% for header in headers %}<li><code>{{ header }}</code></li>{% endfor %}</ul>{% else %}.</p>{% endif %}
   </div>
   <div class="action-bar workflow-action-bar">
     <p class="action-bar-status">Step 1 of 2</p>
