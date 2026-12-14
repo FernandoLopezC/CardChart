@@ -2,7 +2,7 @@
 {% import "_ui.html" as ui with context %}
 {% import "_history_chart.html" as charts with context %}
 {% block title %}Home · CardChart{% endblock %}
-{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='chart.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">{% endblock %}
 
 {% macro mover_row(mover, index) -%}
 <li class="rank-item">

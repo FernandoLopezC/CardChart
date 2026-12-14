@@ -1,5 +1,5 @@
-/* Home and Performance layout. Shared components live in styles.css; this file
-   only arranges them and lays out the value chart's axis, readout and table. */
+/* Home and Performance layout. Shared components live in styles.css and the
+   value chart's layout lives in chart.css; this file only arranges the pages. */
 
 /* Hero --------------------------------------------------------------------- */
 .hero-head {
@@ -18,57 +18,6 @@
 .stale-notice { align-items: center; flex-wrap: wrap; margin: var(--s-2) 0; }
 .stale-notice .notice-body { flex: 1 1 260px; }
 .stale-notice .refresh-form { margin-left: auto; }
-
-/* Value chart -------------------------------------------------------------- */
-.history-section { margin-top: var(--s-8); }
-.history-head .section-sub { order: 3; }
-.history-chart { gap: var(--s-3); }
-.history-chart > .chart-body { grid-area: plot; }
-.chart-note { grid-row: 4; color: var(--text-3); font-size: var(--fs-13); }
-.history-chart .chart-readout {
-  display: grid;
-  gap: 2px;
-  min-height: 3.25rem;
-  font-weight: var(--fw-regular);
-}
-.chart-readout-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s-3); }
-.chart-readout-value { color: var(--text); font-size: var(--fs-22); font-weight: var(--fw-semibold); line-height: var(--lh-heading); }
-.chart-readout-meta { color: var(--text-2); font-size: var(--fs-14); }
-.chart-readout-change { font-size: var(--fs-14); font-weight: var(--fw-semibold); }
-.text-flat { color: var(--text-2); }
-.text-none { color: var(--text-3); }
-
-.chart-body {
-  --axis-w: calc(var(--axis-ch, 6ch) + var(--s-3));
-  display: grid;
-  grid-template-columns: var(--axis-w) minmax(0, 1fr);
-  grid-template-areas: "axis plot" ". dates";
-  row-gap: var(--s-1);
-}
-.chart-axis {
-  position: relative;
-  grid-area: axis;
-  color: var(--text-3);
-  font-size: var(--fs-13);
-  line-height: 1;
-}
-.chart-axis > span {
-  position: absolute;
-  top: var(--y);
-  right: var(--s-3);
-  white-space: nowrap;
-  transform: translateY(-50%);
-}
-.chart-body svg { grid-area: plot; }
-.history-chart .chart-dates { grid-area: dates; padding: 0; }
-.chart-tick { stroke: var(--border-strong); }
-.chart-ranges[hidden] { display: none; }
-.chart-ranges .segmented-option { min-width: var(--tap); }
-.chart-table { margin-top: var(--s-3); }
-.chart-table .table-wrap { max-height: 420px; overflow-y: auto; }
-.chart-table .data-table th[scope="row"] { color: var(--text); background: none; font-size: var(--fs-14); font-weight: var(--fw-regular); }
-.chart-table thead th { position: sticky; top: 0; z-index: 1; }
-.chart-table .delta { justify-content: flex-end; }
 
 /* Home summary, movers, goals ---------------------------------------------- */
 .home-stats { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
@@ -156,10 +105,6 @@
 .bar-meta { grid-column: 1 / -1; margin-top: -2px; color: var(--text-3); font-size: var(--fs-13); }
 
 @media (max-width: 720px) {
-  .history-section { margin-top: var(--s-7); }
-  .history-chart .chart-readout { min-height: 3rem; }
-  .chart-readout-value { font-size: var(--fs-18); }
-  .chart-axis { font-size: var(--fs-12); }
   .drop-links a { min-height: var(--tap); }
   .since-stats > :last-child:nth-child(odd) { grid-column: 1 / -1; }
   .mover-columns { grid-template-columns: 1fr; }
@@ -170,8 +115,6 @@
   .performance-header .page-header-main { flex: 1 1 auto; }
   .performance-header .page-lede { display: none; }
   .performance-header .page-actions { width: auto; flex: none; }
-  .chart-table .data-table th,
-  .chart-table .data-table td { padding: var(--s-2) var(--s-3); }
   .mover-footer .btn { width: 100%; }
 }
 

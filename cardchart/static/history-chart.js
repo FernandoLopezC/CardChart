@@ -57,6 +57,9 @@
     const section = chart.closest ? chart.closest('.history-section') : null;
     const switcher = section ? section.querySelector('[data-chart-ranges]') : find('[data-chart-ranges]');
     const hero = chart.dataset.periodTarget && document.querySelector ? document.querySelector(chart.dataset.periodTarget) : null;
+    // 'collection' points are collection totals; 'card' points are one card's unit guide value.
+    const cardSubject = chart.dataset.subject === 'card';
+    const unavailable = cardSubject ? 'Guide price unavailable' : 'Value unavailable';
     const timed = all.every(point => Number.isFinite(point.time)) && all[all.length - 1].time > all[0].time;
 
     function inRange(key) {
@@ -153,14 +156,18 @@
         marker.setAttribute('x', p.x - width / 2); marker.setAttribute('y', p.y - height / 2);
         marker.setAttribute('width', width); marker.setAttribute('height', height);
       }
-      out.value.textContent = point.value === null ? 'Value unavailable' : `\u2248 ${money(point.value)}`;
+      out.value.textContent = point.value === null ? unavailable : `\u2248 ${money(point.value)}`;
       out.date.textContent = timed ? shortDate(point.time) : point.observed_at;
-      const changes = point.quantity_changes || [];
-      const added = changes.reduce((sum, entry) => sum + Math.max(0, entry.quantity_change), 0);
-      const removed = changes.reduce((sum, entry) => sum + Math.max(0, -entry.quantity_change), 0);
-      const meta = [`${point.priced_count} of ${point.inventory_count} lines priced`, `${point.quantity} cards`];
-      if (selected > 0 && (added || removed)) meta.push(`${added} added, ${removed} removed since previous snapshot`);
-      out.meta.textContent = meta.join('\u00a0\u00b7 ');
+      if (cardSubject) {
+        out.meta.textContent = `${point.quantity} ${point.quantity === 1 ? 'copy' : 'copies'} held`;
+      } else {
+        const changes = point.quantity_changes || [];
+        const added = changes.reduce((sum, entry) => sum + Math.max(0, entry.quantity_change), 0);
+        const removed = changes.reduce((sum, entry) => sum + Math.max(0, -entry.quantity_change), 0);
+        const meta = [`${point.priced_count} of ${point.inventory_count} lines priced`, `${point.quantity} cards`];
+        if (selected > 0 && (added || removed)) meta.push(`${added} added, ${removed} removed since previous snapshot`);
+        out.meta.textContent = meta.join('\u00a0\u00b7 ');
+      }
       if (out.change) {
         const {amount, percent} = changeFor(selected);
         const since = timed ? shortDate(points[0].time) : points[0].observed_at;

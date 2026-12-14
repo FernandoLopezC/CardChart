@@ -43,7 +43,14 @@ from .importer import import_cards
 from .goal_prices import record_goal_prices, goal_price_drops
 from .models import Card, CollectionGoal, GoalCard, GoalCardPrinting, PriceSnapshot, db
 from .ownership import canonical_inventory_scryfall_id
-from .performance import observation_history, performance_summary, record_observation
+from .performance import (
+    card_lots,
+    card_movement,
+    card_observation_history,
+    observation_history,
+    performance_summary,
+    record_observation,
+)
 from .pricing import (
     cheapest_price_for_versions,
     load_eur_to_gbp_rate,
@@ -63,11 +70,19 @@ INVENTORY_SORT_OPTIONS = (
     ("name-asc", "Name: A to Z"),
     ("name-desc", "Name: Z to A"),
     ("set-asc", "Set and collector number"),
+    ("price-desc", "Line value: high to low"),
+    ("price-asc", "Line value: low to high"),
+    ("unit-desc", "Unit price: high to low"),
+    ("unit-asc", "Unit price: low to high"),
     ("quantity-desc", "Quantity: high to low"),
-    ("price-asc", "Value: low to high"),
-    ("price-desc", "Value: high to low"),
+    ("added-desc", "Recently added"),
 )
 INVENTORY_SORTS = {value for value, _label in INVENTORY_SORT_OPTIONS}
+INVENTORY_VIEWS = ("grid", "list")
+INVENTORY_FINISHES = ("all", "nonfoil", "foil")
+RARITY_ORDER = ("mythic", "rare", "uncommon", "common", "special", "bonus")
+INVENTORY_DEFAULTS = {"sort": "name-asc", "view": "grid", "finish": "all"}
+PRICE_SOURCE_LABELS = {"cardmarket_uk": "Cardmarket UK", "ebay_uk": "eBay UK", "cardmarket": "Cardmarket", "ebay": "eBay"}
 
 
 @bp.route("/")
@@ -354,17 +369,17 @@ def inventory():
         )
         if price_index:
             rate_info = load_eur_to_gbp_rate()
+    selected_view = request.args.get("view", "grid")
+    if selected_view not in INVENTORY_VIEWS:
+        selected_view = "grid"
     all_card_views = [
         inventory_card_view(card, price_index, rate_info) for card in cards
     ]
-    priced_views = [
-        view for view in all_card_views if view["line_gbp"] is not None
-    ]
-    inventory_total = sum(
-        (Decimal(view["line_gbp"]) for view in priced_views), Decimal("0")
-    )
+    # Whole-collection totals keep their scope under every search, filter and page.
+    collection = inventory_totals(all_card_views)
+    filters = inventory_filters(request.args, cards)
     matching_views = [
-        view for view in all_card_views if inventory_view_matches(view, search_query)
+        view for view in all_card_views if inventory_view_passes(view, search_query, filters)
     ]
     matching_views = sort_inventory_views(matching_views, selected_sort)
     total_results = len(matching_views)
@@ -373,21 +388,180 @@ def inventory():
     page = min(page, total_pages)
     page_start = (page - 1) * INVENTORY_PAGE_SIZE
     card_views = matching_views[page_start:page_start + INVENTORY_PAGE_SIZE]
+    for view in card_views:
+        view["movement"] = card_movement(view["card"], view["price"]["gbp"]) if view["card"].quantity > 0 else None
+
+    query_params = inventory_query_params(search_query, selected_sort, selected_view, filters)
+
+    def collection_url(**changes):
+        """The Collection URL with the current parameters, changed as given; defaults are left out."""
+        return url_for("main.inventory", **inventory_query_params(
+            changes.get("q", search_query),
+            changes.get("sort", selected_sort),
+            changes.get("view", selected_view),
+            {**filters, **{key: value for key, value in changes.items() if key in filters}},
+        ))
+
     return render_template(
         "index.html",
         card_views=card_views,
-        inventory_total=f"{inventory_total:.2f}" if priced_views or not cards else None,
-        priced_count=len(priced_views),
-        inventory_count=len(cards),
+        inventory_total=collection["gbp"],
+        priced_count=collection["priced_count"],
+        inventory_count=collection["line_count"],
+        inventory_quantity=collection["quantity"],
+        matching_total=inventory_totals(matching_views),
         total_results=total_results,
         search_query=search_query,
         selected_sort=selected_sort,
         sort_options=INVENTORY_SORT_OPTIONS,
+        selected_view=selected_view,
+        filters=filters,
+        facets=inventory_facets(all_card_views, cards, search_query, filters),
+        active_filters=active_inventory_filters(search_query, filters, cards, collection_url),
+        filter_count=sum(1 for key in ("finish", "rarity", "set", "priced") if filters[key] not in ("", "all")),
+        clear_url=collection_url(q="", finish="all", rarity="", set="", priced=""),
+        collection_url=collection_url,
+        query_params=query_params,
         page=page,
         total_pages=total_pages,
         rate_info=rate_info,
         guide_metadata=guide_metadata(),
     )
+
+
+def inventory_totals(views):
+    """Line count, card count and priced guide total of the given inventory views. Unknown is never zero."""
+    priced = [view for view in views if view["line_gbp"] is not None]
+    total = sum((Decimal(view["line_gbp"]) for view in priced), Decimal("0"))
+    return {
+        "line_count": len(views),
+        "quantity": sum(view["card"].quantity for view in views),
+        "priced_count": len(priced),
+        "unpriced_count": len(views) - len(priced),
+        "gbp": f"{total:.2f}" if priced or not views else None,
+    }
+
+
+def finish_group(card):
+    """Plain cards are non-foil; foil, etched and every other treatment group as foil."""
+    return "nonfoil" if card.finish.lower() == "nonfoil" else "foil"
+
+
+def rarity_sort_key(rarity):
+    return (RARITY_ORDER.index(rarity) if rarity in RARITY_ORDER else len(RARITY_ORDER), rarity)
+
+
+def inventory_filters(args, cards):
+    """Valid filter parameters only; an unknown value means that filter is off."""
+    finish = args.get("finish", "all")
+    rarity = args.get("rarity", "").strip().lower()
+    set_code = args.get("set", "").strip().lower()
+    return {
+        "finish": finish if finish in INVENTORY_FINISHES else "all",
+        "rarity": rarity if rarity in {card.rarity.lower() for card in cards} else "",
+        "set": set_code if set_code in {card.set_code.lower() for card in cards} else "",
+        "priced": "no" if args.get("priced") == "no" else "",
+    }
+
+
+def inventory_view_passes(view, search_query, filters, skip=None):
+    """Search plus every active filter except the one named in skip (used for facet counts)."""
+    card = view["card"]
+    if not inventory_view_matches(view, search_query):
+        return False
+    if skip != "finish" and filters["finish"] != "all" and finish_group(card) != filters["finish"]:
+        return False
+    if skip != "rarity" and filters["rarity"] and card.rarity.lower() != filters["rarity"]:
+        return False
+    if skip != "set" and filters["set"] and card.set_code.lower() != filters["set"]:
+        return False
+    if skip != "priced" and filters["priced"] == "no" and view["line_gbp"] is not None:
+        return False
+    return True
+
+
+def finish_group_label(cards):
+    """"Foil", or "Foil and etched" when other treatments are grouped with foil, so the chip says what it holds."""
+    extras = sorted({card.finish.lower() for card in cards if finish_group(card) == "foil"} - {"foil"})
+    return "Foil and " + ", ".join(extras) if extras else "Foil"
+
+
+def inventory_facets(views, cards, search_query, filters):
+    """Filter options with line counts under the search and the other active filters."""
+    def counted(dimension):
+        return [view for view in views if inventory_view_passes(view, search_query, filters, skip=dimension)]
+
+    finish_views = counted("finish")
+    finish_labels = {"all": "All", "nonfoil": "Non-foil", "foil": finish_group_label(cards)}
+    finish = [
+        {
+            "value": value,
+            "label": finish_labels[value],
+            "count": len(finish_views) if value == "all" else sum(1 for view in finish_views if finish_group(view["card"]) == value),
+        }
+        for value in INVENTORY_FINISHES
+    ]
+    rarity_views = counted("rarity")
+    rarity = [{"value": "", "label": "All", "count": len(rarity_views)}] + [
+        {
+            "value": value,
+            "label": value.capitalize(),
+            "count": sum(1 for view in rarity_views if view["card"].rarity.lower() == value),
+        }
+        for value in sorted({card.rarity.lower() for card in cards}, key=rarity_sort_key)
+    ]
+    set_views = counted("set")
+    set_names = {}
+    for card in cards:
+        set_names.setdefault(card.set_code.lower(), card.set_name or card.set_code.upper())
+    sets = [
+        {
+            "value": code,
+            "label": name,
+            "count": sum(1 for view in set_views if view["card"].set_code.lower() == code),
+        }
+        for code, name in sorted(set_names.items(), key=lambda item: item[1].casefold())
+    ]
+    priced_views = counted("priced")
+    return {
+        "finish": finish,
+        "rarity": rarity,
+        "set": sets,
+        "set_total": len(set_views),
+        "unpriced": sum(1 for view in priced_views if view["line_gbp"] is None),
+    }
+
+
+def inventory_query_params(search_query, selected_sort, selected_view, filters):
+    """Query arguments that differ from the defaults, in a stable order."""
+    params = {
+        "q": search_query,
+        "sort": selected_sort,
+        "view": selected_view,
+        "finish": filters["finish"],
+        "rarity": filters["rarity"],
+        "set": filters["set"],
+        "priced": filters["priced"],
+    }
+    return {key: value for key, value in params.items() if value and value != INVENTORY_DEFAULTS.get(key)}
+
+
+def active_inventory_filters(search_query, filters, cards, collection_url):
+    """Removable chips for the active search and filters."""
+    active = []
+    if search_query:
+        active.append({"kind": "Search", "label": f"“{search_query}”", "remove_url": collection_url(q="")})
+    if filters["finish"] != "all":
+        label = "Non-foil" if filters["finish"] == "nonfoil" else finish_group_label(cards)
+        active.append({"kind": "Finish", "label": label, "remove_url": collection_url(finish="all")})
+    if filters["rarity"]:
+        active.append({"kind": "Rarity", "label": filters["rarity"].capitalize(), "remove_url": collection_url(rarity="")})
+    if filters["set"]:
+        name = next((card.set_name for card in cards if card.set_code.lower() == filters["set"]), filters["set"].upper())
+        active.append({"kind": "Set", "label": name, "remove_url": collection_url(set="")})
+    if filters["priced"]:
+        active.append({"kind": "Price", "label": "Unpriced only", "remove_url": collection_url(priced="")})
+    return active
 
 
 def inventory_card_view(card, price_index, rate_info):
@@ -449,12 +623,24 @@ def sort_inventory_views(views, selected_sort):
             views,
             key=lambda view: (-view["card"].quantity, *name_key(view)),
         )
-    if selected_sort in {"price-asc", "price-desc"}:
-        priced = [view for view in views if view["line_gbp"] is not None]
-        unavailable = [view for view in views if view["line_gbp"] is None]
+    if selected_sort == "added-desc":
+        return sorted(
+            views,
+            key=lambda view: (view["card"].created_at, view["card"].id),
+            reverse=True,
+        )
+    if selected_sort in {"price-asc", "price-desc", "unit-asc", "unit-desc"}:
+        # Line value or unit guide price; unpriced lines always follow priced ones.
+        amount = (
+            (lambda view: view["line_gbp"])
+            if selected_sort.startswith("price")
+            else (lambda view: view["price"]["gbp"])
+        )
+        priced = [view for view in views if amount(view) is not None]
+        unavailable = [view for view in views if amount(view) is None]
         priced.sort(
-            key=lambda view: (Decimal(view["line_gbp"]), name_key(view)),
-            reverse=selected_sort == "price-desc",
+            key=lambda view: (Decimal(amount(view)), name_key(view)),
+            reverse=selected_sort.endswith("desc"),
         )
         return priced + sorted(unavailable, key=name_key)
     return sorted(views, key=name_key)
@@ -1084,4 +1270,39 @@ def card_detail(card_id):
         price_index = load_scryfall_price_index([canonical_inventory_scryfall_id(card.scryfall_id)])
         if price_index:
             rate_info = load_eur_to_gbp_rate()
-    return render_template("card_detail.html", card=card, prices=prices, view=inventory_card_view(card, price_index, rate_info), rate_info=rate_info, guide_metadata=guide_metadata())
+    view = inventory_card_view(card, price_index, rate_info)
+    card_history = card_observation_history(card)
+    return render_template(
+        "card_detail.html",
+        card=card,
+        prices=prices,
+        source_labels={price.source: price_source_label(price.source) for price in prices},
+        view=view,
+        movement=card_movement(card, view["price"]["gbp"]) if card.quantity > 0 else None,
+        card_history=card_history,
+        card_history_rows=history_rows(card_history),
+        lots=card_lots(card, view["price"]["gbp"]),
+        goal_links=card_goal_links(card),
+        rate_info=rate_info,
+        guide_metadata=guide_metadata(),
+    )
+
+
+def price_source_label(source):
+    """Readable name for an archived price source token, such as "ebay_uk" -> "eBay UK"."""
+    key = (source or "").strip().lower()
+    if key in PRICE_SOURCE_LABELS:
+        return PRICE_SOURCE_LABELS[key]
+    words = [word for word in key.replace("-", "_").split("_") if word]
+    return " ".join(word.upper() if len(word) <= 2 else word.capitalize() for word in words) or "Unknown source"
+
+
+def card_goal_links(card):
+    """Goal entries whose ownership records link this inventory card, one per entry, by goal then position."""
+    links = {}
+    for printing in card.goal_printings:
+        entry = printing.goal_card
+        if entry is None or entry.id in links:
+            continue
+        links[entry.id] = {"goal": entry.goal, "entry": entry, "quantity": printing.quantity, "owned": entry.is_owned}
+    return sorted(links.values(), key=lambda link: (link["goal"].name.casefold(), link["entry"].position))

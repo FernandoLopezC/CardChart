@@ -1,0 +1,62 @@
+/* Value-over-time chart layout: readout, axis, plot, dates and table alternative.
+   Shared by Home, Performance and card detail; markup comes from _history_chart.html.
+   Base line, grid, cursor and marker styles live in styles.css. */
+
+.history-section { margin-top: var(--s-8); }
+.history-head .section-sub { order: 3; }
+.history-chart { gap: var(--s-3); }
+.history-chart > .chart-body { grid-area: plot; }
+.chart-note { grid-row: 4; color: var(--text-3); font-size: var(--fs-13); }
+.history-chart .chart-readout {
+  display: grid;
+  gap: 2px;
+  min-height: 3.25rem;
+  font-weight: var(--fw-regular);
+}
+.chart-readout-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s-3); }
+.chart-readout-value { color: var(--text); font-size: var(--fs-22); font-weight: var(--fw-semibold); line-height: var(--lh-heading); }
+.chart-readout-meta { color: var(--text-2); font-size: var(--fs-14); }
+.chart-readout-change { font-size: var(--fs-14); font-weight: var(--fw-semibold); }
+.text-flat { color: var(--text-2); }
+.text-none { color: var(--text-3); }
+
+.chart-body {
+  --axis-w: calc(var(--axis-ch, 6ch) + var(--s-3));
+  display: grid;
+  grid-template-columns: var(--axis-w) minmax(0, 1fr);
+  grid-template-areas: "axis plot" ". dates";
+  row-gap: var(--s-1);
+}
+.chart-axis {
+  position: relative;
+  grid-area: axis;
+  color: var(--text-3);
+  font-size: var(--fs-13);
+  line-height: 1;
+}
+.chart-axis > span {
+  position: absolute;
+  top: var(--y);
+  right: var(--s-3);
+  white-space: nowrap;
+  transform: translateY(-50%);
+}
+.chart-body svg { grid-area: plot; }
+.history-chart .chart-dates { grid-area: dates; padding: 0; }
+.chart-tick { stroke: var(--border-strong); }
+.chart-ranges[hidden] { display: none; }
+.chart-ranges .segmented-option { min-width: var(--tap); }
+.chart-table { margin-top: var(--s-3); }
+.chart-table .table-wrap { max-height: 420px; overflow-y: auto; }
+.chart-table .data-table th[scope="row"] { color: var(--text); background: none; font-size: var(--fs-14); font-weight: var(--fw-regular); }
+.chart-table thead th { position: sticky; top: 0; z-index: 1; }
+.chart-table .delta { justify-content: flex-end; }
+
+@media (max-width: 720px) {
+  .history-section { margin-top: var(--s-7); }
+  .history-chart .chart-readout { min-height: 3rem; }
+  .chart-readout-value { font-size: var(--fs-18); }
+  .chart-axis { font-size: var(--fs-12); }
+  .chart-table .data-table th,
+  .chart-table .data-table td { padding: var(--s-2) var(--s-3); }
+}

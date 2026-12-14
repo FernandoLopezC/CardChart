@@ -15,7 +15,7 @@ class Element {
   getBoundingClientRect() { return {left: 100, width: 400, height: 200}; }
 }
 
-function mount(points, {ranges = false} = {}) {
+function mount(points, {ranges = false, subject} = {}) {
   const parts = {};
   for (const name of ['svg', 'lines', 'grid', 'cursor', 'marker', 'axis', 'status', 'value', 'date', 'meta', 'change', 'first', 'last']) parts[name] = new Element();
   const buttons = ['1m', '3m', '6m', 'all'].map(range => new Element({range, label: range === 'all' ? 'all snapshots' : `${range[0]} months`}));
@@ -32,7 +32,7 @@ function mount(points, {ranges = false} = {}) {
     '[data-readout-meta]': parts.meta, '[data-readout-change]': parts.change, '[data-chart-first]': parts.first, '[data-chart-last]': parts.last,
     '[data-chart-ranges]': ranges ? switcher : null,
   };
-  const chart = {dataset: {points: JSON.stringify(points), periodTarget: '#hero-period'}, querySelector: selector => map[selector]};
+  const chart = {dataset: {points: JSON.stringify(points), periodTarget: '#hero-period', ...(subject ? {subject} : {})}, querySelector: selector => map[selector]};
   const timers = [];
   const document = {
     querySelectorAll: () => [chart],
@@ -151,4 +151,17 @@ test('range switch filters client side and hides ranges with fewer than two poin
   all.listeners.click();
   assert.equal(chart.first.textContent, '1 Jan 2026');
   assert.equal(chart.heroParts['[data-period-amount]'].textContent, '+£120.00');
+});
+
+test('card subject reads one card\'s unit guide value and copies held, never collection coverage', () => {
+  const unit = (observed_at, gbp, quantity) => ({observed_at, gbp, quantity});
+  const chart = mount([unit('2026-08-12T07:30:00+00:00', '2110.00', 1), unit('2026-09-01T07:30:00+00:00', null, 2), unit('2026-12-10T07:30:00+00:00', '2856.86', 2)], {subject: 'card'});
+  assert.equal(chart.value.textContent, '≈ £2,856.86');
+  assert.equal(chart.meta.textContent, '2 copies held');
+  assert.equal(chart.change.textContent, '+£746.86 (+35.4%) since 12 Aug 2026');
+  chart.key('ArrowLeft');
+  assert.equal(chart.value.textContent, 'Guide price unavailable');
+  chart.key('Home');
+  assert.equal(chart.meta.textContent, '1 copy held');
+  assert.doesNotMatch(chart.meta.textContent, /lines priced/);
 });

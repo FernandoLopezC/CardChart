@@ -15,7 +15,7 @@ from flask import template_rendered
 from cardchart import create_app
 from cardchart.goal_definitions import goal_entry_versions
 from cardchart.performance import record_observation
-from cardchart.models import Card, CollectionGoal, GoalCard, GoalCardPrinting, GuideObservation, PriceSnapshot, db
+from cardchart.models import Card, CollectionGoal, GoalCard, GoalCardPrinting, GuideObservation, GuideObservationValue, PriceSnapshot, QuantityLot, db
 from cardchart.pricing import load_scryfall_price_index, price_for_printing
 from cardchart.scryfall_bulk import CACHE_JSON, CACHE_META, bulk_cards_path
 
@@ -72,7 +72,7 @@ class CollectorRouteTests(unittest.TestCase):
 
     def test_guide_refresh_requires_csrf_and_reports_failure(self):
         self.assertEqual(self.client.post("/guides/refresh").status_code, 400)
-        self.client.get("/inventory")
+        self.client.get("/reconcile")
         with self.client.session_transaction() as session:
             token = session["reconciliation_csrf"]
         with patch("cardchart.routes.load_bulk_lookup", side_effect=requests.Timeout("timeout")):
@@ -81,7 +81,7 @@ class CollectorRouteTests(unittest.TestCase):
         self.assertNotIn(b"guide data updated", response.data)
 
     def test_guide_refresh_uses_bulk_pipeline_and_distinguishes_unchanged(self):
-        self.client.get("/inventory")
+        self.client.get("/reconcile")
         with self.client.session_transaction() as session:
             token = session["reconciliation_csrf"]
         with patch("cardchart.routes.load_bulk_lookup") as bulk, patch("cardchart.routes.load_eur_to_gbp_rate", return_value={"rate": "0.85", "rate_date": "2026-11-06"}):
@@ -139,8 +139,8 @@ SOURCE = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
 RATE = {"rate": "1", "rate_date": TODAY, "fetched_on": TODAY}
 
 
-class DashboardContextTests(unittest.TestCase):
-    """Home and Performance aggregates through the real routes on an isolated database."""
+class RouteContextCase(unittest.TestCase):
+    """Real routes on an isolated database, with the price index and FX patched at the route boundary."""
 
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
@@ -204,6 +204,11 @@ class DashboardContextTests(unittest.TestCase):
     @staticmethod
     def index(rows, column):
         return {row["id"]: {"prices": {"eur_foil" if row["finish"] == "foil" else "eur": row[column]}} for row in rows}
+
+
+
+class DashboardContextTests(RouteContextCase):
+    """Home and Performance aggregates through the real routes on an isolated database."""
 
     def test_breakdown_totals_top_holdings_and_sorted_movers(self):
         rows, unpriced = self.seed_inventory()
@@ -321,6 +326,260 @@ class DashboardContextTests(unittest.TestCase):
         self.assertEqual(len(soup.select("details.chart-table tbody tr")), 2)
         self.assertIsNone(soup.select_one(".chart-readout[aria-live], .chart-readout [aria-live]"), "the readout itself is not a live region")
         self.assertEqual([node.get("data-chart-status") for node in soup.select(".history-chart [aria-live]")], [""])
+
+
+class CollectionPageTests(RouteContextCase):
+    """Collection filters, sorts, list view and pagination, and card detail, through the real routes."""
+
+    def collection(self, query="", rows=None):
+        rows = rows if rows is not None else self.rows
+        response, context = self.get(f"/inventory{query}", prices=self.index(rows, "after"))
+        return BeautifulSoup(response.data, "html.parser"), context
+
+    def setUp(self):
+        super().setUp()
+        self.rows, self.unpriced = self.seed_inventory()
+
+    @staticmethod
+    def line_total(rows):
+        return sum((Decimal(row["after"]) * row["quantity"] for row in rows), Decimal("0"))
+
+    def test_each_filter_alone_and_with_search_keeps_the_whole_collection_total(self):
+        whole = self.line_total(self.rows)
+        cases = {
+            "?finish=foil": [row for row in self.rows if row["finish"] == "foil"],
+            "?finish=nonfoil": [row for row in self.rows if row["finish"] == "nonfoil"] + [self.unpriced],
+            "?rarity=mythic": [row for row in self.rows if row["rarity"] == "mythic"],
+            "?set=ltr": [row for row in self.rows if row["set_code"] == "ltr"] + [self.unpriced],
+            "?priced=no": [self.unpriced],
+            "?q=Card+0&finish=foil": [row for row in self.rows if row["finish"] == "foil" and row["name"].startswith("Card 0")],
+            "?q=Card&rarity=rare&set=dmu": [row for row in self.rows if row["rarity"] == "rare" and row["set_code"] == "dmu"],
+            "?finish=bogus&rarity=nope&set=zzz&priced=yes": self.rows + [self.unpriced],
+        }
+        for query, expected in cases.items():
+            with self.subTest(query=query):
+                soup, context = self.collection(query)
+                self.assertEqual(Decimal(context["inventory_total"]), whole, "whole-collection total keeps its scope")
+                self.assertEqual(context["inventory_count"], 13)
+                self.assertEqual({view["card"].name for view in context["card_views"]}, {row["name"] for row in expected})
+                matching = context["matching_total"]
+                self.assertEqual(matching["line_count"], len(expected))
+                self.assertEqual(matching["quantity"], sum(row["quantity"] for row in expected))
+                priced = [row for row in expected if "after" in row]
+                self.assertEqual(matching["gbp"], f"{self.line_total(priced):.2f}" if priced else None)
+                self.assertEqual(matching["unpriced_count"], len(expected) - len(priced))
+                self.assertIn(f"≈ {whole:,.2f}".replace("≈ ", "≈ £"), soup.select_one(".collection-summary").get_text())
+        soup, context = self.collection("?set=ltr")
+        results = soup.select_one(".collection-results").get_text(" ", strip=True)
+        self.assertIn("5 matching lines", results)
+        self.assertIn("1 unpriced line is not counted", results)
+        self.assertEqual(context["active_filters"][0]["remove_url"], "/inventory")
+        self.assertIn("whole collection", soup.select_one(".collection-summary").get_text())
+
+    def test_facet_counts_follow_the_search_and_other_filters(self):
+        _soup, context = self.collection("?rarity=mythic")
+        finish = {item["value"]: (item["label"], item["count"]) for item in context["facets"]["finish"]}
+        mythic = [row for row in self.rows if row["rarity"] == "mythic"]
+        self.assertEqual(finish["all"], ("All", len(mythic)))
+        self.assertEqual(finish["foil"][1], sum(1 for row in mythic if row["finish"] == "foil"))
+        rarity = {item["value"]: item["count"] for item in context["facets"]["rarity"]}
+        self.assertEqual(rarity[""], 13, "a dimension's own filter does not narrow its counts")
+        self.assertEqual(list(rarity), ["", "mythic", "rare", "uncommon", "common"])
+        sets = {item["value"]: item["count"] for item in context["facets"]["set"]}
+        self.assertEqual(sets, {code: sum(1 for row in mythic if row["set_code"] == code) for code in ("ltr", "dmu", "neo")})
+        self.assertEqual(context["facets"]["unpriced"], 0)
+        self.assertEqual(context["filter_count"], 1)
+
+        with self.app.app_context():
+            db.session.add(Card(scryfall_id="00000000-0000-4000-8000-888888888888", name="Etched line", set_code="neo",
+                                set_name="Neon", collector_number="430", rarity="mythic", finish="etched",
+                                finish_display="Etched foil", quantity=1))
+            db.session.commit()
+        soup, context = self.collection("?finish=foil")
+        labels = {item["value"]: item["label"] for item in context["facets"]["finish"]}
+        self.assertEqual(labels["foil"], "Foil and etched", "etched groups with foil and the label says so")
+        self.assertIn("Etched line", {view["card"].name for view in context["card_views"]})
+        chip = soup.select_one('.active-filters a[href="/inventory"]')
+        self.assertIn("Foil and etched", chip.get_text())
+
+    def test_new_sorts_and_unpriced_lines_last(self):
+        units = {row["name"]: Decimal(row["after"]) for row in self.rows}
+        for sort, reverse in (("unit-desc", True), ("unit-asc", False)):
+            with self.subTest(sort=sort):
+                rows = sorted(self.rows, key=lambda row: (units[row["name"]], row["name"]), reverse=reverse)
+                expected = [row["name"] for row in rows] + [self.unpriced["name"]]
+                _soup, context = self.collection(f"?sort={sort}")
+                self.assertEqual([view["card"].name for view in context["card_views"]], expected)
+        _soup, context = self.collection("?sort=price-asc")
+        self.assertEqual(context["card_views"][-1]["card"].name, self.unpriced["name"])
+        with self.app.app_context():
+            card = Card.query.filter_by(name="Card 05").one()
+            card.created_at = datetime(2030, 1, 1)
+            db.session.commit()
+        _soup, context = self.collection("?sort=added-desc")
+        self.assertEqual(context["card_views"][0]["card"].name, "Card 05")
+        self.assertEqual(context["selected_sort"], "added-desc")
+
+    def test_list_view_and_pagination_keep_every_parameter(self):
+        with self.app.app_context():
+            for number in range(15):
+                db.session.add(Card(scryfall_id=f"extra-{number}", name=f"Extra {number:02d}", set_code="ltr", set_name="Lord",
+                                    collector_number=str(500 + number), rarity="common", finish="nonfoil",
+                                    finish_display="Non-foil", quantity=1))
+            db.session.commit()
+        soup, context = self.collection("?view=list&finish=nonfoil&sort=name-desc&q=a")
+        self.assertEqual(context["selected_view"], "list")
+        self.assertEqual(context["total_pages"], 2)
+        self.assertEqual(len(soup.select(".card-list article.card-row")), 20)
+        self.assertEqual(soup.select(".card-tile"), [])
+        row = soup.select_one("article.card-row")
+        self.assertIsNotNone(row.select_one(".card-row-unit"))
+        self.assertIsNotNone(row.select_one("a.card-row-link[href^='/cards/']"))
+        links = [link["href"] for link in soup.select(".pagination a.page-link")]
+        self.assertTrue(links)
+        for href in links:
+            self.assertIn("view=list", href)
+            self.assertIn("finish=nonfoil", href)
+            self.assertIn("sort=name-desc", href)
+            self.assertIn("q=a", href)
+        current = soup.select_one('.collection-views a[aria-current]')
+        self.assertEqual(current.get_text(strip=True), "List")
+        grid = soup.select_one('.collection-views a:not([aria-current])')["href"]
+        self.assertNotIn("view=", grid)
+        self.assertIn("finish=nonfoil", grid)
+        soup, context = self.collection("?view=list&finish=nonfoil&sort=name-desc&q=a&page=2")
+        self.assertEqual(context["page"], 2)
+        self.assertEqual(len(soup.select("article.card-row")), context["total_results"] - 20)
+
+    def test_tile_labels_line_value_and_since_added_change(self):
+        soup, context = self.collection("?sort=price-desc")
+        view = context["card_views"][0]
+        self.assertIsNotNone(view["movement"])
+        tile = soup.select_one("article.card-tile")
+        text = tile.get_text(" ", strip=True)
+        self.assertIn(f"×{view['card'].quantity}", text)
+        if view["card"].quantity > 1:
+            self.assertIn("each", tile.select_one(".card-tile-price").get_text())
+        self.assertIn("since added", text)
+        self.assertEqual(tile.select_one(".inspector-title").get_text(strip=True), view["card"].name)
+        self.assertEqual(tile.select_one("[data-close-dialog]")["aria-label"], "Close inspector")
+        soup, _context = self.collection("?priced=no")
+        self.assertIn("Guide price unavailable", soup.select_one(".card-tile-price").get_text())
+
+    def test_empty_states(self):
+        soup, _context = self.collection("?q=zzzz&finish=foil")
+        empty = soup.select_one(".empty-state")
+        self.assertIn("“zzzz”", empty.get_text())
+        self.assertEqual(empty.select_one("a.btn-primary")["href"], "/inventory")
+        with self.app.app_context():
+            QuantityLot.query.delete()
+            GuideObservationValue.query.delete()
+            Card.query.delete()
+            db.session.commit()
+        soup, _context = self.collection(rows=[])
+        empty = soup.select_one(".empty-state")
+        self.assertEqual(empty.select_one("a.btn-primary")["href"], "/upload")
+        self.assertIsNone(soup.select_one(".toolbar"))
+        self.assertNotIn("£0.00", soup.get_text())
+
+
+class CardDetailTests(RouteContextCase):
+    def setUp(self):
+        super().setUp()
+        self.rows, self.unpriced = self.seed_inventory()
+        with self.app.app_context():
+            self.card_id = Card.query.filter_by(name="Card 05").one().id
+            self.unpriced_id = Card.query.filter_by(name=self.unpriced["name"]).one().id
+
+    def detail(self, card_id, rows=None):
+        response, context = self.get(f"/cards/{card_id}", prices=self.index(rows or self.rows, "after"))
+        return BeautifulSoup(response.data, "html.parser"), context
+
+    def test_history_comes_from_stored_observations(self):
+        soup, context = self.detail(self.card_id)
+        self.assertEqual(len(context["card_history"]), 1)
+        self.assertIsNone(soup.select_one("[data-history-chart]"))
+        self.assertIn("One guide price recorded", soup.get_text())
+        with self.app.app_context():
+            record_observation(self.index(self.rows, "after"), RATE, SOURCE)
+            db.session.commit()
+            stored = [value.gbp_unit for value in GuideObservationValue.query.filter_by(card_id=self.card_id).order_by(GuideObservationValue.id)]
+        soup, context = self.detail(self.card_id)
+        points = json.loads(soup.select_one("[data-history-chart]")["data-points"])
+        self.assertEqual([Decimal(point["gbp"]) for point in points], stored)
+        self.assertEqual(soup.select_one("[data-history-chart]")["data-subject"], "card")
+        self.assertEqual(soup.select_one("#history-title").get_text(strip=True), "Guide price history")
+        self.assertNotIn("Collection value", soup.select_one(".history-section").get_text())
+        self.assertEqual(len(soup.select("details.chart-table tbody tr")), 2)
+        with self.app.app_context():
+            fresh = Card(scryfall_id="00000000-0000-4000-8000-777777777777", name="New line", set_code="dmu", set_name="Dominaria",
+                         collector_number="1", rarity="rare", finish="nonfoil", finish_display="Non-foil", quantity=1)
+            db.session.add(fresh)
+            db.session.commit()
+            fresh_id = fresh.id
+        soup, context = self.detail(fresh_id)
+        self.assertEqual(context["card_history"], [])
+        self.assertIn("No guide prices recorded for this card yet", soup.get_text())
+        self.assertIsNone(soup.select_one("[data-history-chart]"))
+
+    def test_lots_and_since_added_change(self):
+        row = next(row for row in self.rows if row["name"] == "Card 05")
+        soup, context = self.detail(self.card_id)
+        before, after, quantity = Decimal(row["before"]), Decimal(row["after"]), row["quantity"]
+        change = (after - before) * quantity
+        self.assertEqual(Decimal(context["movement"]["change_gbp"]), change)
+        lots = context["lots"]
+        self.assertEqual(len(lots), 1)
+        self.assertEqual((lots[0]["original_quantity"], lots[0]["remaining_quantity"]), (quantity, quantity))
+        self.assertEqual(Decimal(lots[0]["baseline_gbp"]), before)
+        self.assertEqual(Decimal(lots[0]["change_gbp"]), change)
+        cells = [cell.get_text(" ", strip=True) for cell in soup.select(".holdings-table tbody tr > *")]
+        self.assertIn(f"{quantity} of {quantity}", cells[1])
+        self.assertIn(f"£{before:.2f}", cells[2])
+        self.assertIn(f"£{after:.2f}", cells[3])
+        self.assertIn(f"£{abs(change):.2f}", cells[4])
+
+    def test_goal_links_and_cardmarket_link(self):
+        soup, _context = self.detail(self.card_id)
+        self.assertIsNone(soup.select_one("[data-cardmarket-link]"))
+        self.assertIn("No goal ownership record links this card", soup.get_text())
+        with self.app.app_context():
+            card = db.session.get(Card, self.card_id)
+            card.cardmarket_url = "https://www.cardmarket.com/en/Magic/Products/Singles/test"
+            goal = CollectionGoal(slug="test-goal", name="Test goal")
+            entry = GoalCard(goal=goal, stable_key="card-05", position=3, name=card.name, accepted_scryfall_ids=card.scryfall_id)
+            db.session.add(GoalCardPrinting(goal_card=entry, card=card, scryfall_id=card.scryfall_id, set_code=card.set_code,
+                                            collector_number=card.collector_number, finish=card.finish, language="en", quantity=1))
+            db.session.commit()
+            entry_id = entry.id
+        soup, context = self.detail(self.card_id)
+        market = soup.select_one("[data-cardmarket-link]")
+        self.assertEqual(market["href"], "https://www.cardmarket.com/en/Magic/Products/Singles/test")
+        self.assertEqual(market["rel"], ["noopener", "noreferrer"])
+        self.assertEqual([link["goal"].slug for link in context["goal_links"]], ["test-goal"])
+        href = soup.select_one(".goal-links a")["href"]
+        self.assertEqual(href, f"/goals/test-goal?focus={entry_id}#card-{entry_id}")
+        self.assertIn("Test goal", soup.select_one(".goal-links").get_text())
+
+    def test_unpriced_card_says_unavailable_and_never_zero(self):
+        soup, context = self.detail(self.unpriced_id)
+        self.assertIsNone(context["view"]["price"]["gbp"])
+        self.assertIsNone(context["movement"])
+        self.assertEqual(soup.select_one(".hero-value-amount").get_text(strip=True), "Guide price unavailable")
+        self.assertIn("exact printing and finish", soup.select_one(".card-detail-why").get_text())
+        self.assertNotIn("£0.00", soup.get_text())
+
+    def test_archived_sources_have_readable_labels(self):
+        with self.app.app_context():
+            card = db.session.get(Card, self.card_id)
+            db.session.add(PriceSnapshot(card=card, source="ebay_uk", price_gbp=12.5, source_url="https://example.test/1", title="Listing"))
+            db.session.add(PriceSnapshot(card=card, source="cardmarket_uk", price_gbp=14, source_url="https://example.test/2", title="Other"))
+            db.session.commit()
+        soup, _context = self.detail(self.card_id)
+        sources = [cell.get_text(strip=True) for cell in soup.select(".archive-table td[data-label=Source]")]
+        self.assertEqual(sorted(sources), ["Cardmarket UK", "eBay UK"])
+        self.assertIn("currency uncertain", soup.select_one(".archive-table").get_text())
+        self.assertNotIn("ebay_uk", soup.select_one(".archive-table").get_text())
 
 
 if __name__ == "__main__":
