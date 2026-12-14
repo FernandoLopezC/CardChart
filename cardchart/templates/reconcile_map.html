@@ -50,7 +50,7 @@
     <div class="field"><label class="field-label" for="default_finish">Default finish <span class="field-flag">Optional</span></label><select id="default_finish" name="default_finish"{{ invalid('default_finish') }}{{ described('default_finish', 'default_finish-hint') }}>
       <option value="">Use the mapped finish</option>{% for value, label in [('nonfoil', 'Non-foil'), ('foil', 'Foil'), ('etched', 'Etched foil')] %}<option value="{{ value }}" {% if values.get('default_finish') == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
     </select>{{ field_error('default_finish') }}<p class="field-hint" id="default_finish-hint">Used when a row has no finish value.</p></div>
-    <div class="field"><label class="field-label" for="default_language">Default language code <span class="field-flag">Optional</span></label><input id="default_language" name="default_language" type="text" value="{{ values.get('default_language', 'en') }}" maxlength="12" autocomplete="off" aria-describedby="default_language-hint"><p class="field-hint" id="default_language-hint">The Scryfall language code: en is English, ja is Japanese. For example: ja</p></div>
+    <div class="field"><label class="field-label" for="default_language">Default language code <span class="field-flag">Optional</span></label><input id="default_language" name="default_language" type="text" value="{{ values.get('default_language', 'en') }}" maxlength="12" autocomplete="off" aria-describedby="default_language-hint"><p class="field-hint" id="default_language-hint">Scryfall language code. For example: ja (Japanese)</p></div>
   </div>
   {% if batch.kind == 'disposal' %}<fieldset class="choice-group reconcile-basis">
     <legend>Disposal status handling</legend>

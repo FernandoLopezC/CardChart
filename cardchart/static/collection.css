@@ -81,7 +81,10 @@
 /* A long filter value wraps inside its chip instead of pushing past the page edge (enlarged text). */
 .active-filters .chip { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .active-filters > .chip-row + * { margin-top: 0; }
-.active-filters > .clear-all { margin: 0 0 var(--s-2) var(--s-1); vertical-align: middle; }
+/* The space before "Clear all" belongs to the last chip, so a "Clear all" that wraps to its own line
+   starts at the chips' left edge. */
+.active-filters > .chip-row > li:last-child { margin-right: var(--s-3); }
+.active-filters > .clear-all { margin: 0 0 var(--s-2); vertical-align: middle; }
 .chip-remove { color: var(--text); }
 .chip-remove .icon { width: 1.15em; height: 1.15em; color: var(--text-3); }
 .chip-remove:hover .icon { color: var(--text); }
@@ -303,6 +306,13 @@
   .filter-set select { width: 100%; }
   .filter-group-end .chip { align-self: flex-start; }
   .clear-all { min-height: var(--tap); }
+  /* The 44px target reaches past its text, so its line takes only the text plus the chips' 8px above
+     and below: a "Clear all" on its own line keeps the normal gap to the results line. The margins
+     keep the chips' 4px midpoint offset, so on a chip line it stays centred with the chips. */
+  .active-filters > .clear-all {
+    margin-top: calc(var(--s-2) - (var(--tap) - 1lh) / 2);
+    margin-bottom: calc(2 * var(--s-2) - (var(--tap) - 1lh) / 2);
+  }
 
   /* With scripts on (the filters start closed) and room at the text size in use: search and the
      layout toggle share the first row, sort and Filters the second. The Filters disclosure follows

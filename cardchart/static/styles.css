@@ -977,12 +977,13 @@ legend {
 }
 
 /* At normal text size: icon 18px at 12px from the edge, text from 40px, 12px right padding. With
-   enlarged text the icon grows only to 20px and the inset and gaps shrink (to 6px, 4px and 4px at
-   200%), so a placeholder keeps the room it needs on a phone. */
+   enlarged text the icon scales with the text (1.125rem, like the neighbouring icons) while the
+   inset and the gap after the icon shrink to 8px and the right padding to 4px, so a placeholder
+   keeps the room it needs on a phone. */
 .search-field {
-  --search-inset: max(6px, calc(36px - 1.5rem));
-  --search-icon: min(1.125rem, 20px);
-  --search-gap: max(4px, calc(16px - 0.375rem));
+  --search-inset: max(8px, calc(36px - 1.5rem));
+  --search-icon: 1.125rem;
+  --search-gap: max(8px, calc(16px - 0.375rem));
   position: relative;
 }
 .search-field > .icon {
@@ -1419,10 +1420,11 @@ button.card-art:active,
 a.card-art:active { transform: none; }
 button.card-art:focus-visible,
 a.card-art:focus-visible { outline-offset: 3px; }
-/* Collection tiles: keyboard focus on the art rings the whole tile, 2px out (inside the page gutter),
-   as the binder pockets do. */
+/* Collection tiles: keyboard focus on the art rings the whole tile, as the binder pockets do. The
+   ring sits 6px out so the tile text keeps clear of it, and ends 8px out, inside the 16px phone
+   gutter. */
 .card-tile { border-radius: var(--r-md); }
-.card-tile:has(> button.card-art:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.card-tile:has(> button.card-art:focus-visible) { outline: 2px solid var(--focus); outline-offset: 6px; }
 .card-tile > button.card-art:focus-visible { outline: none; }
 .card-art-placeholder {
   position: absolute;
@@ -1843,10 +1845,21 @@ a.rank-label:hover { color: var(--accent-strong); text-decoration: underline; }
 .facts dd { margin: 0; color: var(--text); font-weight: var(--fw-semibold); text-align: right; overflow-wrap: anywhere; }
 .facts dd .delta { justify-content: flex-end; }
 .rank-value .delta { justify-content: flex-end; }
-/* Phones: a change in a ranked row stacks on purpose (percentage under the amount, at its left
-   edge), so the name keeps its width. */
-@media (max-width: 720px) {
-  .rank-value .delta-values { display: inline-grid; justify-items: start; }
+/* A ranked row too narrow for the name, a one-line identity and a one-line change (25em of the
+   row's own font size) stacks the change so the name keeps its width. Column exception to the
+   .delta stacking rule: in this right-hand value column both lines end on the column's right edge,
+   so every amount and percentage lines up down the list; the arrow stays beside the amount. */
+@container (max-width: 25em) {
+  .rank-value .delta { display: inline-grid; grid-template-columns: 1fr auto; justify-items: end; }
+  .rank-value .delta-values { display: contents; }
+  .rank-value .delta-percent { grid-column: 1 / -1; }
+}
+/* When the value has moved under the name (above), it is a left-aligned line again and takes the
+   shared stacking: percentage at the amount's left edge. */
+@container (max-width: 17em) {
+  .rank-item > .rank-value .delta { display: inline-flex; }
+  .rank-item > .rank-value .delta-values { display: inline-grid; justify-items: start; }
+  .rank-item > .rank-value .delta-percent { grid-column: auto; }
 }
 
 .plain-list { display: grid; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border); }
@@ -1895,6 +1908,11 @@ a.rank-label:hover { color: var(--accent-strong); text-decoration: underline; }
 .data-table .num { text-align: right; }
 .data-table a { overflow-wrap: anywhere; }
 .data-table .cell-wide { min-width: 14rem; }
+/* Tablet widths: the archive's legacy-amount note wraps between words under its amount, so the
+   four columns fit the wrap instead of overflowing it. */
+@media (min-width: 721px) and (max-width: 1023px) {
+  .archive-table td.num small { white-space: normal; }
+}
 
 /* Stack tables (snapshot table, holdings, archive, workflow tables): a normal table from tablet width
    up; on phones each record is one card of label/value rows (labels come from each cell's data-label),
@@ -1981,8 +1999,8 @@ a.rank-label:hover { color: var(--accent-strong); text-decoration: underline; }
 .details > summary::after {
   content: "";
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: 1.125rem; /* the select chevron size rule: 18px at normal text size, scales with the text */
+  height: 1.125rem;
   background: currentColor;
   color: var(--text-3);
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9.5 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;

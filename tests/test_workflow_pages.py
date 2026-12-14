@@ -279,7 +279,7 @@ class WorkflowPageTests(unittest.TestCase):
         # A name with spaces gets the two-line phone minimum; a long identifier is cut with its tooltip.
         self.assertIn('<td class="sample-text">Brand New Card</td>', html)
         self.assertIn(f'<td title="{PRINTING_ID}"><span class="sample-id">{PRINTING_ID}</span></td>', html)
-        self.assertIn("The Scryfall language code: en is English, ja is Japanese. For example: ja</p>", html)
+        self.assertIn(">Scryfall language code. For example: ja (Japanese)</p>", html)
         self.assertIn("Comma-separated, exact values from the status column. For example: Completed</p>", html)
 
     def test_mapping_error_is_shown_at_the_quantity_column(self):

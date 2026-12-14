@@ -69,11 +69,12 @@
 .chart-body { border-radius: var(--r-sm); }
 .chart-body:has(svg:focus-visible) { outline: 2px solid var(--focus); outline-offset: var(--s-2); }
 .chart-table { margin-top: var(--s-3); container-type: inline-size; }
-/* Enlarged text: the snapshot count goes under "Show snapshots as a table" (the chevron stays on the
-   first line) instead of squeezing the label. em is the disclosure's font size. */
+/* Enlarged text: the snapshot count goes under "Show snapshots as a table" instead of squeezing the
+   label, and the chevron keeps its own column beside the label (the label wraps before the chevron
+   would drop to a line of its own). em is the disclosure's font size. */
 @container (max-width: 18em) {
-  .chart-table > summary { flex-wrap: wrap; row-gap: 2px; }
-  .chart-table > summary > .details-meta { order: 2; flex-basis: 100%; margin-left: 0; }
+  .chart-table > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; }
+  .chart-table > summary > .details-meta { order: 2; grid-column: 1; margin-left: 0; }
 }
 .chart-table .data-table th[scope="row"] { color: var(--text); background: none; font-size: var(--fs-14); font-weight: var(--fw-regular); }
 .chart-table .delta { justify-content: flex-end; }

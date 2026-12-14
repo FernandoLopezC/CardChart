@@ -526,7 +526,7 @@ class CollectionPageTests(RouteContextCase):
         for article, view in zip(soup.select("article.card-row"), context["card_views"]):
             quantity = view["card"].quantity
             value_label = article.select_one(".card-row-value .row-label").get_text(strip=True)
-            self.assertEqual(value_label, f"Line value, {quantity} {'copy' if quantity == 1 else 'copies'}", "one form, copy count always shown")
+            self.assertEqual(value_label, f"Line value, {quantity}\u00a0{'copy' if quantity == 1 else 'copies'}", "one form, copy count always shown and kept on one line")
             self.assertEqual(article.select_one(".card-row-delta .row-label").get_text(strip=True), "Since added")
             each = article.select_one(".row-each")
             if quantity > 1 and view["price"]["gbp"] is not None:

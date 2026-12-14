@@ -36,7 +36,7 @@
       </div>
     </div>
     <div class="inspector-section">
-      <p class="inspector-label">Line value, {{ card.quantity }} {{ 'copy' if card.quantity == 1 else 'copies' }}</p>
+      <p class="inspector-label">Line value, {{ card.quantity }}&nbsp;{{ 'copy' if card.quantity == 1 else 'copies' }}</p>
       <p class="inspector-price{% if view.line_gbp is none %} is-unavailable{% endif %}">{% if view.line_gbp is not none %}{{ ui.gbp(view.line_gbp) }}{% else %}No guide price{% endif %}</p>
       {%- if view.line_gbp is none %}<p class="inspector-why">Scryfall lists no guide price for this exact printing and finish.</p>{% endif %}
       <dl class="facts">
@@ -206,7 +206,7 @@
     <span class="card-row-qty num">×{{ card.quantity }}</span>
     <span class="card-row-unit num">{% if view.price.gbp is not none %}{{ ui.gbp(view.price.gbp) }}{% else %}<span class="text-3">No guide price</span>{% endif %}</span>
     {#- row-label names the figure: visible on phones (no column heads there), for screen readers elsewhere. -#}
-    <span class="card-row-value num"><span class="row-label">Line value, {{ card.quantity }} {{ 'copy' if card.quantity == 1 else 'copies' }}</span>{% if view.line_gbp is not none %}<span>{{ ui.gbp(view.line_gbp) }}</span>{% if card.quantity > 1 and view.price.gbp is not none %}<small class="row-each">{{ ui.gbp(view.price.gbp) }} each</small>{% endif %}{% else %}<span class="row-unpriced">No guide price</span>{% endif %}</span>
+    <span class="card-row-value num"><span class="row-label">Line value, {{ card.quantity }}&nbsp;{{ 'copy' if card.quantity == 1 else 'copies' }}</span>{% if view.line_gbp is not none %}<span>{{ ui.gbp(view.line_gbp) }}</span>{% if card.quantity > 1 and view.price.gbp is not none %}<small class="row-each">{{ ui.gbp(view.price.gbp) }} each</small>{% endif %}{% else %}<span class="row-unpriced">No guide price</span>{% endif %}</span>
     <span class="card-row-delta"><span class="row-label">Since added</span>{% if view.movement %}{{ ui.delta(view.movement.change_gbp, view.movement.percent) }}{% else %}<span class="row-none">Not enough price history</span>{% endif %}</span>
   </article>
   {%- endfor %}

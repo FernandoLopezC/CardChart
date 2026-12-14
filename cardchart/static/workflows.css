@@ -503,10 +503,14 @@
 .candidate-card-body { display: grid; gap: var(--s-3); }
 .candidate-card:has(.candidate-select input:not(:checked)) .candidate-card-body { opacity: 0.55; }
 .version-list { display: grid; gap: var(--s-2); margin: 0; padding: 0; border: 0; }
+/* A code example in help text (a Scryfall filter) may break anywhere, so with enlarged text it never
+   widens the builder column past the screen. */
+.builder-controls .field-hint code { overflow-wrap: anywhere; }
 /* A group of fields with one shared label (legend) and help line, such as a number range. */
 .field-group { display: grid; gap: 6px; min-width: 0; padding: 0; border: 0; }
 .field-group > legend { margin-bottom: 6px; padding: 0; }
-.field-group > .field-row { margin-top: var(--s-2); }
+/* The pair sits side by side (two equal columns) wherever each field keeps 7rem; with enlarged text it stacks. */
+.field-group > .field-row { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); gap: var(--s-3); margin-top: var(--s-2); }
 .version-list > legend { margin-bottom: var(--s-2); padding: 0; color: var(--text-2); font-size: var(--fs-14); }
 .candidate-version { display: grid; gap: var(--s-2); padding: var(--s-3); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); }
 .candidate-version .choice-row { background: var(--surface-1); }

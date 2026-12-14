@@ -211,6 +211,15 @@
   @media (max-width: 480px) {
     .goal-export-meta-long { display: none; }
   }
+  /* 390-480px: "Refresh guides" stays on one line and Export takes the rest of the row (its large grow
+     factor gives it almost all free space). Export keeps its one-line title as its minimum, so with
+     enlarged text the row still wraps, and then each button fills its own row. Below 390px Refresh may
+     wrap its label to two lines (rules above). */
+  @media (min-width: 390px) and (max-width: 480px) {
+    .goal-actions .goal-export { flex: 1000 1 0; min-width: min-content; }
+    .goal-actions .refresh-form { flex: 1 0 auto; }
+    .goal-actions .refresh-form .btn { white-space: nowrap; }
+  }
   .goal-progress { margin-top: var(--s-2); }
   .goal-progress-figure strong { font-size: var(--fs-28); }
   .goal-progress-figure { font-size: var(--fs-14); }
