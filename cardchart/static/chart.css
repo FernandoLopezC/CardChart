@@ -13,12 +13,16 @@
   min-height: 3.25rem;
   font-weight: var(--fw-regular);
 }
-.chart-readout-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s-3); }
+.chart-readout-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s-3); min-height: 1.75rem; }
+.chart-readout-date { color: var(--text-2); font-size: var(--fs-14); font-weight: var(--fw-semibold); }
 .chart-readout-value { color: var(--text); font-size: var(--fs-22); font-weight: var(--fw-semibold); line-height: var(--lh-heading); }
 .chart-readout-meta { color: var(--text-2); font-size: var(--fs-14); }
 .chart-readout-change { font-size: var(--fs-14); font-weight: var(--fw-semibold); }
-.text-flat { color: var(--text-2); }
-.text-none { color: var(--text-3); }
+.chart-readout-value:empty,
+.chart-readout-change:empty { display: none; }
+/* At rest only the range shows; the value and change appear while a point is inspected. */
+[data-readout-state="rest"] .chart-readout-date { color: var(--text); font-size: var(--fs-16); }
+[data-readout-state="rest"] .chart-readout-meta { color: var(--text-3); }
 
 .chart-body {
   --axis-w: calc(var(--axis-ch, 6ch) + var(--s-3));

@@ -334,7 +334,7 @@ def refresh_guides():
         current_app.extensions.pop("cardchart_eur_gbp_rate", None)
         rates = load_eur_to_gbp_rate()
     except (requests.RequestException, KeyError, OSError, ValueError) as exc:
-        flash(f"Guide refresh failed. The last valid cache was retained: {exc}", "error")
+        flash(f"Guide refresh failed: {exc}. The last good guide prices are still in use.", "error")
         return redirect(destination)
 
     try:
@@ -344,13 +344,14 @@ def refresh_guides():
     except Exception:
         db.session.rollback()
         current_app.logger.exception("Guide data refreshed but observation recording failed.")
-        flash("Guide data refreshed, but price history could not be saved. Retry Refresh guides.", "error")
+        flash("Guide prices refreshed, but price history could not be saved. Select Refresh guides again.", "error")
         return redirect(destination)
     if rates is None:
-        flash("Guide data refreshed, but the current ECB exchange rate is unavailable. GBP values are unavailable.", "warning")
+        flash("Guide prices refreshed, but the ECB exchange rate is unavailable, so GBP values cannot be shown.", "warning")
     else:
-        outcome = "unchanged upstream" if previous == load_bulk_metadata() else "updated"
-        flash(f"Scryfall guide data {outcome}. ECB rate dated {rates['rate_date']}. Collection observation saved.", "success")
+        outcome = "Guide prices checked: Scryfall has no newer prices." if previous == load_bulk_metadata() else "Guide prices updated from Scryfall."
+        rate_date = current_app.jinja_env.filters["shortdate"](rates["rate_date"])
+        flash(f"{outcome} ECB exchange rate from {rate_date}. Today's collection value was added to the chart.", "success")
     return redirect(destination)
 
 
@@ -721,9 +722,9 @@ def refresh_goal_bulk():
     try:
         lookup = load_bulk_lookup(refresh=True)
     except (requests.RequestException, KeyError, OSError, ValueError) as exc:
-        flash(f"Scryfall bulk refresh failed: {exc}", "error")
+        flash(f"Scryfall card data could not be downloaded: {exc}", "error")
     else:
-        flash(f"Scryfall bulk data is ready with {len(lookup.cards)} cards.", "success")
+        flash(f"Scryfall card data is ready: {len(lookup.cards):,} cards.", "success")
     return redirect(url_for("main.new_goal"))
 
 
@@ -1111,10 +1112,10 @@ def update_goal_card(slug, goal_card_id):
             if request.form.get("printing_id"):
                 printing = GoalCardPrinting.query.filter_by(id=int(request.form["printing_id"]), goal_card_id=goal_card.id).first()
                 if printing is None:
-                    raise ValueError("The ownership record was not found. Reopen the editor.")
+                    raise ValueError("That owned version was not found. Reopen the editor.")
             if any(p is not printing and (p.scryfall_id.lower(), p.finish.lower(), p.language.lower()) ==
                    (version.scryfall_id, version.finish, version.language) for p in goal_card.printings):
-                raise ValueError("This version already has an ownership record. Edit that record instead.")
+                raise ValueError("This version is already recorded as owned. Edit that entry instead.")
             selected_card = None
             if request.form.get("card_id"):
                 selected_card = db.session.get(Card, int(request.form["card_id"]))
@@ -1146,7 +1147,7 @@ def update_goal_card(slug, goal_card_id):
         flash("Choose whether the card is owned or missing.", "error")
         return redirect(url_for("main.edit_goal_card", slug=slug, goal_card_id=goal_card_id))
     db.session.commit()
-    flash("Ownership updated.", "success")
+    flash(ownership_saved_message(goal_card, version if request.form.get("status") == "owned" else None), "success")
     return redirect(url_for("main.goal_detail", slug=slug))
 
 
@@ -1212,7 +1213,7 @@ def quick_update_goal_card(slug, goal_card_id):
         )
 
     db.session.commit()
-    flash("Collection updated.", "success")
+    flash(ownership_saved_message(goal_card, version if request.form.get("status") == "owned" else None), "success")
     return redirect(
         url_for(
             "main.goal_detail",
@@ -1223,6 +1224,13 @@ def quick_update_goal_card(slug, goal_card_id):
             _anchor=f"card-{goal_card_id}",
         )
     )
+
+
+def ownership_saved_message(goal_card, version=None):
+    """Confirmation that names the card and the saved status, e.g. "Elven Chorus saved as Owned (Foil)."."""
+    if version is None:
+        return f"{goal_card.name} marked Missing."
+    return f"{goal_card.name} saved as Owned ({version.label})."
 
 
 def goal_card_for_slug(slug, goal_card_id):
@@ -1243,15 +1251,16 @@ def upload():
 
         try:
             result = import_cards(file)
+            looked_up = f" {result.fallbacks} had no Scryfall ID and were looked up by set and collector number." if result.fallbacks else ""
             flash(
-                f"Imported {result.imported} cards; enriched {result.enriched} with Scryfall data; "
-                f"used {result.fallbacks} fallback lookups; updated {result.goal_matches} goal entries.",
+                f"Imported {result.imported} cards. {result.enriched} matched Scryfall card data.{looked_up} "
+                f"{result.goal_matches} goal {'entry' if result.goal_matches == 1 else 'entries'} updated.",
                 "success",
             )
             for warning in result.warnings[:5]:
                 flash(warning, "warning")
             if len(result.warnings) > 5:
-                flash(f"{len(result.warnings) - 5} more import warnings were hidden.", "warning")
+                flash(f"{len(result.warnings) - 5} more import warnings are not shown.", "warning")
             return redirect(url_for("main.inventory"))
         except Exception as exc:
             db.session.rollback()

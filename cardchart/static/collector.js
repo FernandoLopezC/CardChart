@@ -64,6 +64,43 @@
     });
   });
 
+  // Auto-submit: a select with data-auto-submit applies its choice at once. The form keeps a
+  // visible submit button for browsers without scripts.
+  document.querySelectorAll('select[data-auto-submit]').forEach(select => {
+    select.addEventListener('change', () => {
+      const form = select.form;
+      if (!form) return;
+      if (form.requestSubmit) form.requestSubmit(); else form.submit();
+    });
+  });
+
+  // Disclosures marked data-collapse-on-phone start closed on phone widths and open elsewhere.
+  const phone = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(max-width: 720px)') : null;
+  document.querySelectorAll('details[data-collapse-on-phone]').forEach(details => {
+    if (phone && phone.matches) details.open = false;
+    details.classList.add('is-ready');
+  });
+
+  // Toasts: flash messages float above the bottom navigation and can be dismissed. Without
+  // scripts they stay in the page flow and the dismiss button stays hidden.
+  document.querySelectorAll('[data-toast-region]').forEach(region => {
+    region.querySelectorAll('[data-dismiss-toast]').forEach(button => {
+      button.hidden = false;
+      button.addEventListener('click', () => {
+        const toast = button.closest('.toast');
+        const neighbour = toast.nextElementSibling || toast.previousElementSibling;
+        toast.remove();
+        const next = neighbour && neighbour.querySelector('[data-dismiss-toast]');
+        if (next) next.focus();
+        else {
+          region.remove();
+          const main = document.getElementById ? document.getElementById('main') : null;
+          if (main) main.focus({preventScroll: true});
+        }
+      });
+    });
+  });
+
   // Pending state: a submit button with data-pending-label is disabled and relabelled while its form submits.
   const pendingButtons = [];
   const resetPending = () => pendingButtons.splice(0).forEach(({button, form, label}) => {

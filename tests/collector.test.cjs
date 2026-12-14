@@ -113,3 +113,53 @@ test('a pending submitter outside its form (sticky dialog footer) is disabled to
  timers[0]();
  assert.equal(button.disabled,true);
 });
+
+test('selects marked data-auto-submit apply their choice at once', () => {
+ const select = new Element(), form = {submitted:0, requestSubmit(){ this.submitted += 1; }};
+ select.form = form;
+ runInNewContext(readFileSync('cardchart/static/collector.js','utf8'), {document:{querySelectorAll:s=>s === 'select[data-auto-submit]' ? [select] : []}});
+ select.listeners.change();
+ assert.equal(form.submitted,1);
+ const legacy = new Element(), oldForm = {submitted:0, submit(){ this.submitted += 1; }};
+ legacy.form = oldForm;
+ runInNewContext(readFileSync('cardchart/static/collector.js','utf8'), {document:{querySelectorAll:s=>s === 'select[data-auto-submit]' ? [legacy] : []}});
+ legacy.listeners.change();
+ assert.equal(oldForm.submitted,1, 'falls back to submit() without requestSubmit');
+});
+
+test('phone-collapsible disclosures close on phones and stay open on wider screens', () => {
+ const run = matches => {
+  const classes = new Set();
+  const details = {open:true, classList:{add:c=>classes.add(c)}};
+  runInNewContext(readFileSync('cardchart/static/collector.js','utf8'), {document:{querySelectorAll:s=>s === 'details[data-collapse-on-phone]' ? [details] : []}, window:{matchMedia:query => ({matches, query})}});
+  return {details, classes};
+ };
+ const phone = run(true);
+ assert.equal(phone.details.open,false);
+ assert.equal(phone.classes.has('is-ready'),true);
+ const desktop = run(false);
+ assert.equal(desktop.details.open,true);
+ assert.equal(desktop.classes.has('is-ready'),true);
+});
+
+test('toasts reveal a dismiss button that removes the message and keeps focus on the page', () => {
+ const region = new Element(), first = new Element(), second = new Element(), main = new Element();
+ const dismiss = [new Element(), new Element()];
+ dismiss.forEach((button, index) => { button.hidden = true; button.closest = () => [first, second][index]; button.focus = () => { button.focused = true; }; });
+ first.nextElementSibling = second; second.previousElementSibling = first;
+ first.querySelector = () => dismiss[0]; second.querySelector = () => dismiss[1];
+ first.remove = () => { first.removed = true; second.previousElementSibling = null; };
+ second.remove = () => { second.removed = true; };
+ region.querySelectorAll = s => s === '[data-dismiss-toast]' ? dismiss : [];
+ region.remove = () => { region.removed = true; };
+ main.focus = options => { main.focusOptions = options; };
+ runInNewContext(readFileSync('cardchart/static/collector.js','utf8'), {document:{querySelectorAll:s=>s === '[data-toast-region]' ? [region] : [], getElementById:id => id === 'main' ? main : null}});
+ assert.deepEqual(dismiss.map(button => button.hidden), [false, false], 'the dismiss buttons appear with scripts on');
+ dismiss[0].listeners.click();
+ assert.equal(first.removed,true);
+ assert.equal(dismiss[1].focused,true, 'focus moves to the next message');
+ dismiss[1].listeners.click();
+ assert.equal(second.removed,true);
+ assert.equal(region.removed,true, 'the empty region is removed');
+ assert.deepEqual({...main.focusOptions},{preventScroll:true});
+});

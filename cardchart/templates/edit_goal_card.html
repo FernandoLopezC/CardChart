@@ -2,6 +2,7 @@
 {% import "_ui.html" as ui with context %}
 {% block title %}Edit {{ goal_card.name }} · CardChart{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='workflows.css') }}">{% endblock %}
+{% block page_class %} page-narrow{% endblock %}
 {% block content %}
 {%- set finish_labels = {'nonfoil': 'Non-foil', 'foil': 'Foil', 'etched': 'Etched'} -%}
 {%- set language_labels = {'en': 'English', 'ja': 'Japanese', 'de': 'German', 'fr': 'French', 'it': 'Italian', 'es': 'Spanish', 'pt': 'Portuguese', 'ko': 'Korean', 'zhs': 'Simplified Chinese', 'zht': 'Traditional Chinese'} -%}
@@ -53,7 +54,7 @@
 </form>
 {% if goal_card.printings|length > 1 %}
 <section class="section workflow-section" aria-labelledby="other-records-title">
-  <div class="section-head"><h2 class="section-title" id="other-records-title">Other ownership records</h2><p class="section-sub">Each record is edited on its own.</p></div>
+  <div class="section-head"><h2 class="section-title" id="other-records-title">Other owned versions</h2><p class="section-sub">Each version is edited on its own.</p></div>
   <ul class="plain-list record-list">{% for other in goal_card.printings if not printing or other.id != printing.id %}
     <li><a href="{{ url_for('main.edit_goal_card', slug=goal.slug, goal_card_id=goal_card.id, printing_id=other.id) }}"><span>{{ other.set_code|upper }} #{{ other.collector_number }} · {{ finish_labels.get(other.finish|lower, other.finish) }} · {{ language_labels.get(other.language|lower, other.language) }} · Qty {{ other.quantity }}</span>{{ ui.icon('chevron-right') }}</a></li>
   {% endfor %}</ul>

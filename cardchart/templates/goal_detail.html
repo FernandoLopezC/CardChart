@@ -31,7 +31,7 @@
   </section>
 </header>
 
-<div class="stat-row goal-stats">
+<div class="stat-row stat-row-compact goal-stats">
   {%- for key, label in (("owned", "Owned value"), ("missing", "Missing cost")) %}
   {%- set total = price_summary[key] %}
   <div class="stat">
@@ -40,7 +40,7 @@
     <p class="stat-value is-unavailable">None</p>
     <p class="stat-meta">{{ 'Nothing owned yet' if key == 'owned' else 'Every card owned' }}</p>
     {%- else %}
-    <p class="stat-value{% if total.gbp is none %} is-unavailable{% endif %}">{% if total.gbp is not none %}≈ {{ total.gbp|money }}{% else %}Unavailable{% endif %}</p>
+    <p class="stat-value{% if total.gbp is none %} is-unavailable{% endif %}">{% if total.gbp is not none %}{{ ui.gbp(total.gbp) }}{% else %}Unavailable{% endif %}</p>
     <p class="stat-meta">{% if total.priced_count < total.card_count %}<span class="badge badge-warn">{{ ui.icon('warning') }}Partial<span class="goal-wide-only"> estimate</span></span>{% endif %}<span class="goal-wide-only">{{ total.priced_count }} of {{ total.card_count }} {{ 'card' if total.card_count == 1 else 'cards' }} priced</span></p>
     {%- endif %}
   </div>
@@ -89,7 +89,7 @@
   <nav class="chip-row goal-chips" aria-label="Checklist filters">{% for value in ('all', 'missing', 'owned', 'drops') %}<a class="chip" href="{{ url_for('main.goal_detail', slug=goal.slug, view=selected_view, filter=value, page=page if binder else 1, _anchor='checklist') }}"{% if selected_filter == value %} aria-current="page"{% endif %}>{{ filter_labels[value] }}{% if filter_counts[value] is not none %}<span class="chip-count" data-chip-count>{{ filter_counts[value] }}</span>{% endif %}</a>{% endfor %}</nav>
   <p class="toolbar-end goal-page-info">{% if binder %}{{ total_cards }} pockets{% else %}{{ total_cards }} {{ 'card' if total_cards == 1 else 'cards' }}{% endif %} · Page {{ page }} of {{ total_pages }}</p>
 </div>
-{% if binder and selected_filter != 'all' %}<p class="results-line goal-highlight-note">{{ ui.icon('info') }}<span>{{ filter_labels[selected_filter] }} pockets are highlighted. Every pocket stays in its manifest place.</span></p>{% endif %}
+{% if binder and selected_filter != 'all' %}<p class="results-line goal-highlight-note">{{ ui.icon('info') }}<span>{{ filter_labels[selected_filter] }} pockets are highlighted. Every pocket keeps its place in the checklist.</span></p>{% endif %}
 
 {%- macro status_badge(card) -%}
 {%- if card.is_owned %}{{ ui.badge('Owned', 'accent', 'check-circle') }}{% else %}{{ ui.badge('Missing', 'neutral', 'circle-dashed') }}{% endif -%}
@@ -130,7 +130,7 @@
       <p class="notice-title">Cheaper than at the previous guide refresh</p>
       <ul class="goal-drop-list">
         {%- for drop in view.price_drops %}
-        <li><span class="goal-drop-what">{{ drop.version.label }} down {{ drop.drop|money }} ({{ drop.percent }}%)</span><span class="goal-drop-change">{{ drop.before|money }} → {{ drop.after|money }} per copy</span></li>
+        <li><span class="goal-drop-what">{{ drop.version.label }} down {{ drop.drop|money }} ({{ drop.percent }}%)</span><span class="goal-drop-change">{{ ui.gbp(drop.before) }} → {{ ui.gbp(drop.after) }} per copy</span></li>
         {%- endfor %}
       </ul>
     </div></div>
@@ -143,7 +143,7 @@
         {%- set version_price = view.version_prices[version.key] %}<option value="{{ version.key }}" data-gbp="{{ version_price.gbp or '' }}" data-eur="{{ version_price.eur or '' }}" data-cardmarket-url="{{ version_price.cardmarket_url or '' }}" {{ 'selected' if version.key == view.selected_version.key }}>{{ version.label }}</option>{% endfor %}</select>
       </label>
       <div class="goal-version-price">
-        <p class="inspector-price" data-price>{% if view.selected_price.gbp %}≈ {{ view.selected_price.gbp|money }}{% if view.selected_price.eur %} ({{ view.selected_price.eur|money('€') }}){% endif %}{% else %}Price unavailable{% endif %}</p>
+        <p class="inspector-price" data-price>{% if view.selected_price.gbp %}{{ ui.gbp(view.selected_price.gbp) }}{% if view.selected_price.eur %} ({{ view.selected_price.eur|money('€') }}){% endif %}{% else %}Price unavailable{% endif %}</p>
         <p class="text-meta">Guide price per copy for the selected version</p>
         <a class="inspector-link" data-market-link {% if view.selected_price.cardmarket_url %}href="{{ view.selected_price.cardmarket_url }}"{% else %}hidden{% endif %} target="_blank" rel="noopener noreferrer">View on Cardmarket{{ ui.icon('external-link') }}</a>
       </div>
@@ -189,19 +189,7 @@
     <p class="binder-aside-title">Page {{ page }} <span class="text-3">of {{ total_pages }}</span></p>
     <p class="binder-aside-range">Pockets {{ first_pocket }}–{{ last_pocket }} of {{ goal.total_count }}</p>
     <p class="binder-aside-counts"><span>{{ ui.icon('check-circle') }}{{ owned_here }} owned</span><span>{{ ui.icon('circle-dashed') }}{{ card_views|length - owned_here }} missing</span>{% if selected_filter != 'all' %}<span>{{ ui.icon('filter') }}{{ card_views|selectattr('matches_filter')|list|length }} highlighted</span>{% endif %}</p>
-    {%- if total_pages > 1 %}
-    <nav class="binder-pager" aria-label="Binder pages">
-      <div class="binder-steps">
-      {%- if page > 1 %}<a class="btn btn-secondary binder-step" href="{{ url_for('main.goal_detail', slug=goal.slug, view='binder', filter=selected_filter, page=page - 1, _anchor='checklist') }}" rel="prev">{{ ui.icon('chevron-left') }}Previous: page {{ page - 1 }}</a>{% endif %}
-      {%- if page < total_pages %}<a class="btn btn-secondary binder-step binder-step-next" href="{{ url_for('main.goal_detail', slug=goal.slug, view='binder', filter=selected_filter, page=page + 1, _anchor='checklist') }}" rel="next">Next: page {{ page + 1 }}{{ ui.icon('chevron-right') }}</a>{% endif %}
-      </div>
-      <ol class="page-list binder-pages">
-        {%- for number in range(1, total_pages + 1) %}
-        <li><a class="page-link" href="{{ url_for('main.goal_detail', slug=goal.slug, view='binder', filter=selected_filter, page=number, _anchor='checklist') }}"{% if number == page %} aria-current="page"{% endif %} aria-label="Page {{ number }} of {{ total_pages }}">{{ number }}</a></li>
-        {%- endfor %}
-      </ol>
-    </nav>
-    {%- endif %}
+    {{ ui.pagination(page, total_pages, 'main.goal_detail', {'slug': goal.slug, 'view': 'binder', 'filter': selected_filter}, 'Binder pages', 'checklist', cls='pagination-stacked binder-pager', step_cls='binder-step') }}
   </aside>
 </div>
 {%- else %}
@@ -216,7 +204,7 @@
       <div class="card-tile-badges">{{ status_badge(card) }}</div>
       <h2 class="card-tile-name">{{ card.name }}</h2>
       {%- if price.gbp %}
-      <p class="card-tile-price"><span>≈ {{ price.gbp|money }}</span><span class="card-tile-sub">{{ view.selected_version.label }} guide</span></p>
+      <p class="card-tile-price"><span>{{ ui.gbp(price.gbp) }}</span><span class="card-tile-sub">{{ view.selected_version.label }} guide</span></p>
       {%- else %}
       <p class="card-tile-price is-unavailable"><span>Unavailable</span><span class="card-tile-sub">No {{ view.selected_version.label }} guide</span></p>
       {%- endif %}
@@ -226,17 +214,7 @@
   </article>
   {%- endfor %}
   </div>
-  {%- if total_pages > 1 %}
-  <nav class="goal-cards-pager" aria-label="Checklist pages">
-    {%- if page > 1 %}<a class="btn btn-secondary goal-step goal-step-prev" href="{{ url_for('main.goal_detail', slug=goal.slug, view='cards', filter=selected_filter, page=page - 1, _anchor='checklist') }}" rel="prev">{{ ui.icon('chevron-left') }}Previous: page {{ page - 1 }}</a>{% endif %}
-    <ol class="page-list">
-      {%- for number in range(1, total_pages + 1) %}
-      <li><a class="page-link" href="{{ url_for('main.goal_detail', slug=goal.slug, view='cards', filter=selected_filter, page=number, _anchor='checklist') }}"{% if number == page %} aria-current="page"{% endif %} aria-label="Page {{ number }} of {{ total_pages }}">{{ number }}</a></li>
-      {%- endfor %}
-    </ol>
-    {%- if page < total_pages %}<a class="btn btn-secondary goal-step goal-step-next" href="{{ url_for('main.goal_detail', slug=goal.slug, view='cards', filter=selected_filter, page=page + 1, _anchor='checklist') }}" rel="next">Next: page {{ page + 1 }}{{ ui.icon('chevron-right') }}</a>{% endif %}
-  </nav>
-  {%- endif %}
+  {{ ui.pagination(page, total_pages, 'main.goal_detail', {'slug': goal.slug, 'view': 'cards', 'filter': selected_filter}, 'Checklist pages', 'checklist', cls='goal-cards-pager', step_cls='goal-step') }}
 </div>
 {%- endif %}
 {% endblock %}

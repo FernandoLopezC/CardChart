@@ -67,9 +67,9 @@ def load_scryfall_bulk_lookup(result, row_count):
     try:
         return load_bulk_lookup(refresh=refresh)
     except requests.RequestException as exc:
-        result.warnings.append(f"Scryfall bulk data was unavailable ({exc}); using live lookups instead.")
+        result.warnings.append(f"Scryfall card data was unavailable ({exc}); each card was looked up online instead.")
     except (OSError, ValueError) as exc:
-        result.warnings.append(f"Scryfall bulk cache could not be loaded ({exc}); using live lookups instead.")
+        result.warnings.append(f"Saved Scryfall card data could not be read ({exc}); each card was looked up online instead.")
     return None
 
 
@@ -98,7 +98,7 @@ def import_card(row, line_number, result, bulk_lookup=None):
         apply_scryfall_data(card, scryfall_data)
         result.enriched += 1
     else:
-        result.warnings.append(f"Line {line_number}: imported CSV details without Scryfall enrichment.")
+        result.warnings.append(f"Line {line_number}: imported from the CSV only, without Scryfall card details.")
 
     db.session.add(card)
     result.before_quantities.setdefault(id(card), (card, before_quantity))
@@ -186,7 +186,7 @@ def fetch_by_set_and_collector(row, result, line_number):
     set_code = row["Set Code"].strip().lower()
     collector_number = quote(row["Collector Number"].strip(), safe="")
     if not set_code or not collector_number:
-        result.warnings.append(f"Line {line_number}: missing Scryfall ID and set/collector fallback data.")
+        result.warnings.append(f"Line {line_number}: no Scryfall ID, set code or collector number to find the card.")
         return None
 
     url = f"https://api.scryfall.com/cards/{set_code}/{collector_number}"

@@ -2,6 +2,7 @@
 {% import "_ui.html" as ui with context %}
 {% block title %}Map columns · CardChart{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='workflows.css') }}">{% endblock %}
+{% block page_class %} page-narrow{% endblock %}
 {% block content %}
 {%- set source_labels = {'collectr': 'Collectr', 'deckcheck': 'Deckcheck', 'ebay': 'eBay', 'buylist': 'Buylist'} -%}
 <header class="page-header workflow-header">
@@ -49,7 +50,7 @@
       <input id="eligible_statuses" name="eligible_statuses" type="text" value="{{ values.get('eligible_statuses', '') }}" autocomplete="off" aria-describedby="eligible_statuses-hint">
       <p class="field-hint" id="eligible_statuses-hint">Comma-separated, exact values from the status column, for example Completed.</p>
     </div>
-    <label class="choice-row"><input type="checkbox" name="confirmed_completed" value="yes" {% if values.get('confirmed_completed') %}checked{% endif %}><span class="choice-text"><span class="choice-title">I confirm every row is completed</span><span class="choice-hint">Needed only when no status column is mapped. Refunds, lots and other statuses are not inferred.</span></span></label>
+    <label class="choice-row"><input type="checkbox" name="confirmed_completed" value="yes" {% if values.get('confirmed_completed') %}checked{% endif %}><span class="choice-text"><span class="choice-title">I confirm every row is completed</span><span class="choice-hint">Needed only when no status column is mapped. Refunds, bundles and other statuses are not inferred.</span></span></label>
   </fieldset>{% endif %}
   <div class="form-actions"><a class="btn btn-quiet" href="{{ url_for('reconciliation.index') }}">Cancel</a><button class="btn btn-primary" type="submit" data-pending-label="Matching rows…"><span class="btn-label">Review matches</span>{{ ui.icon('arrow-right') }}</button></div>
 </form>

@@ -59,7 +59,7 @@
     <h1 class="hero-value-label" id="home-title">Collection guide value</h1>
     {%- if not stale %}{{ ui.refresh_guides_form(request.path, cls='hero-refresh') }}{% endif %}
   </div>
-  <p class="hero-value-amount{% if portfolio.gbp is none %} is-unavailable{% endif %}">{% if portfolio.gbp is not none %}≈ {{ portfolio.gbp|money }}{% else %}Unavailable{% endif %}</p>
+  <p class="hero-value-amount{% if portfolio.gbp is none %} is-unavailable{% endif %}">{% if portfolio.gbp is not none %}{{ ui.gbp(portfolio.gbp) }}{% else %}Unavailable{% endif %}</p>
   {{ charts.period_delta(period) }}
   {%- if stale %}
   <div class="notice notice-warning stale-notice" role="status">
@@ -133,7 +133,7 @@
     {%- endfor %}
   </div>
   {%- else %}
-  {{ ui.empty_state('No comparable movers yet', 'Movers appear when a card has a recorded starting guide value and a current guide value.', 'performance', heading_level=3) }}
+  {{ ui.empty_state('No movers yet', 'Movers appear when a card has a recorded starting guide value and a current guide value.', 'performance', heading_level=3) }}
   {%- endif %}
 </section>
 
@@ -150,7 +150,7 @@
       <span class="rank-num">{{ loop.index }}</span>
       <span class="card-art rank-thumb">{% if view.card.image_url %}<img src="{{ view.card.image_url }}" alt="" loading="lazy">{% endif %}</span>
       <span class="rank-main"><a class="rank-label" href="{{ url_for('main.card_detail', card_id=view.card.id) }}">{{ view.card.name }}</a><span class="rank-meta">{{ view.identity }} · ×{{ view.card.quantity }}</span></span>
-      <span class="rank-value"><span>≈ {{ view.line_gbp|money }}</span>{% if view.card.quantity > 1 %}<small>{{ view.price.gbp|money }} each</small>{% endif %}</span>
+      <span class="rank-value"><span>{{ ui.gbp(view.line_gbp) }}</span>{% if view.card.quantity > 1 %}<small>{{ ui.gbp(view.price.gbp) }} each</small>{% endif %}</span>
     </li>
     {%- endfor %}
   </ol>

@@ -20,8 +20,6 @@
 .stale-notice .refresh-form { margin-left: auto; }
 
 /* Home summary, movers, goals ---------------------------------------------- */
-.home-stats { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
-.stat-unit { color: var(--text-3); font-size: var(--fs-14); font-weight: var(--fw-regular); }
 .stat-value .text-up .icon { stroke-width: 2; }
 .drop-links { display: grid; margin: 2px 0 0; }
 .drop-links a {
@@ -50,18 +48,6 @@
 .mover-none { padding: var(--s-4) 0; border-top: 1px solid var(--border); color: var(--text-2); font-size: var(--fs-14); }
 .rank-value small { font-weight: var(--fw-regular); }
 
-.goal-card-cover { aspect-ratio: 16 / 11; }
-.goal-card-cover > img { object-position: 50% 22%; }
-.goal-card-cost {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px var(--s-2);
-  color: var(--text-2);
-  font-size: var(--fs-14);
-}
-.goal-card-cost strong { color: var(--text); }
-.goal-card-flags { display: flex; flex-wrap: wrap; gap: 6px; }
 
 /* Onboarding (no inventory) ------------------------------------------------ */
 .onboarding-section { margin-top: 0; }
@@ -99,14 +85,17 @@
 .mover-note { display: flex; align-items: flex-start; gap: var(--s-2); max-width: 64ch; color: var(--text-2); font-size: var(--fs-13); }
 .mover-note .icon { width: 16px; height: 16px; margin-top: 1px; color: var(--text-3); }
 
-.breakdown { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--s-7) var(--s-8); }
+.breakdown { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: var(--s-7) var(--s-8); }
+/* Tablet: two columns fit, so the longest list (by set) takes the full row and the other two pair up. */
+@media (min-width: 721px) and (max-width: 1023px) {
+  .breakdown { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .breakdown > :first-child:nth-last-child(odd) { grid-column: 1 / -1; }
+}
 .breakdown-title { margin-bottom: var(--s-4); font-size: var(--fs-16); }
 .breakdown .bar-list { margin: 0; padding: 0; list-style: none; }
-.bar-meta { grid-column: 1 / -1; margin-top: -2px; color: var(--text-3); font-size: var(--fs-13); }
 
 @media (max-width: 720px) {
   .drop-links a { min-height: var(--tap); }
-  .since-stats > :last-child:nth-child(odd) { grid-column: 1 / -1; }
   .mover-columns { grid-template-columns: 1fr; }
   .onboarding { grid-template-columns: 1fr; }
   .onboarding-step { padding: var(--s-4); }

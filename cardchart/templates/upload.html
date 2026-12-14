@@ -2,6 +2,7 @@
 {% import "_ui.html" as ui with context %}
 {% block title %}Import · CardChart{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='workflows.css') }}"><script defer src="{{ url_for('static', filename='reconciliation.js') }}"></script>{% endblock %}
+{% block page_class %} page-narrow{% endblock %}
 {% block content %}
 <header class="page-header workflow-header">
   <div class="page-header-main">

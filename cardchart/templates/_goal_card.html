@@ -20,13 +20,13 @@
 <p class="goal-card-cost">
 {%- if complete %}<span class="goal-card-done">{{ ui.icon('check') }}Every card owned</span>
 {%- else %}<span class="goal-card-chunk"><strong>{{ goal_view.remaining }}</strong> to go<span class="goal-card-sep" aria-hidden="true">·</span></span>
-{%- if missing.gbp is not none %}<span class="goal-card-chunk"><strong>≈ {{ missing.gbp|money }}</strong> to complete</span>{% if missing.priced_count < missing.card_count %}{{ ui.badge('Partial estimate', 'warn', 'warning') }}{% endif %}
+{%- if missing.gbp is not none %}<span class="goal-card-chunk"><strong>{{ ui.gbp(missing.gbp) }}</strong> to complete</span>{% if missing.priced_count < missing.card_count %}{{ ui.badge('Partial estimate', 'warn', 'warning') }}{% endif %}
 {%- else %}<span class="goal-card-chunk text-3">Cost to complete unavailable</span>{% endif %}
 {%- endif %}
 </p>
 <p class="goal-card-value">
 {%- if not goal_view.owned_count %}Nothing owned yet
-{%- elif owned.gbp is not none %}Owned value <span class="goal-card-value-amount">≈ {{ owned.gbp|money }}</span>{% if owned.priced_count < owned.card_count %} <span class="text-3">({{ owned.priced_count }} of {{ owned.card_count }} priced)</span>{% endif %}
+{%- elif owned.gbp is not none %}Owned value <span class="goal-card-value-amount">{{ ui.gbp(owned.gbp) }}</span>{% if owned.priced_count < owned.card_count %} <span class="text-3">({{ owned.priced_count }} of {{ owned.card_count }} priced)</span>{% endif %}
 {%- else %}Owned value unavailable{% endif -%}
 </p>
 <div class="goal-card-foot">

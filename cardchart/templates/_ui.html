@@ -53,6 +53,13 @@
 <span class="badge badge-{{ tone }}">{% if icon_name %}{{ icon(icon_name) }}{% endif %}{{ text }}</span>
 {%- endmacro %}
 
+{#- A GBP amount derived from guide prices: always an estimate, so always "≈". The one place
+    that rule lives. Signed changes (delta), axis ticks, percentages and EUR source prices do not use it.
+    None is shown as the unavailable text, never as zero. -#}
+{% macro gbp(amount, unavailable='Unavailable') -%}
+{%- if amount is none -%}{{ unavailable }}{%- else -%}<span class="gbp">≈ {{ amount|money }}</span>{%- endif -%}
+{%- endmacro %}
+
 {#- Signed change. amount and percent accept strings, Decimals or None; None is shown as unavailable, never zero. -#}
 {% macro delta(amount, percent=None, unavailable='Unavailable', cls='') -%}
 {%- set direction = amount|trend -%}
@@ -97,13 +104,15 @@
 </p>
 {%- endmacro %}
 
-{#- Numbered pagination. params are the query arguments to keep (filters, sort, view). -#}
-{% macro pagination(page, total_pages, endpoint, params={}, label='Pages', anchor=None) -%}
+{#- Numbered pagination shared by Collection and both goal views. params are the query arguments
+    to keep (filters, sort, view). Steps name their destination ("Next: page 3") and are left out on
+    the first and last page. Up to nine pages are all numbered; longer runs keep the first, last and
+    neighbouring pages. cls adds a layout variant; step_cls adds a page-specific hook to the steps. -#}
+{% macro pagination(page, total_pages, endpoint, params={}, label='Pages', anchor=None, cls='', step_cls='') -%}
 {%- if total_pages > 1 -%}
-{%- set window = 1 -%}
-<nav class="pagination" aria-label="{{ label }}">
-{%- if page > 1 %}<a class="page-link page-step" href="{{ url_for(endpoint, page=page-1, _anchor=anchor, **params) }}" rel="prev" aria-label="Previous page, page {{ page - 1 }} of {{ total_pages }}">{{ icon('chevron-left') }}<span class="page-step-label">Previous</span></a>
-{%- else %}<span class="page-link page-step is-disabled" aria-hidden="true">{{ icon('chevron-left') }}<span class="page-step-label">Previous</span></span>{% endif %}
+{%- set window = total_pages if total_pages <= 9 else 1 -%}
+<nav class="pagination{% if cls %} {{ cls }}{% endif %}" aria-label="{{ label }}">
+{%- if page > 1 %}<a class="btn btn-secondary page-step page-step-prev{% if step_cls %} {{ step_cls }}{% endif %}" href="{{ url_for(endpoint, page=page-1, _anchor=anchor, **params) }}" rel="prev">{{ icon('chevron-left') }}<span>Previous: page {{ page - 1 }}</span></a>{% endif %}
 <ol class="page-list">
 {%- for number in range(1, total_pages + 1) %}
 {%- if number == 1 or number == total_pages or (number >= page - window and number <= page + window) %}
@@ -113,8 +122,7 @@
 {%- endif %}
 {%- endfor %}
 </ol>
-{%- if page < total_pages %}<a class="page-link page-step" href="{{ url_for(endpoint, page=page+1, _anchor=anchor, **params) }}" rel="next" aria-label="Next page, page {{ page + 1 }} of {{ total_pages }}"><span class="page-step-label">Next</span>{{ icon('chevron-right') }}</a>
-{%- else %}<span class="page-link page-step is-disabled" aria-hidden="true"><span class="page-step-label">Next</span>{{ icon('chevron-right') }}</span>{% endif %}
+{%- if page < total_pages %}<a class="btn btn-secondary page-step page-step-next{% if step_cls %} {{ step_cls }}{% endif %}" href="{{ url_for(endpoint, page=page+1, _anchor=anchor, **params) }}" rel="next"><span>Next: page {{ page + 1 }}</span>{{ icon('chevron-right') }}</a>{% endif %}
 </nav>
 {%- endif -%}
 {%- endmacro %}

@@ -256,6 +256,10 @@ class WorkflowPageTests(unittest.TestCase):
         self.assertIn("Reconciliation saved", applied.text)
         page = parse(applied.text)
         self.assert_structure(page, "Applied", ["Upload", "Map columns", "Review", "Applied"])
+        # One confirmation only: the flash message, not a second notice repeating it.
+        self.assertEqual(applied.text.count("Selected rows recorded."), 1)
+        self.assertNotIn("This reconciliation has been applied", applied.text)
+        self.assertIn('data-toast-region', applied.text)
 
     # Add goal ------------------------------------------------------------------------
     def goal_patches(self):

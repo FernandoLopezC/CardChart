@@ -6,6 +6,7 @@
   const RANGES = {'1m': 30, '3m': 91, '6m': 182, all: null};
   const DAY = 86400000;
   const PLOT = {left: 6, right: 794, top: 12, bottom: 238, tick: 246};
+  const HINT = 'Hover, tap or use the arrow keys to inspect one';
 
   const grouped = number => number.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   function money(value, places = 2) {
@@ -49,6 +50,7 @@
     const svg = find('svg'), lines = find('.chart-lines'), grid = find('.chart-grid');
     const cursor = find('.chart-cursor'), marker = find('.chart-marker');
     const axis = find('[data-chart-axis]'), status = find('[data-chart-status]');
+    const readout = find('.chart-readout');
     const out = {
       value: find('[data-readout-value]'), date: find('[data-readout-date]'),
       meta: find('[data-readout-meta]'), change: find('[data-readout-change]'),
@@ -116,7 +118,34 @@
       if (out.first) out.first.textContent = timed ? shortDate(first) : points[0].observed_at;
       if (out.last) out.last.textContent = timed ? shortDate(last) : points[points.length - 1].observed_at;
       updateHero();
-      show(points.length - 1);
+      rest();
+    }
+
+    function label(point) { return timed ? shortDate(point.time) : point.observed_at; }
+
+    function moveCursor(index) {
+      selected = Math.max(0, Math.min(points.length - 1, index));
+      const p = coords[selected];
+      cursor.setAttribute('x1', p.x); cursor.setAttribute('x2', p.x);
+      cursor.setAttribute('y1', PLOT.top); cursor.setAttribute('y2', PLOT.bottom);
+      marker.setAttribute('visibility', p.y === null ? 'hidden' : 'visible');
+      if (p.y !== null) {
+        const bounds = svg.getBoundingClientRect();
+        const width = 8 * 800 / (bounds.width || 800), height = 8 * 250 / (bounds.height || 250);
+        marker.setAttribute('x', p.x - width / 2); marker.setAttribute('y', p.y - height / 2);
+        marker.setAttribute('width', width); marker.setAttribute('height', height);
+      }
+    }
+
+    // At rest the readout names the range only: the hero already shows the latest value and the
+    // period change, so repeating them under the chart heading would say the same thing twice.
+    function rest() {
+      moveCursor(points.length - 1);
+      if (readout && readout.setAttribute) readout.setAttribute('data-readout-state', 'rest');
+      out.date.textContent = `${label(points[0])} – ${label(points[points.length - 1])}`;
+      out.value.textContent = '';
+      if (out.change) { out.change.textContent = ''; out.change.className = 'chart-readout-change'; }
+      out.meta.textContent = `${points.length} snapshots · ${HINT}`;
     }
 
     function changeFor(index) {
@@ -141,23 +170,15 @@
     }
 
     function readoutText() {
-      return [out.value, out.date, out.meta, out.change].filter(Boolean).map(node => node.textContent).filter(Boolean).join(', ');
+      return [out.date, out.value, out.change, out.meta].filter(Boolean).map(node => node.textContent).filter(Boolean).join(', ');
     }
 
     function show(index) {
-      selected = Math.max(0, Math.min(points.length - 1, index));
-      const p = coords[selected], point = points[selected];
-      cursor.setAttribute('x1', p.x); cursor.setAttribute('x2', p.x);
-      cursor.setAttribute('y1', PLOT.top); cursor.setAttribute('y2', PLOT.bottom);
-      marker.setAttribute('visibility', p.y === null ? 'hidden' : 'visible');
-      if (p.y !== null) {
-        const bounds = svg.getBoundingClientRect();
-        const width = 8 * 800 / (bounds.width || 800), height = 8 * 250 / (bounds.height || 250);
-        marker.setAttribute('x', p.x - width / 2); marker.setAttribute('y', p.y - height / 2);
-        marker.setAttribute('width', width); marker.setAttribute('height', height);
-      }
+      moveCursor(index);
+      const point = points[selected];
+      if (readout && readout.setAttribute) readout.setAttribute('data-readout-state', 'inspect');
       out.value.textContent = point.value === null ? unavailable : `\u2248 ${money(point.value)}`;
-      out.date.textContent = timed ? shortDate(point.time) : point.observed_at;
+      out.date.textContent = label(point);
       if (cardSubject) {
         out.meta.textContent = `${point.quantity} ${point.quantity === 1 ? 'copy' : 'copies'} held`;
       } else {
@@ -170,7 +191,7 @@
       }
       if (out.change) {
         const {amount, percent} = changeFor(selected);
-        const since = timed ? shortDate(points[0].time) : points[0].observed_at;
+        const since = label(points[0]);
         out.change.className = `chart-readout-change text-${direction(amount)}`;
         out.change.textContent = selected === 0 ? `Start of range` : amount === null ? `Change since ${since} unavailable`
           : `${signedMoney(amount)}${percent === null ? '' : ` (${signedPercent(percent)})`} since ${since}`;
@@ -190,7 +211,8 @@
     }
     svg.addEventListener('pointermove', event => show(nearest(event)));
     svg.addEventListener('pointerdown', event => show(nearest(event)));
-    svg.addEventListener('pointerleave', event => { if (event.pointerType === 'mouse') show(points.length - 1); });
+    svg.addEventListener('pointerleave', event => { if (event.pointerType === 'mouse') rest(); });
+    svg.addEventListener('blur', () => rest());
     svg.addEventListener('keydown', event => {
       let next = selected;
       if (event.key === 'ArrowLeft') next--;

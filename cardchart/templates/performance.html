@@ -11,7 +11,7 @@
 {%- for item in items %}
 <li class="bar-item">
 <span class="bar-label">{{ item.label }}{% if item.group_count %} <span class="text-3">({{ item.group_count }} sets)</span>{% endif %}</span>
-<span class="bar-value"><strong>{{ item.gbp|money }}</strong> · {{ item.share }}%</span>
+<span class="bar-value"><strong>{{ ui.gbp(item.gbp) }}</strong> · {{ item.share }}%</span>
 <span class="bar-track" aria-hidden="true"><span class="bar-fill{% if item.group_count %} is-muted{% endif %}" style="--value: {{ item.share }}%"></span></span>
 <span class="bar-meta">{{ item.line_count }} {{ 'line' if item.line_count == 1 else 'lines' }}</span>
 </li>
@@ -35,7 +35,7 @@
 {%- else %}
 <section class="hero-value hero-value-sm" aria-label="Collection guide value">
   <p class="hero-value-label">Collection guide value</p>
-  <p class="hero-value-amount{% if portfolio.gbp is none %} is-unavailable{% endif %}">{% if portfolio.gbp is not none %}≈ {{ portfolio.gbp|money }}{% else %}Unavailable{% endif %}</p>
+  <p class="hero-value-amount{% if portfolio.gbp is none %} is-unavailable{% endif %}">{% if portfolio.gbp is not none %}{{ ui.gbp(portfolio.gbp) }}{% else %}Unavailable{% endif %}</p>
   {{ charts.period_delta(period) }}
   <p class="hero-value-meta"><span>{{ portfolio.quantity }} cards</span><span aria-hidden="true">·</span><span>{{ portfolio.priced_count }} of {{ portfolio.inventory_count }} lines priced</span>{% if partial %} {{ ui.badge('Partial estimate', 'warn', 'warning') }}{% endif %}</p>
   {{ ui.trust_line(guide_metadata, rate_info) }}
@@ -52,7 +52,7 @@
     <div class="stat">
       <p class="stat-label">Change</p>
       <p class="stat-value">{{ ui.delta(performance.change_gbp) }}</p>
-      <p class="stat-meta">{% if performance.baseline_gbp is not none %}{{ performance.baseline_gbp|money }} → {{ performance.current_gbp|money }}{% else %}No comparable cards yet{% endif %}</p>
+      <p class="stat-meta">{% if performance.baseline_gbp is not none %}{{ ui.gbp(performance.baseline_gbp) }} → {{ ui.gbp(performance.current_gbp) }}{% else %}No cards with a starting and a current guide price yet{% endif %}</p>
     </div>
     <div class="stat">
       <p class="stat-label">Change %</p>
@@ -60,7 +60,7 @@
       <p class="stat-meta">Of the combined starting value</p>
     </div>
     <div class="stat">
-      <p class="stat-label">Comparable cards</p>
+      <p class="stat-label">Cards measured</p>
       <p class="stat-value">{{ performance.comparable_quantity }} <span class="stat-unit">of {{ performance.total_quantity }}</span></p>
       <p class="stat-meta">Cards with a starting and a current guide price</p>
     </div>
@@ -94,7 +94,7 @@
       <span class="rank-main">
         <a class="rank-label" href="{{ url_for('main.card_detail', card_id=mover.card.id) }}">{{ mover.card.name }}</a>
         <span class="rank-meta">{{ mover.identity }}</span>
-        <span class="rank-meta mover-values">×{{ mover.quantity }} · {{ mover.baseline_gbp|money }} → {{ mover.current_gbp|money }}</span>
+        <span class="rank-meta mover-values">×{{ mover.quantity }} · {{ ui.gbp(mover.baseline_gbp) }} → {{ ui.gbp(mover.current_gbp) }}</span>
       </span>
       <span class="rank-value">{{ ui.delta(mover.change_gbp) }}{% if mover.percent is not none %}<small>{{ mover.percent|signed_percent }}</small>{% endif %}</span>
       <span class="diverging-bar mover-bar" aria-hidden="true"><span class="diverging-fill {{ 'is-down' if mover.direction == 'negative' else 'is-up' }}" style="--value: {{ mover.bar_percent }}%"></span></span>
@@ -112,14 +112,14 @@
     {%- endif %}
   </div>
   {%- else %}
-  {{ ui.empty_state('No ' ~ ('comparable movers' if selected_movers == 'all' else selected_movers) ~ ' yet', 'Movers appear when a card has a recorded starting guide value and a current guide value.', 'performance', heading_level=3) }}
+  {{ ui.empty_state('No ' ~ ('movers' if selected_movers == 'all' else selected_movers) ~ ' yet', 'Movers appear when a card has a recorded starting guide value and a current guide value.', 'performance', heading_level=3) }}
   {%- endif %}
 </section>
 
 <section class="section" aria-labelledby="value-title">
   <div class="section-head">
     <h2 class="section-title" id="value-title">Where the value is</h2>
-    <p class="section-sub">Share of the {{ breakdown.total_gbp|money }} priced across {{ breakdown.line_count }} lines.{% if partial %} {{ portfolio.inventory_count - portfolio.priced_count }} unpriced {{ 'line is' if portfolio.inventory_count - portfolio.priced_count == 1 else 'lines are' }} left out.{% endif %}</p>
+    <p class="section-sub">Share of the {{ ui.gbp(breakdown.total_gbp) }} priced across {{ breakdown.line_count }} lines.{% if partial %} {{ portfolio.inventory_count - portfolio.priced_count }} unpriced {{ 'line is' if portfolio.inventory_count - portfolio.priced_count == 1 else 'lines are' }} left out.{% endif %}</p>
   </div>
   {%- if breakdown.line_count %}
   <div class="breakdown">

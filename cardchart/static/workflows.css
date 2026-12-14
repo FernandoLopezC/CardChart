@@ -6,19 +6,9 @@
 
 /* Page frame ---------------------------------------------------------------- */
 .workflow-header { margin-bottom: var(--s-6); }
-.workflow-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-6); max-width: 760px; }
-.workflow-body-wide { max-width: none; }
+.workflow-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-6); }
 .workflow-body > .workflow-section { margin-top: var(--s-4); }
 .workflow-subtitle { margin-top: var(--s-2); }
-
-/* Required and optional markers sit in the label text, so they never rely on colour. */
-.field-flag {
-  margin-left: var(--s-1);
-  color: var(--text-3);
-  font-size: var(--fs-13);
-  font-weight: var(--fw-regular);
-  letter-spacing: 0;
-}
 
 /* File being processed, shown under the page title. */
 .workflow-file {
@@ -59,31 +49,6 @@
   font-weight: var(--fw-semibold);
 }
 .workflow-steps-list strong { color: var(--text); }
-
-/* Choice rows: full-width radio and checkbox rows; the whole row is the target. */
-.choice-group { display: grid; gap: var(--s-2); margin: 0; padding: 0; border: 0; }
-.choice-group > legend { margin-bottom: var(--s-2); padding: 0; font-size: var(--fs-16); line-height: var(--lh-snug); }
-.choice-row {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--s-3);
-  min-height: var(--tap);
-  padding: var(--s-3) var(--s-4);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-md);
-  background: var(--surface-2);
-  line-height: var(--lh-snug);
-  cursor: pointer;
-  transition: border-color var(--dur) var(--ease), background-color var(--dur) var(--ease);
-}
-.choice-row:hover { border-color: var(--border-hover); }
-.choice-row:has(input:checked) { border-color: var(--accent-border); background: var(--accent-surface); }
-.choice-row:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
-.choice-row:has(input:disabled) { opacity: 0.55; cursor: not-allowed; }
-.choice-text { display: grid; gap: 2px; min-width: 0; }
-.choice-title { color: var(--text); font-weight: var(--fw-semibold); }
-.choice-hint { color: var(--text-2); font-size: var(--fs-14); }
-.choice-row-compact { padding: var(--s-2) var(--s-3); align-items: center; }
 
 /* File picker: the native input covers the styled box, so click, keyboard and
    screen readers use the real control. reconciliation.js shows the chosen name. */
@@ -134,38 +99,6 @@
 .file-picker-name { flex: 1 1 160px; min-width: 0; color: var(--text-2); font-size: var(--fs-14); overflow-wrap: anywhere; }
 .file-picker.has-file .file-picker-name { color: var(--text); font-weight: var(--fw-semibold); }
 
-/* Large native controls: choice rows, row selection and gallery tiles use real
-   checkboxes and radios with a 44px hit box and a 20px drawn marker (teal when chosen). */
-.choice-row > input,
-.reconcile-check > input,
-.preview-card .preview-card-check {
-  flex: none;
-  width: var(--tap);
-  height: var(--tap);
-  margin: -12px;
-  border: 0;
-  border-radius: var(--r-sm);
-  background: no-repeat center / 20px 20px;
-  appearance: none;
-  -webkit-appearance: none;
-  cursor: pointer;
-}
-.choice-row > input:focus-visible,
-.reconcile-check > input:focus-visible { outline: 2px solid var(--focus); outline-offset: -8px; }
-.choice-row:has(> input:focus-visible) { outline: none; }
-.preview-card-check:focus-visible { outline: none; }
-.choice-row > input { margin-top: -11px; }
-.choice-row-compact > input { margin-top: -12px; }
-.choice-row > input[type="radio"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='8.75' fill='%23090b0b' stroke='%238f9a96' stroke-width='1.5'/%3E%3C/svg%3E"); }
-.choice-row > input[type="radio"]:checked { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='8.75' fill='%23090b0b' stroke='%235ccfb9' stroke-width='1.5'/%3E%3Ccircle cx='10' cy='10' r='5' fill='%235ccfb9'/%3E%3C/svg%3E"); }
-.choice-row > input[type="checkbox"],
-.reconcile-check > input,
-.preview-card .preview-card-check { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect x='.75' y='.75' width='18.5' height='18.5' rx='4' fill='%23090b0b' stroke='%238f9a96' stroke-width='1.5'/%3E%3C/svg%3E"); }
-.choice-row > input[type="checkbox"]:checked,
-.reconcile-check > input:checked,
-.preview-card .preview-card-check:checked { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' rx='4' fill='%235ccfb9'/%3E%3Cpath d='m5 10.5 3.25 3.25L15 7' fill='none' stroke='%2303130f' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
-.reconcile-check > input:disabled { opacity: 0.45; cursor: not-allowed; }
-
 /* Import ---------------------------------------------------------------------- */
 .import-progress { display: grid; gap: var(--s-2); }
 
@@ -187,11 +120,17 @@
 /* Reconcile: row review --------------------------------------------------------- */
 .review-table { min-width: 1080px; }
 .review-table td { vertical-align: middle; }
-.review-table .review-card { min-width: 220px; }
-.review-table .review-note { min-width: 180px; }
-.review-table select { min-width: 220px; }
+.review-table .review-card { min-width: 12rem; }
+.review-table .review-note { min-width: 9rem; }
+/* The printing column is the widest: most labels fit, and reconciliation.js repeats a label
+   underneath only when the select still cuts it off. Without scripts the select sizes to its content. */
+.review-table .review-printing { width: 26rem; min-width: 22rem; }
+.review-table select { width: 100%; min-width: 220px; }
+html:not(.js) .review-table select { width: auto; max-width: none; }
+.review-identity { color: var(--text-2); }
 .review-table input[type="number"] { width: 96px; }
 .review-table .details { margin-top: var(--s-2); }
+.review-printing-full { margin-top: var(--s-1); color: var(--text-2); font-size: var(--fs-13); line-height: var(--lh-snug); overflow-wrap: anywhere; }
 .review-card-inner { display: flex; align-items: flex-start; gap: var(--s-3); }
 .review-thumb {
   flex: none;
@@ -226,7 +165,7 @@
 .row-duplicate input:disabled { cursor: not-allowed; }
 
 .reconcile-confirmation { display: grid; gap: var(--s-3); margin-top: var(--s-5); }
-.reconcile-guidance { display: grid; gap: var(--s-2); max-width: 80ch; }
+.reconcile-guidance { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: var(--s-2) var(--s-6); }
 .apply-bar {
   display: flex;
   flex-wrap: wrap;
@@ -352,7 +291,7 @@
   text-align: center;
 }
 .preview-state strong { color: var(--text); font-size: var(--fs-18); }
-.preview-state p { max-width: 40ch; }
+.preview-state p { max-width: 40ch; text-wrap: balance; }
 .preview-state-icon {
   display: grid;
   place-items: center;
@@ -381,24 +320,24 @@
 .treatment-filters + * { margin-top: 0; }
 .selection-preview-wrap { padding: var(--s-3); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); }
 .selection-preview-title { color: var(--text-2); font-size: var(--fs-13); font-weight: var(--fw-semibold); }
-.selected-card-preview { display: flex; gap: var(--s-2); margin-top: var(--s-2); padding-bottom: 2px; overflow-x: auto; }
+/* Selected so far: chips wrap onto new lines, so none is cut off at the panel edge. */
+.selected-card-preview { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-2); }
 .selected-card-preview > span {
   display: inline-flex;
-  flex: none;
+  flex: 0 1 auto;
   align-items: center;
   gap: 6px;
-  max-width: 180px;
+  min-width: 0;
+  max-width: min(200px, 100%);
   padding: 4px var(--s-2) 4px 4px;
-  overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--r-sm);
   background: var(--surface-1);
   font-size: var(--fs-13);
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
-.selected-card-preview img { width: 26px; height: 36px; border-radius: 2px; object-fit: cover; }
-.selected-card-preview .selected-card-more { padding: 0 var(--s-2); color: var(--accent-strong); font-weight: var(--fw-semibold); }
+.selected-card-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.selected-card-preview img { flex: none; width: 26px; height: 36px; border-radius: 2px; object-fit: cover; }
+.selected-card-preview .selected-card-more { align-self: center; padding: 0 var(--s-2); border-color: transparent; background: none; color: var(--accent-strong); font-weight: var(--fw-semibold); }
 .preview-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); }
 .preview-toolbar > span { color: var(--text-2); font-size: var(--fs-14); }
 .preview-toolbar-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
@@ -569,8 +508,9 @@
   .preview-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .preview-toolbar-actions { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
   .preview-toolbar-actions > #toggle-selected-only { grid-column: 1 / -1; }
-  .preview-card-state { min-height: var(--tap); padding-left: 42px; }
-  .preview-card .preview-card-check { top: 6px; }
+  /* The whole tile is the checkbox label, so the pill can stay compact and clear of the tile edge. */
+  .preview-card-state { right: auto; max-width: calc(100% - 12px); min-height: 36px; padding: 0 10px 0 36px; }
+  .preview-card .preview-card-check { top: 2px; left: 0; }
   .preview-state { min-height: 220px; padding: var(--s-5); }
   .sticky-actions {
     bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom));

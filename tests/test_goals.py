@@ -657,7 +657,7 @@ class GoalTests(unittest.TestCase):
         ), patch("cardchart.importer.fetch_scryfall_card", return_value=None):
             result = import_cards(self.csv_file())
             self.assertEqual(Card.query.count(), 1)
-            self.assertIn("without Scryfall enrichment", result.warnings[-1])
+            self.assertIn("without Scryfall card details", result.warnings[-1])
             self.assertEqual(result.goal_matches, 0)
 
     def test_inventory_and_card_detail_routes_remain_available(self):

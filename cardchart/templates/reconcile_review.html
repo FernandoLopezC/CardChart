@@ -6,6 +6,19 @@
 {%- set source_labels = {'collectr': 'Collectr', 'deckcheck': 'Deckcheck', 'ebay': 'eBay', 'buylist': 'Buylist'} -%}
 {%- set finish_labels = {'nonfoil': 'Non-foil', 'foil': 'Foil', 'etched': 'Etched'} -%}
 {%- set applied = batch.state == 'applied' -%}
+{#- Printing labels arrive as "Name · SET #n · finish"; show the finish as a word, not a stored code. -#}
+{%- macro printing_label(label) -%}
+{%- set parts = label.rsplit(' · ', 1) -%}
+{%- if parts|length == 2 and parts[1] in finish_labels %}{{ parts[0] }} · {{ finish_labels[parts[1]] }}{% else %}{{ label }}{% endif -%}
+{%- endmacro -%}
+{#- One identity line under the card name: "SET #n · Finish". The matched card's name is added
+    only when it differs from the name in the file. -#}
+{%- macro identity_line(row) -%}
+{%- set parts = (row.match_label or '').replace('New: ', '', 1).split(' · ') -%}
+{%- if parts|length == 3 -%}{% if parts[0] != row.name %}{{ parts[0] }} · {% endif %}{{ parts[1] }} · {{ finish_labels.get(parts[2], parts[2]|title) }}
+{%- elif row.finish -%}{{ finish_labels.get(row.finish, row.finish|title) }}
+{%- endif -%}
+{%- endmacro -%}
 <header class="page-header workflow-header">
   <div class="page-header-main">
     <a class="back-link" href="{{ url_for('reconciliation.index') }}">{{ ui.icon('chevron-left') }}Reconciliation</a>
@@ -26,9 +39,8 @@
   </div>
 </header>
 
-<div class="workflow-body workflow-body-wide">
+<div class="workflow-body">
 {% if applied %}
-  <div class="notice notice-success reconcile-notice">{{ ui.icon('check-circle') }}<div class="notice-body"><p class="notice-title">This reconciliation has been applied.</p><p>The table below shows the saved inventory results.</p></div></div>
   {% if results %}<div class="table-wrap"><table class="data-table reconcile-table stack-table">
     <caption>Inventory changes recorded for this reconciliation</caption>
     <thead><tr><th scope="col">Card</th><th scope="col" class="num">Before</th><th scope="col" class="num">After</th><th scope="col">Reference</th><th scope="col">Action</th></tr></thead>
@@ -52,17 +64,18 @@
               {% if row.metadata and row.metadata.image_url %}<img class="review-thumb" src="{{ row.metadata.image_url }}" alt="" loading="lazy" width="48" height="67">{% endif %}
               <div class="review-card-text">
                 <strong class="break-anywhere">{{ row.name or 'Unidentified card' }}</strong>
-                {% if row.finish %}<small>{{ finish_labels.get(row.finish, row.finish|title) }}</small>{% endif %}
-                {% if row.match_label %}<small class="break-anywhere">{{ row.match_label }}</small>{% endif %}
-                {% if row.metadata %}<small>{{ row.metadata.set_name or row.metadata.set_code }}{% if row.metadata.collector_number %} #{{ row.metadata.collector_number }}{% endif %}</small>{% endif %}
+                {%- set identity = identity_line(row) %}
+                {% if identity %}<small class="review-identity break-anywhere">{{ identity }}</small>{% endif %}
               </div>
             </div>
           </td>
           <td class="review-printing" data-label="Inventory printing"><label class="visually-hidden" for="card_{{ row.index }}">Inventory printing for CSV row {{ row.index }}</label>
             <select id="card_{{ row.index }}" name="card_{{ row.index }}">
-              <option value="">{% if row.metadata %}New printing from cached Scryfall data{% else %}Choose a printing…{% endif %}</option>
-              {% for item in inventory %}<option value="{{ item.id }}" data-quantity="{{ item.quantity }}" {% if row.card_id|string == item.id|string %}selected{% endif %}>{{ item.label }} · Qty {{ item.quantity }}</option>{% endfor %}
+              <option value="">{% if row.metadata %}New printing from saved Scryfall card data{% else %}Choose a printing…{% endif %}</option>
+              {% for item in inventory %}{% set option_label = printing_label(item.label) ~ ' · Qty ' ~ item.quantity %}<option value="{{ item.id }}" data-quantity="{{ item.quantity }}" {% if row.card_id|string == item.id|string %}selected{% endif %}>{{ option_label }}</option>{% endfor %}
             </select>
+            {#- reconciliation.js fills this only when the select cuts its label off. -#}
+            <p class="review-printing-full" data-printing-full hidden></p>
             {% if not row.card_id and not row.metadata and not row.duplicate %}<details class="details details-quiet">
               <summary>Match a printing outside inventory</summary>
               <div class="details-body">
@@ -75,7 +88,7 @@
           <td class="num" data-label="Current" data-current>{{ row.current_quantity if row.current_quantity is not none else '—' }}</td>
           <td class="review-quantity" data-label="CSV quantity">{% if batch.kind == 'snapshot' %}<label class="visually-hidden" for="quantity_{{ row.index }}">Snapshot quantity for CSV row {{ row.index }}</label><input id="quantity_{{ row.index }}" class="reconcile-quantity" type="number" name="quantity_{{ row.index }}" min="0" max="1000000" step="1" inputmode="numeric" value="{{ row.quantity }}">{% else %}{{ row.quantity }}{% endif %}</td>
           <td class="review-proposed" data-label="Proposed" data-proposed aria-live="polite">{% if batch.kind == 'snapshot' %}Set to entered total{% elif batch.basis == 'already_reflected' %}No count change{% elif row.proposed_quantity is not none %}{{ row.proposed_quantity }}{% else %}Review required{% endif %}</td>
-          <td class="review-note" data-label="Review note">{% if row.duplicate %}<span>Duplicate transaction. It was recorded previously.</span>{% elif row.message %}<span class="review-note-warn">{{ ui.icon('warning') }}<span>{{ row.message }}</span></span>{% elif row.blocked %}<span class="review-note-warn">{{ ui.icon('warning') }}<span>Review required before this row can be applied.</span></span>{% elif row.metadata %}<span>New printing from cached Scryfall data. It is added when applied.</span>{% else %}<span>Matched by printing identity</span>{% endif %}</td>
+          <td class="review-note" data-label="Review note">{% if row.duplicate %}<span>Duplicate transaction. It was recorded previously.</span>{% elif row.message %}<span class="review-note-warn">{{ ui.icon('warning') }}<span>{{ row.message }}</span></span>{% elif row.blocked %}<span class="review-note-warn">{{ ui.icon('warning') }}<span>Review required before this row can be applied.</span></span>{% elif row.metadata %}<span>New printing from saved Scryfall card data. It is added when applied.</span>{% else %}<span>Matched by printing identity</span>{% endif %}</td>
         </tr>
       {% else %}<tr><td colspan="8">No rows are available to review.</td></tr>{% endfor %}</tbody>
     </table></div>
@@ -85,7 +98,7 @@
       </label>
       <div class="field-hint reconcile-guidance" id="confirmed-hint">
         <p>Only select rows you intend to apply. Ambiguous matches can be resolved by choosing the exact printing. Duplicate transactions stay disabled.</p>
-        <p>For snapshots, select one row per printing and enter a combined total if the file splits copies across several rows. New printings need a local Scryfall bulk cache. Split mixed lots and review physical returns separately.</p>
+        <p>For snapshots, select one row per printing and enter a combined total if the file splits copies across several rows. New printings need Scryfall card data, downloaded on the Reconcile page. Split mixed bundles and review physical returns separately.</p>
       </div>
     </div>
     <div class="apply-bar">

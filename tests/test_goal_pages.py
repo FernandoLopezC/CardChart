@@ -51,6 +51,18 @@ class GoalPageTests(unittest.TestCase):
             response = self.client.post(f"/goals/{slug}/cards/{ids[position]}/quick-update", data={"status": "owned", "version": version})
             self.assertEqual(response.status_code, 302)
 
+    def test_quick_save_confirmation_names_the_card_and_the_saved_status(self):
+        card_id = self.card_ids(HOC)[0]
+        with self.app.app_context():
+            card = CollectionGoal.query.filter_by(slug=HOC).one().cards[0]
+            name, version = card.name, goal_entry_versions(HOC, card.stable_key)[0]
+        path = f"/goals/{HOC}/cards/{card_id}/quick-update"
+        owned = BeautifulSoup(self.client.post(path, data={"status": "owned", "version": version.key}, follow_redirects=True).data, "html.parser")
+        self.assertEqual(owned.select_one("[data-toast-region] .notice-body").get_text(" ", strip=True), f"{name} saved as Owned ({version.label}).")
+        missing = BeautifulSoup(self.client.post(path, data={"status": "missing"}, follow_redirects=True).data, "html.parser")
+        self.assertEqual(missing.select_one("[data-toast-region] .notice-body").get_text(" ", strip=True), f"{name} marked Missing.")
+        self.assertNotIn("Collection updated", missing.get_text())
+
     def test_library_renders_one_shared_card_per_goal_with_the_goal_page_numbers(self):
         self.own(HOC, [0, 1, 2])
         library = self.soup("/goals")
@@ -237,7 +249,7 @@ class GoalPriceDropPageTests(unittest.TestCase):
         self.assertEqual(tiles[0].select_one(".goal-drop-flag").get_text(" ", strip=True), "Down £5.00 (25.0%)")
         drop = tiles[0].select_one("dialog .goal-price-drop").get_text(" ", strip=True)
         self.assertIn(f"{self.foil.label} down £5.00 (25.0%)", drop)
-        self.assertIn("£20.00 → £15.00 per copy", drop)
+        self.assertIn("≈ £20.00 → ≈ £15.00 per copy", drop)
         chip = page.select_one('nav.goal-chips a[href*="filter=drops"] [data-chip-count]')
         self.assertEqual(chip.get_text(), "1")
         self.assertEqual(page.select_one(".goal-page-info").get_text(" ", strip=True), "1 card · Page 1 of 1")

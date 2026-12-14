@@ -23,11 +23,9 @@
 {%- endif %}
 {%- endmacro %}
 
-{% macro copies(count) -%}{{ count }} {{ 'copy' if count == 1 else 'copies' }} held{%- endmacro %}
 
 {% macro chart(history, history_rows, hero_target=None, title='Value over time', value_label='Collection value', subject='collection', sub=None) -%}
 {%- set card_subject = subject == 'card' %}
-{%- set unavailable = 'Guide price unavailable' if card_subject else 'Value unavailable' %}
 <section class="section history-section" aria-labelledby="history-title">
 <div class="section-head history-head">
 <h2 class="section-title" id="history-title">{{ title }}</h2>
@@ -43,9 +41,11 @@
 {%- if history|length > 1 %}
 {%- set latest = history[-1] %}
 <div class="history-chart" data-history-chart data-subject="{{ subject }}" data-points='{{ history|tojson }}'{% if hero_target %} data-period-target="{{ hero_target }}"{% endif %}>
-<div class="chart-readout">
-<p class="chart-readout-main"><span class="chart-readout-value" data-readout-value>{% if latest.gbp is not none %}≈ {{ latest.gbp|money }}{% else %}{{ unavailable }}{% endif %}</span><span class="chart-readout-change" data-readout-change></span></p>
-<p class="chart-readout-meta"><span data-readout-date>{{ latest.observed_at|shortdate }}</span>&nbsp;· <span data-readout-meta>{% if card_subject %}{{ copies(latest.quantity) }}{% else %}{{ latest.priced_count }} of {{ latest.inventory_count }} lines priced&nbsp;· {{ latest.quantity }} cards{% endif %}</span></p>
+{#- At rest the readout names the range only; the hero above already shows the latest value and
+    the period change. Inspecting a point (pointer, touch or keys) fills in that point's value. -#}
+<div class="chart-readout" data-readout-state="rest">
+<p class="chart-readout-main"><span class="chart-readout-date" data-readout-date>{{ history[0].observed_at|shortdate }} – {{ latest.observed_at|shortdate }}</span><span class="chart-readout-value" data-readout-value></span><span class="chart-readout-change" data-readout-change></span></p>
+<p class="chart-readout-meta" data-readout-meta>{{ history|length }} snapshots&nbsp;· Hover, tap or use the arrow keys to inspect one</p>
 </div>
 <p class="visually-hidden" aria-live="polite" data-chart-status></p>
 <div class="chart-body">
@@ -73,7 +73,7 @@
 {%- endif %}
 <tbody>
 {%- for row in history_rows %}
-<tr><th scope="row"><time datetime="{{ row.observed_at }}">{{ row.observed_at|shortdate }}</time></th><td class="num">{% if row.gbp is not none %}{{ row.gbp|money }}{% else %}Unavailable{% endif %}</td><td class="num">{% if loop.last %}<span class="text-3">First snapshot</span>{% else %}{{ ui.delta(row.change_gbp) }}{% endif %}</td>{% if card_subject %}<td class="num">{{ row.quantity }}</td>{% else %}<td class="num">{{ row.priced_count }} of {{ row.inventory_count }}</td><td class="num">{{ row.quantity }}</td>{% endif %}</tr>
+<tr><th scope="row"><time datetime="{{ row.observed_at }}">{{ row.observed_at|shortdate }}</time></th><td class="num">{{ ui.gbp(row.gbp) }}</td><td class="num">{% if loop.last %}<span class="text-3">First snapshot</span>{% else %}{{ ui.delta(row.change_gbp) }}{% endif %}</td>{% if card_subject %}<td class="num">{{ row.quantity }}</td>{% else %}<td class="num">{{ row.priced_count }} of {{ row.inventory_count }}</td><td class="num">{{ row.quantity }}</td>{% endif %}</tr>
 {%- endfor %}
 </tbody>
 </table>
@@ -84,14 +84,14 @@
 {%- elif card_subject %}
 {%- if history|length == 1 %}
 {% call ui.empty_state('One guide price recorded', 'The chart starts after the next guide refresh records a second price for this card.', 'performance', heading_level=3) %}
-<p class="empty-state-text">{{ history[0].observed_at|shortdate }} · {% if history[0].gbp is not none %}≈ {{ history[0].gbp|money }} for one copy{% else %}Guide price unavailable{% endif %}</p>
+<p class="empty-state-text">{{ history[0].observed_at|shortdate }} · {% if history[0].gbp is not none %}{{ ui.gbp(history[0].gbp) }} for one copy{% else %}Guide price unavailable{% endif %}</p>
 {% endcall %}
 {%- else %}
 {{ ui.empty_state('No guide prices recorded for this card yet', 'CardChart records this card’s guide price at each guide refresh while you hold it. Earlier prices are never filled in.', 'performance', heading_level=3) }}
 {%- endif %}
 {%- elif history|length == 1 %}
 {% call ui.empty_state('One snapshot recorded', 'The chart starts after the next guide refresh records a second value.', 'performance', heading_level=3) %}
-<p class="empty-state-text">{{ history[0].observed_at|shortdate }} · {% if history[0].gbp is not none %}≈ {{ history[0].gbp|money }}{% else %}Value unavailable{% endif %} · {{ history[0].priced_count }} of {{ history[0].inventory_count }} lines priced</p>
+<p class="empty-state-text">{{ history[0].observed_at|shortdate }} · {% if history[0].gbp is not none %}{{ ui.gbp(history[0].gbp) }}{% else %}Value unavailable{% endif %} · {{ history[0].priced_count }} of {{ history[0].inventory_count }} lines priced</p>
 {% endcall %}
 {%- else %}
 {% call ui.empty_state('No collection value snapshots yet', 'CardChart records a snapshot when you refresh guides, import cards or apply a reconciliation. Refresh guides to record the first one.', 'performance', heading_level=3) %}

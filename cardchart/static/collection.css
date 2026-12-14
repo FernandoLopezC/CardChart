@@ -149,13 +149,14 @@
 .card-detail {
   display: grid;
   grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
-  grid-template-rows: auto auto 1fr;
-  grid-template-areas: "art head" "art value" "art sections";
+  grid-template-rows: auto 1fr auto;
+  /* Art beside the identity and value; history, holdings and goals use the full width below. */
+  grid-template-areas: "art head" "art value" "sections sections";
   align-items: start;
   gap: 0 var(--s-8);
   margin-top: var(--s-3);
 }
-.card-detail-art { grid-area: art; position: sticky; top: var(--s-6); align-self: start; }
+.card-detail-art { grid-area: art; align-self: start; }
 .card-detail-head { grid-area: head; display: grid; gap: var(--s-2); min-width: 0; }
 .card-detail-title { overflow-wrap: anywhere; text-wrap: balance; }
 .card-detail-identity { color: var(--text-2); }
@@ -169,8 +170,33 @@
   font-size: var(--fs-16);
 }
 .card-detail-facts dt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s-2); }
+.card-detail-summary { display: grid; gap: var(--s-4); min-width: 0; }
+/* Desktop: line value and since-added sit beside the unit value as two facts, and the summary's
+   divider runs to the same right edge as the sections below. */
+@media (min-width: 1024px) {
+  .card-detail-summary {
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+    align-items: end;
+    gap: var(--s-8);
+    padding-bottom: var(--s-5);
+    border-bottom: 1px solid var(--border);
+  }
+  .card-detail-facts {
+    grid-auto-columns: minmax(0, max-content);
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    grid-template-rows: auto auto;
+    justify-content: start;
+    gap: var(--s-1) var(--s-8);
+    max-width: none;
+    padding: 0 0 0 var(--s-8);
+    border: 0;
+    border-left: 1px solid var(--border);
+  }
+  .card-detail-facts dd { font-size: var(--fs-22); text-align: left; }
+}
 .card-detail-actions { margin-top: var(--s-1); }
-.card-detail-sections { grid-area: sections; min-width: 0; margin-top: var(--s-9); }
+.card-detail-sections { grid-area: sections; min-width: 0; margin-top: var(--s-8); }
 .card-detail-none { color: var(--text-2); font-size: var(--fs-14); }
 
 .goal-links > li > a { gap: var(--s-3); color: var(--text); text-decoration: none; }
@@ -195,6 +221,9 @@
   .collection-views .segmented-option { min-width: var(--tap); padding: 0 var(--s-2); }
   .collection-views .segmented-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
+  /* collector.js closes the panel on phones; hide its body until then so nothing jumps. */
+  .js .filter-panel[data-collapse-on-phone]:not(.is-ready) > .filter-body { display: none; }
+  .js .filter-panel[data-collapse-on-phone]:not(.is-ready) .filter-toggle-chevron { transform: none; }
   .filter-toggle { width: 100%; justify-content: flex-start; }
   .filter-toggle-chevron { margin-left: auto; }
   .filter-body { display: grid; gap: var(--s-4); padding: var(--s-4) 0 var(--s-1); }
@@ -208,7 +237,8 @@
   .collection-results { margin: var(--s-4) 0; padding-top: var(--s-3); }
 
   .summary-break { display: block; flex-basis: 100%; height: 0; }
-  .row-inline { display: inline; }
+  /* Phone rows put finish and quantity on their own line, so no separator dangles at a wrap. */
+  .row-inline { display: block; }
   .collection-list .card-row { grid-template-areas: "thumb main value" "thumb main delta"; align-items: center; }
   .collection-list .card-row-unit { display: none; }
   .collection-list .card-row-value { align-self: end; }
@@ -225,7 +255,6 @@
     grid-template-areas: "art head" "value value" "sections sections";
     gap: var(--s-4);
   }
-  .card-detail-art { position: static; }
   .card-detail-head { align-content: start; gap: 6px; }
   .card-detail-title { font-size: var(--fs-22); }
   .card-detail-identity { font-size: var(--fs-14); }

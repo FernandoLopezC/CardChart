@@ -244,7 +244,13 @@
         image.alt = "";
         item.append(image);
       }
-      item.append(document.createTextNode(entry.name));
+      // The name sits in its own element so a long name ends in an ellipsis inside its chip;
+      // the chip's title keeps the full name readable.
+      const name = document.createElement("span");
+      name.className = "selected-card-name";
+      name.textContent = entry.name;
+      item.title = entry.name;
+      item.append(name);
       selectedPreview.append(item);
     }
     if (selected.length > 8) {

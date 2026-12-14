@@ -24,6 +24,7 @@
   <meta name="theme-color" content="#090b0b">
   <meta name="color-scheme" content="dark">
   <title>{% block title %}CardChart{% endblock %}</title>
+  <script>document.documentElement.classList.add('js');</script>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23090b0b'/%3E%3Crect x='11' y='6' width='13' height='18' rx='2.5' fill='none' stroke='%235ccfb9' stroke-width='2.4'/%3E%3Cpath d='M7.5 10.5v13a2.5 2.5 0 0 0 2.5 2.5h9' fill='none' stroke='%235ccfb9' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="preload" href="{{ url_for('static', filename='fonts/SourceSans3VF-Upright.otf.woff2') }}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
@@ -48,13 +49,16 @@
       </div>
     </div>
   </header>
-  <main id="main" class="page" tabindex="-1">
+  <main id="main" class="page{% block page_class %}{% endblock %}" tabindex="-1">
+    {#- Flash messages. With scripts on, they float as toasts above the bottom navigation, so a
+        message stays visible wherever the page lands (for example #card-14 after a quick-save).
+        Without scripts they stay at the top of the page. -#}
     {%- with messages = get_flashed_messages(with_categories=true) %}
     {%- if messages %}
-    <div class="flash-stack">
+    <div class="flash-stack toast-region" data-toast-region>
       {%- for category, message in messages %}
       {%- set tone = category if category in ('error', 'warning', 'success') else 'info' %}
-      <div class="notice notice-{{ tone }}" role="{{ 'alert' if tone == 'error' else 'status' }}">{{ ui.icon('error' if tone == 'error' else 'warning' if tone == 'warning' else 'check-circle' if tone == 'success' else 'info') }}<p class="notice-body">{{ message }}</p></div>
+      <div class="notice notice-{{ tone }} toast" role="{{ 'alert' if tone == 'error' else 'status' }}">{{ ui.icon('error' if tone == 'error' else 'warning' if tone == 'warning' else 'check-circle' if tone == 'success' else 'info') }}<p class="notice-body">{{ message }}</p><button type="button" class="btn btn-quiet btn-icon btn-sm toast-close" data-dismiss-toast aria-label="Dismiss message" hidden>{{ ui.icon('close') }}</button></div>
       {%- endfor %}
     </div>
     {%- endif %}

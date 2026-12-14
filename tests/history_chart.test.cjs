@@ -70,12 +70,18 @@ test('history uses dates, keeps unavailable gaps, and supports pointer and keybo
   assert.equal(chart.change.textContent, 'Change since 1 Jan 2026 unavailable');
 });
 
-test('readout starts on the latest point with formatted money, dates and signed change', () => {
+test('readout rests on the range, then shows the inspected point with formatted money, dates and signed change', () => {
   const chart = mount([
     point('2026-08-12T07:30:00+00:00', '3871.33'),
     point('2026-09-01T07:30:00+00:00', '4100.00', {quantity: 5, quantity_changes: [{card_id: 1, quantity_change: 3}]}),
     point('2026-12-10T07:30:00+00:00', '4693.17', {quantity: 4, quantity_changes: [{card_id: 2, quantity_change: -1}]}),
   ]);
+  // At rest the hero carries the latest value and period change, so the readout names the range only.
+  assert.equal(chart.value.textContent, '');
+  assert.equal(chart.change.textContent, '');
+  assert.equal(chart.date.textContent, '12 Aug 2026 – 10 Dec 2026');
+  assert.equal(chart.meta.textContent, '3 snapshots · Hover, tap or use the arrow keys to inspect one');
+  chart.key('End');
   assert.equal(chart.value.textContent, '≈ £4,693.17');
   assert.equal(chart.date.textContent, '10 Dec 2026');
   assert.equal(chart.meta.textContent, '2 of 2 lines priced · 4 cards · 0 added, 1 removed since previous snapshot');
@@ -99,6 +105,7 @@ test('readout starts on the latest point with formatted money, dates and signed 
 
 test('falling values use a true minus sign everywhere', () => {
   const chart = mount([point('2026-01-01T00:00:00+00:00', '1234.50'), point('2026-01-05T00:00:00+00:00', '1000.00')]);
+  chart.key('End');
   assert.equal(chart.value.textContent, '≈ £1,000.00');
   assert.equal(chart.change.textContent, `${MINUS}£234.50 (${MINUS}19.0%) since 1 Jan 2026`);
   assert.equal(chart.change.className, 'chart-readout-change text-down');
@@ -116,9 +123,10 @@ test('keyboard inspection announces politely only when inspection pauses; pointe
   chart.key('ArrowLeft');
   assert.equal(chart.status.textContent, '', 'nothing is announced while keys are still moving');
   chart.flush();
-  assert.match(chart.status.textContent, /^≈ £10\.00, 1 Jan 2026, /);
+  assert.match(chart.status.textContent, /^1 Jan 2026, ≈ £10\.00, Start of range, /);
   chart.svg.listeners.pointerleave({pointerType: 'mouse'});
-  assert.equal(chart.date.textContent, '3 Jan 2026', 'leaving with a mouse returns to the latest point');
+  assert.equal(chart.date.textContent, '1 Jan 2026 – 3 Jan 2026', 'leaving with a mouse returns the readout to rest');
+  assert.equal(chart.value.textContent, '');
   chart.key('Home');
   chart.svg.listeners.pointerleave({pointerType: 'touch'});
   assert.equal(chart.date.textContent, '1 Jan 2026', 'a touch keeps the inspected point');
@@ -141,6 +149,8 @@ test('range switch filters client side and hides ranges with fewer than two poin
   assert.equal(all.attrs['aria-pressed'], 'false');
   assert.equal(chart.first.textContent, '1 Jun 2026');
   assert.equal(chart.last.textContent, '15 Jul 2026');
+  assert.equal(chart.date.textContent, '1 Jun 2026 – 15 Jul 2026', 'the resting readout names the selected range');
+  chart.key('End');
   assert.equal(chart.change.textContent, '+£20.00 (+10.0%) since 1 Jun 2026');
   assert.equal(chart.heroParts['[data-period-since]'].textContent, '1 Jun 2026');
   assert.equal(chart.heroParts['[data-period-amount]'].textContent, '+£20.00');
@@ -156,6 +166,7 @@ test('range switch filters client side and hides ranges with fewer than two poin
 test('card subject reads one card\'s unit guide value and copies held, never collection coverage', () => {
   const unit = (observed_at, gbp, quantity) => ({observed_at, gbp, quantity});
   const chart = mount([unit('2026-08-12T07:30:00+00:00', '2110.00', 1), unit('2026-09-01T07:30:00+00:00', null, 2), unit('2026-12-10T07:30:00+00:00', '2856.86', 2)], {subject: 'card'});
+  chart.key('End');
   assert.equal(chart.value.textContent, '≈ £2,856.86');
   assert.equal(chart.meta.textContent, '2 copies held');
   assert.equal(chart.change.textContent, '+£746.86 (+35.4%) since 12 Aug 2026');
@@ -164,4 +175,16 @@ test('card subject reads one card\'s unit guide value and copies held, never col
   chart.key('Home');
   assert.equal(chart.meta.textContent, '1 copy held');
   assert.doesNotMatch(chart.meta.textContent, /lines priced/);
+});
+
+test('leaving the chart by keyboard returns the readout to rest', () => {
+  const chart = mount([point('2026-01-01T00:00:00+00:00', '10.00'), point('2026-01-02T00:00:00+00:00', '12.00')]);
+  chart.key('Home');
+  assert.equal(chart.date.textContent, '1 Jan 2026');
+  assert.equal(chart.value.textContent, '≈ £10.00');
+  chart.svg.listeners.blur();
+  assert.equal(chart.date.textContent, '1 Jan 2026 – 2 Jan 2026');
+  assert.equal(chart.value.textContent, '');
+  assert.equal(chart.change.textContent, '');
+  assert.equal(chart.marker.attrs.visibility, 'visible', 'the cursor stays on the latest point at rest');
 });

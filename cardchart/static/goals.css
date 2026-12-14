@@ -2,7 +2,7 @@
    Shared components (goal card, binder, pocket, inspector, chips, stats) live in styles.css. */
 
 /* Goals library ------------------------------------------------------------ */
-.goals-library { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+/* The library uses the shared .goal-grid columns, the same as the Home goals. */
 
 /* Goal detail header --------------------------------------------------------- */
 .goal-header { display: grid; gap: var(--s-3); margin-bottom: var(--s-5); }
@@ -69,7 +69,6 @@
   font-weight: var(--fw-semibold);
 }
 .goal-drop-flag .icon { width: 16px; height: 16px; }
-.goal-cards-view .pagination { margin-top: var(--s-7); }
 
 /* Binder: page frame beside a compact page summary with the page controls. */
 .goal-binder {
@@ -101,13 +100,13 @@
 .binder-aside-counts > span { display: inline-flex; align-items: center; gap: 6px; }
 .binder-aside-counts .icon { width: 16px; height: 16px; color: var(--text-3); }
 .binder-aside-counts .icon-check-circle { color: var(--accent); }
-.binder-pager { display: grid; gap: var(--s-3); padding-top: var(--s-4); border-top: 1px solid var(--border); }
-.binder-steps { display: grid; gap: var(--s-2); }
-.binder-step { justify-content: space-between; }
-.binder-step-next:only-child,
-.binder-step-next { justify-content: space-between; }
-.binder-step:not(.binder-step-next) { justify-content: flex-start; }
-.binder-pages { gap: var(--s-1); }
+.binder-aside .binder-pager { gap: var(--s-2); margin-top: 0; padding-top: var(--s-4); border-top: 1px solid var(--border); }
+.binder-aside .binder-step { padding-inline: var(--s-3); font-size: var(--fs-14); }
+@media (min-width: 861px) {
+  /* The side panel is narrow: each step takes its own full-width row above the numbers. */
+  .binder-aside .binder-pager { grid-template-columns: minmax(0, 1fr); grid-template-areas: "prev" "next" "pages"; }
+  .binder-aside .binder-pager > .page-list { justify-content: flex-start; }
+}
 
 /* Inspector content for goal cards. */
 .goal-printings { display: grid; gap: var(--s-2); }
@@ -133,6 +132,12 @@
 
 @media (max-width: 720px) {
   .goals-library { grid-template-columns: 1fr; }
+  /* Title and Add goal share the first row; the lede runs full width below. */
+  .goals-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s-2) var(--s-3); }
+  .goals-header .page-header-main { display: contents; }
+  .goals-header .page-title { grid-column: 1; grid-row: 1; }
+  .goals-header .page-actions { grid-column: 2; grid-row: 1; width: auto; }
+  .goals-header .page-lede { grid-column: 1 / -1; grid-row: 2; }
   .page:has(> .goal-header) { padding-top: var(--s-4); }
   .goal-wide-only { display: none; }
   .goal-narrow-only { display: inline; }
@@ -178,9 +183,6 @@
   .goal-cards .card-tile-price { font-size: var(--fs-16); }
   .binder-aside { padding: var(--s-4); }
   .binder-aside-title { font-size: var(--fs-18); }
-  .binder-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .binder-step { padding-inline: var(--s-3); font-size: var(--fs-14); }
-  .binder-step-next:only-child { grid-column: 2; }
 }
 
 @media (max-width: 439px) {
@@ -191,26 +193,3 @@
 /* After a quick-save the route returns to #card-<id>: mark the card that changed. */
 .goal-pocket:target { outline: 2px solid var(--accent); outline-offset: 6px; border-radius: var(--r-md); }
 .pocket:target { outline-offset: 3px; }
-
-/* Cards view pagination: named steps around numbered pages, like the binder pager. */
-.goal-cards-pager {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: var(--s-2) var(--s-3);
-  margin-top: var(--s-8);
-}
-.goal-cards-pager .page-list { gap: var(--s-1); }
-@media (max-width: 720px) {
-  .goal-cards-pager {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas: "prev next" "pages pages";
-    margin-top: var(--s-7);
-  }
-  .goal-step { padding-inline: var(--s-3); font-size: var(--fs-14); }
-  .goal-step-prev { grid-area: prev; justify-content: flex-start; }
-  .goal-step-next { grid-area: next; justify-content: flex-end; }
-  .goal-cards-pager .page-list { grid-area: pages; justify-content: center; }
-}

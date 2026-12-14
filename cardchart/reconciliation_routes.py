@@ -52,9 +52,9 @@ def refresh_bulk():
     try:
         load_bulk_lookup(refresh=True)
     except (requests.RequestException, KeyError, OSError, ValueError) as exc:
-        flash(f"Scryfall cache refresh failed: {exc}", "error")
+        flash(f"Scryfall card data could not be refreshed: {exc}", "error")
     else:
-        flash("Scryfall printing metadata is ready for matching.", "success")
+        flash("Scryfall card data is ready for matching.", "success")
     return redirect(url_for("reconciliation.index"))
 
 
@@ -114,7 +114,7 @@ def review(batch_id):
         except ReconciliationError as exc:
             flash(str(exc), "error")
         else:
-            flash("Printing matches updated; review the quantities before applying." if request.form.get("action") == "match" else "Selected rows recorded. Your inventory and linked goal quantities are up to date.", "success")
+            flash("Printing matches updated. Review the quantities before you apply." if request.form.get("action") == "match" else "Selected rows recorded. Your inventory and linked goal quantities are up to date.", "success")
         return redirect(url_for("reconciliation.review", batch_id=batch.id))
     rows, inventory = [], []
     if batch.state == "review":
@@ -122,7 +122,7 @@ def review(batch_id):
             rows, inventory = prepare_preview(batch)
         except (ReconciliationError, OSError, ValueError) as exc:
             db.session.rollback()
-            flash(f"Cannot build this review: {exc}. Check the local bulk cache or remap the file.", "error")
+            flash(f"This review could not be built: {exc}. Refresh the Scryfall card data or map the columns again.", "error")
             return redirect(url_for("reconciliation.mapping", batch_id=batch.id))
     return render_template(
         "reconcile_review.html", batch=batch, rows=rows, inventory=inventory,

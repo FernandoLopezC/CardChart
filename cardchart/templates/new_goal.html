@@ -26,7 +26,7 @@
     {% endif %}
   </div>
   <form method="post" action="{{ url_for('main.refresh_goal_bulk') }}">
-    <button class="btn {% if bulk_available %}btn-quiet{% else %}btn-primary{% endif %}" type="submit" data-pending-label="Downloading…">{{ ui.icon('refresh') }}<span class="btn-label">{% if bulk_available %}Refresh bulk data{% else %}Download bulk data{% endif %}</span></button>
+    <button class="btn {% if bulk_available %}btn-quiet{% else %}btn-primary{% endif %}" type="submit" data-pending-label="Downloading…">{{ ui.icon('refresh') }}<span class="btn-label">{% if bulk_available %}Refresh card data{% else %}Download card data{% endif %}</span></button>
   </form>
 </section>
 
@@ -91,7 +91,7 @@
                 </div>
               </div>
               <div class="field">
-                <label class="field-label" for="metadata-filters">Scryfall metadata filters</label>
+                <label class="field-label" for="metadata-filters">Scryfall field filters</label>
                 <textarea id="metadata-filters" name="metadata_filters" placeholder="promo_types=sourcematerial" aria-describedby="metadata-filters-hint">{{ form_values.get('metadata_filters', '') }}</textarea>
                 <p class="field-hint" id="metadata-filters-hint">One exact <code>field=value</code> filter per line.</p>
               </div>

@@ -69,3 +69,32 @@ test("a file picker shows the chosen file name and resets when cleared", () => {
   assert.equal(name.textContent, "No file chosen");
   assert.ok(!classes.has("has-file"));
 });
+
+test("the full printing label shows under its select only when the select cuts it off", () => {
+  // 8px per character; a 400px select with 48px of padding shows 44 characters.
+  const run = (label, {width = 400, styles = true} = {}) => {
+    const full = {textContent: "", hidden: true};
+    const controls = {
+      'input[type="checkbox"]': {checked: false, disabled: false},
+      select: {value: "7", clientWidth: width, selectedOptions: [{textContent: label, dataset: {quantity: "1"}}]},
+      'input[type="number"]': null,
+      "[data-current]": {textContent: ""}, "[data-proposed]": {textContent: ""}, "[data-printing-full]": full,
+    };
+    const row = {dataset: {quantity: "1", newIdentity: ""}, querySelector: (selector) => controls[selector]};
+    const form = {dataset: {kind: "snapshot", basis: ""}, querySelectorAll: () => [row], querySelector: () => null, addEventListener() {}};
+    const canvas = {getContext: () => ({font: "", measureText: (text) => ({width: text.length * 8})})};
+    const context = {document: {querySelector: () => form, querySelectorAll: () => [], createElement: () => canvas}};
+    if (styles) context.getComputedStyle = () => ({font: "14px sans-serif", paddingLeft: "12px", paddingRight: "36px"});
+    runInNewContext(script, context);
+    return full;
+  };
+  const long = "Sheoldred, the Apocalypse · DMU #107 · Non-foil · Qty 1";
+  const cut = run(long);
+  assert.equal(cut.hidden, false);
+  assert.equal(cut.textContent, long);
+  const short = run("The One Ring · LTR #246 · Foil · Qty 1");
+  assert.equal(short.hidden, true);
+  assert.equal(short.textContent, "");
+  assert.equal(run(long, {width: 600}).hidden, true, "a wide select shows the whole label");
+  assert.equal(run(long, {styles: false}).hidden, true, "nothing extra without layout information");
+});

@@ -78,7 +78,7 @@ class CollectorRouteTests(unittest.TestCase):
         with patch("cardchart.routes.load_bulk_lookup", side_effect=requests.Timeout("timeout")):
             response = self.client.post("/guides/refresh", data={"csrf_token": token, "return_to": "/inventory"}, follow_redirects=True)
         self.assertIn(b"Guide refresh failed", response.data)
-        self.assertNotIn(b"guide data updated", response.data)
+        self.assertNotIn(b"Guide prices updated", response.data)
 
     def test_guide_refresh_uses_bulk_pipeline_and_distinguishes_unchanged(self):
         self.client.get("/reconcile")
@@ -87,7 +87,9 @@ class CollectorRouteTests(unittest.TestCase):
         with patch("cardchart.routes.load_bulk_lookup") as bulk, patch("cardchart.routes.load_eur_to_gbp_rate", return_value={"rate": "0.85", "rate_date": "2026-11-06"}):
             response = self.client.post("/guides/refresh", data={"csrf_token": token, "return_to": "/inventory"}, follow_redirects=True)
         bulk.assert_called_once_with(refresh=True)
-        self.assertIn(b"unchanged upstream", response.data)
+        self.assertIn(b"Scryfall has no newer prices", response.data)
+        self.assertIn(b"ECB exchange rate from 6 Nov 2026.", response.data)
+        self.assertNotIn(b"2026-11-06", response.data)
 
     def test_malformed_refresh_retains_guide_cache_and_records_no_observation(self):
         self.app.config["MARKET_PRICING_ENABLED"] = True
@@ -124,8 +126,8 @@ class CollectorRouteTests(unittest.TestCase):
                 with patch("cardchart.scryfall_bulk.requests.get", side_effect=responses):
                     response = self.client.post("/guides/refresh", data={"csrf_token":token,"return_to":"/reconcile"}, follow_redirects=True)
                 self.assertIn(b"Guide refresh failed", response.data)
-                self.assertNotIn(b"guide data updated", response.data)
-                self.assertNotIn(b"Collection observation saved", response.data)
+                self.assertNotIn(b"Guide prices updated", response.data)
+                self.assertNotIn(b"collection value was added to the chart", response.data)
                 self.assertEqual((cache/CACHE_META).read_bytes(), old_meta)
                 self.assertEqual(bulk_cards_path(cache).read_bytes(), old_cards)
                 with self.app.app_context():
@@ -326,6 +328,12 @@ class DashboardContextTests(RouteContextCase):
         self.assertEqual(len(soup.select("details.chart-table tbody tr")), 2)
         self.assertIsNone(soup.select_one(".chart-readout[aria-live], .chart-readout [aria-live]"), "the readout itself is not a live region")
         self.assertEqual([node.get("data-chart-status") for node in soup.select(".history-chart [aria-live]")], [""])
+        # At rest the readout names the range only; the hero above already shows the value and change.
+        readout = soup.select_one(".chart-readout")
+        self.assertEqual(readout["data-readout-state"], "rest")
+        self.assertEqual(readout.select_one("[data-readout-value]").get_text(), "")
+        self.assertIn("2 snapshots", readout.get_text())
+        self.assertNotIn("£", readout.get_text())
 
 
 class CollectionPageTests(RouteContextCase):
@@ -401,6 +409,17 @@ class CollectionPageTests(RouteContextCase):
         self.assertIn("Etched line", {view["card"].name for view in context["card_views"]})
         chip = soup.select_one('.active-filters a[href="/inventory"]')
         self.assertIn("Foil and etched", chip.get_text())
+
+    def test_filter_badge_counts_every_active_chip_and_controls_need_no_inline_script(self):
+        soup, _context = self.collection("?q=a&finish=foil")
+        chips = soup.select(".active-filters .chip-remove")
+        self.assertEqual(len(chips), 2, "search and finish both show as removable chips")
+        self.assertEqual(soup.select_one(".filter-toggle .filter-count").get_text(), "2")
+        self.assertEqual(soup.select("script:not([src])"), [s for s in soup.select("head script:not([src])")], "no inline script in the page body")
+        self.assertIsNone(soup.select_one("[onchange]"))
+        self.assertEqual({select["name"] for select in soup.select("select[data-auto-submit]")}, {"sort", "set"})
+        self.assertIsNotNone(soup.select_one("#collection-filters[data-collapse-on-phone]"))
+        self.assertIn('type="submit"', str(soup.select_one("form#collection-tools noscript")), "Apply stays available without scripts")
 
     def test_new_sorts_and_unpriced_lines_last(self):
         units = {row["name"]: Decimal(row["after"]) for row in self.rows}
@@ -542,7 +561,8 @@ class CardDetailTests(RouteContextCase):
     def test_goal_links_and_cardmarket_link(self):
         soup, _context = self.detail(self.card_id)
         self.assertIsNone(soup.select_one("[data-cardmarket-link]"))
-        self.assertIn("No goal ownership record links this card", soup.get_text())
+        self.assertIn("This card does not count towards any goal yet.", soup.get_text())
+        self.assertNotIn("ownership record", soup.get_text())
         with self.app.app_context():
             card = db.session.get(Card, self.card_id)
             card.cardmarket_url = "https://www.cardmarket.com/en/Magic/Products/Singles/test"

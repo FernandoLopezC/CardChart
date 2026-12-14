@@ -2,6 +2,7 @@
 {% import "_ui.html" as ui with context %}
 {% block title %}Reconcile · CardChart{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='workflows.css') }}"><script defer src="{{ url_for('static', filename='reconciliation.js') }}"></script>{% endblock %}
+{% block page_class %} page-narrow{% endblock %}
 {% block content %}
 <header class="page-header workflow-header">
   <div class="page-header-main">
@@ -59,10 +60,10 @@
 
 <section class="section workflow-section" aria-labelledby="metadata-title">
   <div class="section-head">
-    <h2 class="section-title" id="metadata-title">Printing metadata</h2>
-    <p class="section-sub">New printings are matched against the local Scryfall paper-card cache. Uploading a file never downloads it automatically.</p>
+    <h2 class="section-title" id="metadata-title">Scryfall card data</h2>
+    <p class="section-sub">New printings are matched against Scryfall card data saved on this computer. Uploading a file never downloads it.</p>
   </div>
-  <form method="post" action="{{ url_for('reconciliation.refresh_bulk') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-secondary" type="submit" data-pending-label="Downloading…">{{ ui.icon('refresh') }}<span class="btn-label">Download or refresh printing metadata</span></button></form>
+  <form method="post" action="{{ url_for('reconciliation.refresh_bulk') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-secondary" type="submit" data-pending-label="Downloading…">{{ ui.icon('refresh') }}<span class="btn-label">Download or refresh card data</span></button></form>
 </section>
 
 <section class="section workflow-section" aria-labelledby="history-title">
