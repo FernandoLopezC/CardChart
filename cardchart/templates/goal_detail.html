@@ -178,8 +178,9 @@
   </div>
   <div class="inspector-foot">
     {#- collector.js hides this until the status or version changes, then shows the line for the chosen
-        status. The Missing line exists only when this goal has something recorded for the card. -#}
-    <div class="inspector-note" data-consequence>{{ ui.icon('info') }}<p>{% if card.printings %}<span data-consequence-for="missing">Saving as Missing deletes everything this goal has recorded for this card, including quantities, notes and dates. Your collection is not changed.</span> {% endif %}<span data-consequence-for="owned">Saving as Owned counts the selected version for this goal and sets other versions to zero. Your collection is not changed.</span></p></div>
+        status. When saving without a change would already zero or delete records, it shows from the
+        start. The Missing line exists only when this goal has something recorded for the card. -#}
+    <div class="inspector-note" data-consequence{% if view.save_changes_records %} data-consequence-open{% endif %}>{{ ui.icon('info') }}<p>{% if card.printings %}<span data-consequence-for="missing">Saving as Missing deletes everything this goal has recorded for this card, including quantities, notes and dates. Your collection is not changed.</span> {% endif %}<span data-consequence-for="owned">Saving as Owned counts the selected version for this goal and sets other versions to zero. Your collection is not changed.</span></p></div>
     <button class="btn btn-primary btn-block" type="submit" form="quick-{{ card.id }}" data-pending-label="Saving…">{{ ui.icon('check') }}<span class="btn-label">Save ownership</span></button>
   </div>
 </dialog>

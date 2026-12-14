@@ -325,6 +325,49 @@ class DashboardContextTests(RouteContextCase):
         self.assertIsNone(soup.select_one("[data-history-chart]"))
         self.assertNotIn("£0.00", soup.get_text())
 
+    def hold_nothing_after_two_snapshots(self):
+        """Record two value snapshots, then reconcile every held copy away (quantity 0)."""
+        rows, _unpriced = self.seed_inventory()
+        with self.app.app_context():
+            record_observation(self.index(rows, "after"), RATE, SOURCE)
+            for card in Card.query.all():
+                card.quantity = 0
+            db.session.commit()
+        return rows
+
+    def assert_recorded_history(self, soup, shown):
+        if shown:
+            self.assertIsNotNone(soup.select_one("[data-history-chart]"), "recorded history stays visible")
+            self.assertEqual(len(soup.select("details.chart-table tbody[data-snapshot-rows] tr")), 2)
+            self.assertIsNone(soup.select_one("[data-history-chart][data-period-target]"), "no hero value to update")
+        else:
+            self.assertIsNone(soup.select_one(".history-section"))
+            self.assertIsNone(soup.select_one("details.chart-table"))
+
+    def test_home_without_held_cards_keeps_recorded_history(self):
+        response, context = self.get("/")
+        self.assert_recorded_history(BeautifulSoup(response.data, "html.parser"), shown=False)
+        rows = self.hold_nothing_after_two_snapshots()
+        response, context = self.get("/", prices=self.index(rows, "after"))
+        soup = BeautifulSoup(response.data, "html.parser")
+        self.assertEqual(context["portfolio"]["inventory_count"], 0)
+        self.assertEqual(len(soup.select(".onboarding-title")), 3, "the onboarding steps stay")
+        self.assertIsNone(soup.select_one(".hero-value-amount"))
+        self.assert_recorded_history(soup, shown=True)
+
+    def test_performance_without_held_cards_keeps_recorded_history(self):
+        response, _context = self.get("/performance")
+        soup = BeautifulSoup(response.data, "html.parser")
+        self.assertIn("No cards to measure yet", soup.select_one(".empty-state-title").get_text())
+        self.assert_recorded_history(soup, shown=False)
+        rows = self.hold_nothing_after_two_snapshots()
+        response, context = self.get("/performance", prices=self.index(rows, "after"))
+        soup = BeautifulSoup(response.data, "html.parser")
+        self.assertEqual(context["portfolio"]["inventory_count"], 0)
+        self.assertIn("No cards to measure yet", soup.select_one(".empty-state-title").get_text())
+        self.assertIsNone(soup.select_one(".performance-stats"))
+        self.assert_recorded_history(soup, shown=True)
+
     def test_stale_notice_appears_only_when_guides_are_stale(self):
         rows, _unpriced = self.seed_inventory()
         fresh = {"source_updated_at": SOURCE, "stale": False}

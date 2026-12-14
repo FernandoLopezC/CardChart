@@ -53,6 +53,11 @@
     </li>
   </ol>
 </section>
+{#- No card held now, but value snapshots were recorded (the last copies were reconciled away):
+    the recorded history stays visible below the onboarding steps. -#}
+{%- if history %}
+{{ charts.chart(history, history_rows) }}
+{%- endif %}
 
 {%- else %}
 {%- if stale %}{{ ui.stale_banner(guide_metadata.source_updated_at, request.path) }}{% endif %}

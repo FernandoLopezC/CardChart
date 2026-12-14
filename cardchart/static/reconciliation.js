@@ -35,6 +35,48 @@
   const confirmed = form.querySelector('input[name="confirmed"]');
   const applyHint = form.querySelector("[data-apply-hint]");
 
+  // Chosen inventory printing: the facts line under the select repeats the option's facts after
+  // the name (set, number, finish, quantity) in the shared separator form, and shows only while the
+  // closed select cuts the option (the whole option text is
+  // measured with the select's own font). Without scripts the server renders it whenever a printing
+  // is chosen.
+  let measure = null;
+  function selectShowsWhole(select, text) {
+    if (typeof window === "undefined" || !window.getComputedStyle || !select.clientWidth) return false;
+    if (!measure) {
+      const canvas = document.createElement ? document.createElement("canvas") : null;
+      measure = canvas && canvas.getContext ? canvas.getContext("2d") : null;
+      if (!measure) return false;
+    }
+    const style = window.getComputedStyle(select);
+    measure.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const room = select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    // A small margin: the select draws its text a little narrower than the canvas measures.
+    return measure.measureText(text).width <= room - 4;
+  }
+  function showFacts(row) {
+    const facts = row.querySelector("[data-printing-facts]");
+    if (!facts) return;
+    const printing = row.querySelector("select");
+    const choice = printing.selectedOptions[0];
+    const text = printing.value && choice ? (choice.textContent || "").trim() : "";
+    if (facts.dataset.text !== text) {
+      facts.dataset.text = text;
+      const list = document.createElement("span");
+      list.className = "sep-list";
+      // The facts after the name: the select always shows the start of the option.
+      text.split(" · ").slice(1).forEach((part) => {
+        const item = document.createElement("span");
+        item.className = "sep-item";
+        item.textContent = part;
+        list.append(item);
+      });
+      facts.replaceChildren(...(text ? [list] : []));
+    }
+    facts.hidden = !text || selectShowsWhole(printing, text);
+  }
+  const showAllFacts = () => rows.forEach(showFacts);
+
   function updatePreview() {
     const remaining = new Map();
     let selectedRows = 0;
@@ -45,6 +87,7 @@
       const identity = printing.value || row.dataset.newIdentity;
       // A long printing label can be cut off by the select; the tooltip carries it in full.
       printing.title = printing.value && choice ? (choice.textContent || "").trim() : "";
+      showFacts(row);
       const before = printing.value ? Number(choice.dataset.quantity) : identity ? 0 : null;
       const current = identity && remaining.has(identity) ? remaining.get(identity) : before;
       row.querySelector("[data-current]").textContent = current ?? "—";
@@ -78,4 +121,12 @@
   form.addEventListener("change", updatePreview);
   form.addEventListener("input", updatePreview);
   updatePreview();
+  // Measure again when a select changes size (window width, text size) and once web fonts load.
+  if (typeof ResizeObserver === "function") {
+    const observer = new ResizeObserver(showAllFacts);
+    rows.forEach((row) => observer.observe(row.querySelector("select")));
+  } else if (typeof window !== "undefined" && window.addEventListener) {
+    window.addEventListener("resize", showAllFacts);
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(showAllFacts);
 })();

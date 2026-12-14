@@ -103,6 +103,37 @@ test("the printing select carries its full label as a tooltip, and none for a ne
   assert.equal(run("", "New printing from saved Scryfall card data"), "");
 });
 
+test("the chosen printing's facts (without its name) show under the select only while the closed select cuts the option", () => {
+  const long = "Sheoldred, the Apocalypse · DMU · #107 · Non-foil · Qty 1";
+  const element = () => ({className: "", textContent: "", children: [], append(child) { this.children.push(child); }});
+  const run = ({value = "7", label = long, selectWidth = 200}) => {
+    const select = {value, title: "", clientWidth: selectWidth, selectedOptions: [{textContent: label, dataset: {quantity: "1"}}]};
+    const facts = {dataset: {}, hidden: false, children: null, replaceChildren(...children) { this.children = children; }};
+    const controls = {
+      'input[type="checkbox"]': {checked: false, disabled: false}, select, 'input[type="number"]': null,
+      "[data-current]": {textContent: ""}, "[data-proposed]": {textContent: ""}, "[data-printing-facts]": facts,
+    };
+    const row = {dataset: {quantity: "1", newIdentity: ""}, querySelector: (selector) => controls[selector]};
+    const form = {dataset: {kind: "snapshot", basis: ""}, querySelectorAll: () => [row], querySelector: () => null, addEventListener() {}};
+    // 8px a character; 40px of the select's width is padding (text and chevron room).
+    const canvas = {getContext: () => ({font: "", measureText: (text) => ({width: text.length * 8})})};
+    const window = {getComputedStyle: () => ({fontStyle: "normal", fontWeight: "400", fontSize: "16px", fontFamily: "sans-serif", paddingLeft: "12px", paddingRight: "28px"})};
+    const document = {querySelector: () => form, querySelectorAll: () => [], createElement: (tag) => (tag === "canvas" ? canvas : element())};
+    runInNewContext(script, {window, document});
+    return facts;
+  };
+  const cut = run({selectWidth: 200});
+  assert.equal(cut.hidden, false, "the select shows about 20 of 57 characters");
+  const [list] = cut.children;
+  assert.equal(list.className, "sep-list");
+  assert.deepEqual(list.children.map((item) => [item.className, item.textContent]),
+    [["sep-item", "DMU"], ["sep-item", "#107"], ["sep-item", "Non-foil"], ["sep-item", "Qty 1"]], "the facts after the name");
+  assert.equal(run({selectWidth: 600}).hidden, true, "no duplicate line when the whole option fits");
+  const none = run({value: "", label: "Choose a printing…"});
+  assert.equal(none.hidden, true, "no line without a chosen printing");
+  assert.deepEqual(none.children, []);
+});
+
 test("the bar says why Apply is disabled while rows are selected and the confirmation is not ticked", () => {
   const applyHint = {hidden: false};
   const confirmed = {checked: false};

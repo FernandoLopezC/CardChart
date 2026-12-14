@@ -182,6 +182,9 @@
   .review-table,
   .review-table caption,
   .review-table tbody { display: block; }
+  /* The shared stacked-caption rule (styles.css) at every stacked width: a plain label above the
+     cards, with no rule or indent. */
+  .review-table caption { padding: 0 0 var(--s-2); border-bottom: 0; }
   .review-table tbody tr {
     display: flex;
     flex-direction: column;
@@ -273,6 +276,9 @@
   html:not(.js) .review-table select { width: auto; max-width: none; }
 }
 .review-identity { color: var(--text-2); }
+/* The chosen inventory printing in full under its select (see reconcile_review.html). */
+.printing-facts { margin: var(--s-1) 0 0; color: var(--text-2); font-size: var(--fs-14); }
+.printing-facts[hidden] { display: none; }
 .review-table input[type="number"] { width: 88px; }
 .review-table .details { margin-top: var(--s-2); }
 .review-card-inner { display: flex; align-items: flex-start; gap: var(--s-3); }

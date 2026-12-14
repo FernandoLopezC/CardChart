@@ -88,6 +88,15 @@ class ReconciliationTests(unittest.TestCase):
             self.assertEqual(ReconciliationEntry.query.count(), 0)
             self.assertNotIn("csrf_token", db.session.get(ReconciliationBatch, batch).mapping_json)
 
+    def test_review_guidance_for_repeated_cards_matches_the_file_kind(self):
+        # Disposal quantities cannot be edited, so only a snapshot is told to enter a combined total.
+        disposal = self.map(self.upload([self.sale()]))
+        self.assertIn("select every row you want to record", disposal.text)
+        self.assertNotIn("enter the combined total", disposal.text)
+        snapshot = self.map(self.upload([self.sale()], source="collectr", kind="snapshot"))
+        self.assertIn("select one of them and enter the combined total", snapshot.text)
+        self.assertNotIn("select every row you want to record", snapshot.text)
+
     def test_sale_updates_linked_goal_quantities_and_records_history_atomically(self):
         batch = self.upload([self.sale()])
         self.map(batch)

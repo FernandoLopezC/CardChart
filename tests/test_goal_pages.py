@@ -226,6 +226,34 @@ class GoalPageTests(unittest.TestCase):
         self.assertIn("Saving as Missing deletes everything this goal has recorded for this card", warning)
         self.assertIn("Your collection is not changed.", warning)
 
+    def test_inspector_warns_from_the_start_when_an_unchanged_save_would_change_records(self):
+        ids = self.card_ids(HOC)
+
+        def note():
+            return self.soup(f"/goals/{HOC}").select_one(f"dialog#inspect-{ids[0]} [data-consequence]")
+
+        self.assertFalse(note().has_attr("data-consequence-open"), "nothing recorded: saving as Missing changes nothing")
+        self.own(HOC, [0])
+        self.assertFalse(note().has_attr("data-consequence-open"), "one recorded version: saving it again changes nothing")
+        with self.app.app_context():
+            card = CollectionGoal.query.filter_by(slug=HOC).one().cards[0]
+            other = goal_entry_versions(HOC, card.stable_key)[-1]
+            self.assertNotEqual(other.key, goal_entry_versions(HOC, card.stable_key)[0].key)
+            db.session.add(GoalCardPrinting(
+                goal_card=card, scryfall_id=other.scryfall_id, set_code=other.set_code or card.expected_set_code,
+                collector_number=other.collector_number, finish=other.finish, language=other.language, quantity=2,
+            ))
+            db.session.commit()
+        self.assertTrue(note().has_attr("data-consequence-open"), "saving as Owned would zero the other recorded version")
+        # A card shown as Missing can keep zero-quantity records; an unchanged save would delete them.
+        with self.app.app_context():
+            for printing in CollectionGoal.query.filter_by(slug=HOC).one().cards[0].printings:
+                printing.quantity = 0
+            db.session.commit()
+        missing = note()
+        self.assertTrue(missing.has_attr("data-consequence-open"), "saving as Missing would delete the retained records")
+        self.assertIsNotNone(missing.select_one('[data-consequence-for="missing"]'))
+
     def test_empty_filters_have_their_own_heading(self):
         page = self.soup(f"/goals/{HOC}?filter=owned")
         self.assertIsNone(page.select_one(".goal-page-info"), "no page information when the filter has no cards")

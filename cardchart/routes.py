@@ -69,7 +69,7 @@ INVENTORY_PAGE_SIZE = 20
 INVENTORY_SORT_OPTIONS = (
     ("name-asc", "Name: A to Z"),
     ("name-desc", "Name: Z to A"),
-    ("set-asc", "Set and collector number"),
+    ("set-asc", "Set and number"),
     ("price-desc", "Line value: high to low"),
     ("price-asc", "Line value: low to high"),
     ("unit-desc", "Price each: high to low"),
@@ -1032,10 +1032,25 @@ def goal_card_view(card, price_index, rate_info):
         version.key: price_for_version(version, price_index, rate_info)
         for version in versions
     }
+
+    def is_selected(printing):
+        return (
+            printing.scryfall_id.lower() == selected_version.scryfall_id
+            and printing.finish.lower() == selected_version.finish
+            and printing.language.lower() == selected_version.language
+        )
+
+    # A quick save writes even when nothing was changed: Owned sets every other recorded version
+    # to zero and Missing deletes every record. The inspector warns from the start in that case.
+    if card.is_owned:
+        save_changes_records = any(printing.quantity and not is_selected(printing) for printing in card.printings)
+    else:
+        save_changes_records = bool(card.printings)
     return {
         "card": card,
         "versions": versions,
         "selected_version": selected_version,
+        "save_changes_records": save_changes_records,
         "version_prices": version_prices,
         "selected_price": version_prices[selected_version.key],
     }

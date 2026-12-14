@@ -62,7 +62,8 @@
       });
       dropPanel.hidden = shown === 0;
     };
-    // The consequence note appears only once the status or version changes, and says what saving
+    // The consequence note appears once the status or version changes (or from the start when an
+    // unchanged save would already change records), and says what saving
     // the chosen status does. Without scripts it is always shown, with both statuses explained.
     const consequence = dialog.querySelector('[data-consequence]');
     const status = dialog.querySelector('[data-status]');
@@ -94,7 +95,12 @@
       statusPill.hidden = changed;
       unsavedBadge.hidden = !changed;
     };
-    if (consequence && status) consequence.hidden = true;
+    // An unchanged save can still zero other versions or delete records. The page marks that
+    // case, and the note for the saved status then shows from the start.
+    if (consequence && status) {
+      if ('consequenceOpen' in consequence.dataset) explain(null);
+      else consequence.hidden = true;
+    }
     if (status) {
       status.addEventListener('change', () => {
         markUnsaved();

@@ -75,6 +75,28 @@
 /* A price drop is neutral text with a trending-down icon (R2). */
 .goal-drop-flag .icon { flex: none; width: 1.15em; height: 1.15em; color: var(--text-2); }
 .goal-cards .tile-holding { display: flex; flex-wrap: wrap; gap: 4px; }
+/* Tiles in one grid row share row tracks (subgrid, as on Collection and new-goal preview tiles): the
+   art, name, identity, badges, price and price-drop flag of every tile line up even when one name
+   wraps. Each part has its own track, so a tile without an identity or a drop flag leaves that track
+   empty. Rows and parts are spaced by margins (the same 32px or 24px between rows and 4px between
+   parts as before), because a row gap would also open between the parts of each tile and a gap
+   would also open above an empty track. The closed inspector takes no track; the open one sits in
+   the top layer. */
+.goal-cards { --tile-row-gap: var(--s-7); }
+@media (max-width: 720px) { .goal-cards { --tile-row-gap: var(--s-6); } }
+@supports (grid-template-rows: subgrid) {
+  .goal-cards.card-grid { row-gap: 0; margin-bottom: calc(-1 * var(--tile-row-gap)); }
+  .goal-cards > .card-tile { display: grid; grid-row: span 6; grid-template-rows: subgrid; row-gap: 0; margin-bottom: var(--tile-row-gap); }
+  .goal-cards > .card-tile > .card-tile-body { grid-row: 2 / span 5; grid-template-rows: subgrid; row-gap: 0; margin-top: var(--s-3); }
+  .goal-cards .card-tile-body > * { align-self: start; margin-top: 4px; }
+  .goal-cards .card-tile-body > .card-tile-name { grid-row: 1; margin-top: 0; }
+  .goal-cards .card-tile-body > .card-tile-meta { grid-row: 2; }
+  .goal-cards .card-tile-body > .tile-holding { grid-row: 3; }
+  .goal-cards .card-tile-body > .card-tile-price { grid-row: 4; margin-top: 6px; }
+  .goal-cards .card-tile-body > .goal-drop-flag { grid-row: 5; }
+  /* The quick-save ring's negative margin (below) keeps the row spacing under the tile. */
+  .goal-cards > .card-tile.goal-pocket:target { margin-bottom: calc(var(--tile-row-gap) - var(--s-2)); }
+}
 
 /* Binder: page frame beside a sticky page summary. From 1100px the page takes more of the row
    (art about 200px wide at 1440, still 3x3) and the summary lists the missing pockets. */

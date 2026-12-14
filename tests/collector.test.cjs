@@ -205,6 +205,19 @@ test('the save consequence appears only after a change and explains the chosen s
  assert.equal(fresh.consequence.hidden, false, 'a version change also shows it');
 });
 
+test('the save consequence shows from the start when an unchanged save would change records', () => {
+ const button = new Element(), dialog = new Element(), close = new Element(), status = new Element(), consequence = new Element();
+ const lines = [Object.assign(new Element(), {dataset:{consequenceFor:'missing'}}), Object.assign(new Element(), {dataset:{consequenceFor:'owned'}})];
+ consequence.querySelectorAll = s => s === '[data-consequence-for]' ? lines : [];
+ consequence.dataset.consequenceOpen = '';
+ button.dataset.openDialog = 'one';
+ dialog.querySelector = s => ({'[data-close-dialog]':close,'[data-status]':status,'[data-consequence]':consequence})[s];
+ status.value = 'owned';
+ runInNewContext(readFileSync('cardchart/static/collector.js','utf8'), {document:{querySelectorAll:s=>s === "[data-open-dialog]" ? [button] : [],getElementById:()=>dialog}});
+ assert.equal(consequence.hidden, false, 'saving as Owned would zero another recorded version');
+ assert.deepEqual(lines.map(l => l.hidden), [true, false]);
+});
+
 test('a changed status swaps the saved-status pill for an Unsaved change badge', () => {
  const button = new Element(), dialog = new Element(), close = new Element(), status = new Element(), consequence = new Element();
  const pill = new Element(), unsaved = new Element();

@@ -34,6 +34,10 @@
 
 {%- if not portfolio.inventory_count %}
 {{ ui.empty_state('No cards to measure yet', 'Import your collection first. Performance then shows guide value over time, what has moved since you added each card and where the value sits.', 'performance', url_for('main.upload'), 'Import cards', 'import') }}
+{#- No card held now, but value snapshots were recorded: the recorded history stays visible. -#}
+{%- if history %}
+{{ charts.chart(history, history_rows) }}
+{%- endif %}
 {%- else %}
 {%- if stale %}{{ ui.stale_banner(guide_metadata.source_updated_at, here) }}{% endif %}
 <section class="performance-summary" aria-label="Collection guide value and change">

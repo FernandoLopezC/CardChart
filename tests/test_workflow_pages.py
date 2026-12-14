@@ -317,6 +317,12 @@ class WorkflowPageTests(unittest.TestCase):
         self.assertIn("Applying sets each selected printing", html)
         for label in ("CSV row", "Inventory printing", "Current", "CSV quantity", "Proposed", "Review note"):
             self.assertIn(f'data-label="{label}"', html)
+        # The chosen printing's facts after its name, under its select (shown without scripts); none for a new printing.
+        self.assertIn(
+            '<p class="printing-facts" data-printing-facts aria-hidden="true"><span class="sep-list">'
+            '<span class="sep-item">HOC</span><span class="sep-item">#13</span>'
+            '<span class="sep-item">Non-foil</span><span class="sep-item">Qty 5</span></span></p>', html)
+        self.assertIn('<p class="printing-facts" data-printing-facts aria-hidden="true" hidden></p>', html)
 
     def test_applied_review_marks_the_applied_step(self):
         batch = self.upload()
