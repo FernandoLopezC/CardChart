@@ -19,6 +19,18 @@
 {%- set stale = guide_metadata.stale %}
 
 {%- if not has_inventory %}
+{%- if history %}
+{#- No card held now, but value snapshots were recorded (the last copies were reconciled away):
+    replace first-use onboarding with a returning-collector empty state above the recorded history. -#}
+<header class="page-header">
+  <div class="page-header-main">
+    <h1 class="page-title">Home</h1>
+    <p class="page-lede">Your collection overview and recorded value history.</p>
+  </div>
+</header>
+{{ ui.empty_state('No cards held right now', 'You hold 0 cards right now, so current guide value and movers are not shown. Your recorded value history stays below; import cards to track holdings again.', 'collection', url_for('main.upload'), 'Import cards', 'import', url_for('main.new_goal'), 'Add a goal') }}
+{{ charts.chart(history, history_rows, sub='Recorded while cards were held. You hold no cards now, so the latest snapshot is historical, not current value.') }}
+{%- else %}
 <header class="page-header">
   <div class="page-header-main">
     <h1 class="page-title">Start your collection</h1>
@@ -53,10 +65,6 @@
     </li>
   </ol>
 </section>
-{#- No card held now, but value snapshots were recorded (the last copies were reconciled away):
-    the recorded history stays visible below the onboarding steps. -#}
-{%- if history %}
-{{ charts.chart(history, history_rows) }}
 {%- endif %}
 
 {%- else %}

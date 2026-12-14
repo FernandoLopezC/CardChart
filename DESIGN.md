@@ -110,8 +110,11 @@ Shared rules in the implementation:
   tracks through `subgrid`, so parts align across a row when a title wraps.
 - Every empty page uses one header-to-content gap
   (`.page-header:has(+ .empty-state)`).
-- Home and Performance with no card held but recorded value snapshots keep the
-  onboarding or empty state and show the value chart and snapshot table below it.
+- Home and Performance with no card held and no recorded history show first-use
+  onboarding or empty-state copy. When no card is held but value snapshots exist,
+  both pages replace first-use copy with a "No cards held right now" empty state
+  and keep the value chart and snapshot table below it with a sub-line stating
+  that the latest snapshot is historical, not current value.
 - Stacked tables (`.stack-table`, at 720px and below) share one row rule: a fixed
   label column from `data-label`, left-aligned values including numbers, and no
   page-level cell widths. A cell without `data-label` spans the row;

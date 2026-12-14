@@ -33,10 +33,12 @@
 </header>
 
 {%- if not portfolio.inventory_count %}
-{{ ui.empty_state('No cards to measure yet', 'Import your collection first. Performance then shows guide value over time, what has moved since you added each card and where the value sits.', 'performance', url_for('main.upload'), 'Import cards', 'import') }}
-{#- No card held now, but value snapshots were recorded: the recorded history stays visible. -#}
 {%- if history %}
-{{ charts.chart(history, history_rows) }}
+{#- No card held now, but value snapshots were recorded: acknowledge both facts above the recorded history. -#}
+{{ ui.empty_state('No cards held right now', 'You hold 0 cards right now, so there are no current movers or breakdowns to measure. Your recorded value history stays below; import cards to track holdings again.', 'performance', url_for('main.upload'), 'Import cards', 'import') }}
+{{ charts.chart(history, history_rows, sub='Recorded while cards were held. You hold no cards now, so the latest snapshot is historical, not current value.') }}
+{%- else %}
+{{ ui.empty_state('No cards to measure yet', 'Import your collection first. Performance then shows guide value over time, what has moved since you added each card and where the value sits.', 'performance', url_for('main.upload'), 'Import cards', 'import') }}
 {%- endif %}
 {%- else %}
 {%- if stale %}{{ ui.stale_banner(guide_metadata.source_updated_at, here) }}{% endif %}
