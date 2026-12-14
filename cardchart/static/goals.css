@@ -1,0 +1,216 @@
+/* Goals library and goal detail: page layout only.
+   Shared components (goal card, binder, pocket, inspector, chips, stats) live in styles.css. */
+
+/* Goals library ------------------------------------------------------------ */
+.goals-library { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+
+/* Goal detail header --------------------------------------------------------- */
+.goal-header { display: grid; gap: var(--s-3); margin-bottom: var(--s-5); }
+.goal-header-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s-3) var(--s-6);
+}
+.goal-header-main { display: grid; gap: var(--s-1); flex: 1 1 420px; min-width: 0; }
+.goal-lede { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.goal-export-text { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s-2); text-align: left; }
+.goal-export-meta {
+  padding-left: var(--s-2);
+  border-left: 1px solid rgb(3 19 15 / 0.35);
+  font-weight: var(--fw-regular);
+  font-size: var(--fs-14);
+}
+.goal-narrow-only { display: none; }
+.goal-progress { display: grid; gap: var(--s-2); margin-top: var(--s-2); }
+.goal-progress-figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-1) var(--s-3);
+  color: var(--text-2);
+}
+.goal-progress-figure strong {
+  color: var(--text);
+  font-size: var(--fs-40);
+  line-height: var(--lh-tight);
+  letter-spacing: -0.02em;
+}
+.goal-progress-strong { color: var(--text); font-weight: var(--fw-semibold); }
+
+.goal-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.goal-notes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 0 var(--s-6);
+  margin: var(--s-4) 0 var(--s-6);
+}
+.goal-notes > .details + .details { border-top: 1px solid var(--border); }
+
+/* Toolbar: view switch, filter chips, page information. */
+.goal-toolbar { align-items: center; gap: var(--s-3) var(--s-4); scroll-margin-top: var(--s-4); }
+.goal-toolbar > .goal-page-info { margin-top: 0; }
+.goal-page-info { margin-bottom: 0; color: var(--text-2); font-size: var(--fs-14); }
+.goal-chips .chip { gap: var(--s-2); }
+.goal-highlight-note .icon { width: 18px; height: 18px; color: var(--accent); }
+
+/* Cards view tile extras. */
+.goal-cards .card-tile-name { font-size: var(--fs-16); }
+.goal-cards .card-tile-price { margin-top: 2px; }
+.goal-cards .card-tile-price .card-tile-sub { flex-basis: 100%; }
+.goal-drop-flag {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--up);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-semibold);
+}
+.goal-drop-flag .icon { width: 16px; height: 16px; }
+.goal-cards-view .pagination { margin-top: var(--s-7); }
+
+/* Binder: page frame beside a compact page summary with the page controls. */
+.goal-binder {
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 320px);
+  align-items: start;
+  gap: var(--s-6) var(--s-8);
+}
+.binder-aside {
+  position: sticky;
+  top: var(--s-6);
+  display: grid;
+  gap: var(--s-3);
+  padding: var(--s-5);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface-1);
+}
+.binder-aside-title { color: var(--text); font-size: var(--fs-22); font-weight: var(--fw-semibold); line-height: var(--lh-heading); }
+.binder-aside-title .text-3 { font-weight: var(--fw-regular); }
+.binder-aside-range { color: var(--text-2); font-size: var(--fs-14); }
+.binder-aside-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-4);
+  padding-bottom: var(--s-1);
+  color: var(--text-2);
+  font-size: var(--fs-14);
+}
+.binder-aside-counts > span { display: inline-flex; align-items: center; gap: 6px; }
+.binder-aside-counts .icon { width: 16px; height: 16px; color: var(--text-3); }
+.binder-aside-counts .icon-check-circle { color: var(--accent); }
+.binder-pager { display: grid; gap: var(--s-3); padding-top: var(--s-4); border-top: 1px solid var(--border); }
+.binder-steps { display: grid; gap: var(--s-2); }
+.binder-step { justify-content: space-between; }
+.binder-step-next:only-child,
+.binder-step-next { justify-content: space-between; }
+.binder-step:not(.binder-step-next) { justify-content: flex-start; }
+.binder-pages { gap: var(--s-1); }
+
+/* Inspector content for goal cards. */
+.goal-printings { display: grid; gap: var(--s-2); }
+.goal-printings > li { display: grid; gap: 2px; }
+.goal-printing-name { color: var(--text); font-weight: var(--fw-semibold); }
+.goal-printing-review { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--s-2); margin-top: 2px; font-size: var(--fs-13); }
+.goal-price-drop .notice-title { margin-bottom: 2px; }
+.goal-drop-list { display: grid; gap: var(--s-2); }
+.goal-drop-list > li { display: grid; }
+.goal-drop-what { color: var(--text); font-weight: var(--fw-semibold); }
+.goal-drop-change { color: var(--text-2); }
+.goal-version-price { display: grid; gap: 2px; }
+.goal-version-price .inspector-link { margin-top: var(--s-1); }
+
+@media (max-width: 1099px) {
+  .goal-binder { grid-template-columns: minmax(0, 1fr) minmax(240px, 280px); gap: var(--s-5); }
+}
+
+@media (max-width: 860px) {
+  .goal-binder { grid-template-columns: minmax(0, 1fr); }
+  .binder-aside { position: static; }
+}
+
+@media (max-width: 720px) {
+  .goals-library { grid-template-columns: 1fr; }
+  .page:has(> .goal-header) { padding-top: var(--s-4); }
+  .goal-wide-only { display: none; }
+  .goal-narrow-only { display: inline; }
+
+  .goal-header { gap: var(--s-2); margin-bottom: var(--s-3); }
+  .goal-header-top { gap: var(--s-3); }
+  .goal-header .page-title { font-size: var(--fs-22); }
+  .goal-lede {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    font-size: var(--fs-14);
+  }
+  .goal-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; width: 100%; }
+  .goal-actions .refresh-form { display: grid; }
+  .goal-actions .refresh-form .btn { padding-inline: var(--s-3); font-size: var(--fs-14); }
+  .goal-export { justify-content: flex-start; min-height: 52px; padding: var(--s-1) var(--s-3); }
+  .goal-export-text { display: grid; gap: 0; }
+  .goal-export-meta { padding-left: 0; border-left: 0; font-size: var(--fs-13); line-height: 1.2; }
+  .goal-progress { margin-top: 0; }
+  .goal-progress-figure strong { font-size: var(--fs-28); }
+  .goal-progress-figure { font-size: var(--fs-14); }
+
+  .goal-stats { gap: var(--s-2); }
+  .goal-stats .stat { padding: var(--s-2) var(--s-3); gap: 2px; }
+  .goal-stats .stat-label { font-size: var(--fs-13); }
+  .goal-stats .stat-value { font-size: var(--fs-16); }
+  .goal-stats .stat-meta { font-size: var(--fs-12); }
+  .goal-stats a.stat .stat-label .icon { width: 14px; height: 14px; }
+
+  .goal-notes { gap: 0 var(--s-4); margin: var(--s-2) 0 var(--s-4); }
+  .goal-notes > .details > summary { font-size: var(--fs-14); }
+  .goal-notes > .details[open] { grid-column: 1 / -1; }
+  .goal-notes > .details[open] + .details[open] { border-top: 0; }
+
+  .goal-toolbar { gap: var(--s-2); }
+  .goal-toolbar > .segmented { flex: none; }
+  .goal-page-info { order: 1; margin-left: auto; font-size: var(--fs-13); text-align: right; }
+  .goal-chips { order: 2; gap: 6px; width: 100%; }
+  .goal-chips .chip { padding: 0 var(--s-3); }
+
+  .goal-cards .card-tile-price { font-size: var(--fs-16); }
+  .binder-aside { padding: var(--s-4); }
+  .binder-aside-title { font-size: var(--fs-18); }
+  .binder-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .binder-step { padding-inline: var(--s-3); font-size: var(--fs-14); }
+  .binder-step-next:only-child { grid-column: 2; }
+}
+
+@media (max-width: 439px) {
+  .goal-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .goal-chips .chip { justify-content: space-between; }
+}
+
+/* After a quick-save the route returns to #card-<id>: mark the card that changed. */
+.goal-pocket:target { outline: 2px solid var(--accent); outline-offset: 6px; border-radius: var(--r-md); }
+.pocket:target { outline-offset: 3px; }
+
+/* Cards view pagination: named steps around numbered pages, like the binder pager. */
+.goal-cards-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2) var(--s-3);
+  margin-top: var(--s-8);
+}
+.goal-cards-pager .page-list { gap: var(--s-1); }
+@media (max-width: 720px) {
+  .goal-cards-pager {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "prev next" "pages pages";
+    margin-top: var(--s-7);
+  }
+  .goal-step { padding-inline: var(--s-3); font-size: var(--fs-14); }
+  .goal-step-prev { grid-area: prev; justify-content: flex-start; }
+  .goal-step-next { grid-area: next; justify-content: flex-end; }
+  .goal-cards-pager .page-list { grid-area: pages; justify-content: center; }
+}

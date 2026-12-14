@@ -82,3 +82,34 @@ test('a cancelled submit leaves the button untouched', () => {
  assert.equal(button.disabled,false);
  assert.equal(timers.length,0);
 });
+
+test('opening an inspector moves focus to its title without scrolling the page', () => {
+ const button = new Element(), dialog = new Element(), close = new Element(), title = new Element();
+ button.dataset.openDialog = 'one';
+ title.focus = options => { title.focusOptions = options; };
+ dialog.showModal = () => { dialog.open = true; };
+ dialog.querySelector = s => ({'[data-close-dialog]':close,'.inspector-title':title})[s];
+ runInNewContext(readFileSync('cardchart/static/collector.js','utf8'), {document:{querySelectorAll:s=>s === "[data-open-dialog]" ? [button] : [],getElementById:()=>dialog},window:{scrollX:0,scrollY:0}});
+ button.listeners.click();
+ assert.equal(dialog.open,true);
+ assert.equal(title.attrs.tabindex,'-1');
+ assert.deepEqual({...title.focusOptions},{preventScroll:true});
+});
+
+test('a pending submitter outside its form (sticky dialog footer) is disabled too', () => {
+ const timers = [];
+ const label = {textContent:'Save'};
+ const classes = new Set();
+ const button = {dataset:{pendingLabel:'Saving…'}, attrs:{}, disabled:false,
+  classList:{add:c=>classes.add(c), remove:c=>classes.delete(c), contains:c=>classes.has(c)},
+  setAttribute(k,v){this.attrs[k]=v;}, removeAttribute(k){delete this.attrs[k];}, querySelector:s=>s === '.btn-label' ? label : null};
+ const form = new Element();
+ form.querySelectorAll = () => [];
+ button.form = form;
+ runInNewContext(readFileSync('cardchart/static/collector.js','utf8'), {document:{querySelectorAll:s=>s === 'button[data-pending-label]' ? [button] : []}, setTimeout:fn=>timers.push(fn)});
+ form.listeners.submit({submitter:button, defaultPrevented:false});
+ assert.equal(label.textContent,'Saving…');
+ assert.equal(button.disabled,false);
+ timers[0]();
+ assert.equal(button.disabled,true);
+});

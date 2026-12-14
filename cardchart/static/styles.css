@@ -881,15 +881,26 @@ a.stat .stat-label .icon { color: var(--text-3); }
 
 .trust-line {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px var(--s-2);
+  align-items: flex-start;
+  gap: var(--s-2);
   color: var(--text-3);
   font-size: var(--fs-13);
   line-height: var(--lh-snug);
 }
-.trust-line > .icon { width: 16px; height: 16px; }
-.trust-sep { color: var(--border-hover); }
+.trust-line > .icon { width: 16px; height: 16px; margin-top: 0.05em; }
+/* Each fact carries the separator before it. The list is shifted left by one
+   separator width and clipped, so a separator that would start a wrapped line is
+   hidden, and no separator can end a line. */
+.trust-items { flex: 1 1 auto; min-width: 0; overflow: hidden; }
+.trust-list { display: flex; flex-wrap: wrap; align-items: center; row-gap: 4px; margin-left: -1.25em; }
+.trust-item { min-width: 0; }
+.trust-item::before {
+  content: "·" / "";
+  display: inline-block;
+  width: 1.25em;
+  color: var(--border-hover);
+  text-align: center;
+}
 
 @media (max-width: 720px) {
   .hero-value-amount { font-size: var(--fs-40); }
@@ -1179,11 +1190,11 @@ a.card-row-name:hover { color: var(--accent-strong); text-decoration: underline;
   background: var(--surface-1);
   transition: border-color var(--dur) var(--ease);
 }
-.goal-card:hover { border-color: var(--border-strong); }
+.goal-card:hover { border-color: var(--border-hover); background: var(--surface-2); }
 .goal-card-cover {
   position: relative;
   display: block;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 16 / 11;
   overflow: hidden;
   background: var(--surface-3);
   color: var(--text-2);
@@ -1193,8 +1204,10 @@ a.card-row-name:hover { color: var(--accent-strong); text-decoration: underline;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 22%;
+  object-position: 50% 22%;
+  transition: transform 300ms var(--ease);
 }
+.goal-card:hover .goal-card-cover > img { transform: scale(1.03); }
 .goal-card-placeholder {
   position: absolute;
   inset: 0;
@@ -1205,9 +1218,9 @@ a.card-row-name:hover { color: var(--accent-strong); text-decoration: underline;
   font-weight: var(--fw-semibold);
   text-align: center;
 }
-.goal-card-body { display: grid; gap: var(--s-2); padding: var(--s-4); }
-.goal-card-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--s-2) var(--s-3); }
-.goal-card-title { flex: 1 1 12rem; min-width: 0; font-size: var(--fs-18); overflow-wrap: break-word; }
+.goal-card-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--s-2); padding: var(--s-4); }
+.goal-card-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--s-2) var(--s-3); margin-bottom: var(--s-1); }
+.goal-card-title { flex: 1 1 12rem; min-width: 0; font-size: var(--fs-18); line-height: var(--lh-snug); overflow-wrap: break-word; }
 .goal-card-title a { color: var(--text); text-decoration: none; }
 .goal-card-title a::after { content: ""; position: absolute; inset: 0; }
 .goal-card-body :is(a, button):not(.goal-card-title a) { position: relative; z-index: 1; }
@@ -1222,17 +1235,54 @@ a.card-row-name:hover { color: var(--accent-strong); text-decoration: underline;
   font-size: var(--fs-14);
 }
 .goal-card-meta strong { color: var(--text); }
+.goal-card-percent { color: var(--text); font-weight: var(--fw-semibold); }
+.goal-card.is-complete .goal-card-percent { color: var(--accent-strong); }
+.goal-card-cost {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--s-2);
+  color: var(--text-2);
+  font-size: var(--fs-14);
+}
+.goal-card-cost strong { color: var(--text); }
+.goal-card-chunk { white-space: nowrap; }
+.goal-card-sep { margin-left: var(--s-2); color: var(--text-3); }
+.goal-card-done { display: inline-flex; align-items: center; gap: 4px; color: var(--accent-strong); font-weight: var(--fw-semibold); }
+.goal-card-done .icon { width: 16px; height: 16px; stroke-width: 2.25; }
+.goal-card-value { color: var(--text-3); font-size: var(--fs-14); }
+.goal-card-value-amount { color: var(--text-2); font-weight: var(--fw-semibold); }
+.goal-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  margin-top: auto;
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--border);
+}
+.goal-card-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  color: var(--accent);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-semibold);
+}
+.goal-card-action .icon { width: 16px; height: 16px; transition: transform var(--dur) var(--ease); }
+.goal-card:hover .goal-card-action { color: var(--accent-strong); }
+.goal-card:hover .goal-card-action .icon { transform: translateX(2px); }
 
 /* Binder: a stable three-by-three page of pockets. */
 .binder {
   display: grid;
   gap: var(--s-4);
-  max-width: 760px;
 }
 .binder-page {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--s-4);
+  gap: var(--s-3);
   padding: var(--s-4);
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
@@ -1240,9 +1290,29 @@ a.card-row-name:hover { color: var(--accent-strong); text-decoration: underline;
 }
 .binder-page > .empty-state { grid-column: 1 / -1; }
 .binder .pagination { justify-content: center; margin-top: 0; }
-.pocket { display: grid; gap: 6px; min-width: 0; align-content: start; }
-.pocket-number { color: var(--text-3); font-size: var(--fs-12); font-weight: var(--fw-semibold); }
-.pocket.is-filtered-out .card-art { opacity: 0.35; }
+/* A pocket is a sleeve: owned pockets have a solid edge, missing pockets a dashed
+   edge. Under a filter, matching pockets get a teal edge and the rest are dimmed. */
+.pocket {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  padding: var(--s-2) var(--s-2) var(--s-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+.pocket.is-missing { border-style: dashed; border-color: var(--border-hover); background: transparent; }
+.pocket.is-match { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.pocket-number {
+  color: var(--text-3);
+  font-size: var(--fs-12);
+  font-weight: var(--fw-semibold);
+  line-height: 1.2;
+}
+.pocket.is-filtered-out .card-art > img,
+.pocket.is-filtered-out .card-art-placeholder { opacity: 0.3; }
 .pocket.is-filtered-out .pocket-name { color: var(--text-3); }
 .pocket-name {
   color: var(--text);
@@ -1250,12 +1320,15 @@ a.card-row-name:hover { color: var(--accent-strong); text-decoration: underline;
   font-weight: var(--fw-semibold);
   line-height: var(--lh-snug);
   overflow-wrap: anywhere;
+  hyphens: auto;
 }
 
 @media (max-width: 720px) {
   .goal-grid { grid-template-columns: 1fr; gap: var(--s-4); }
-  .binder-page { gap: var(--s-2); padding: var(--s-2); }
+  .binder-page { gap: 6px; padding: 6px; }
+  .pocket { gap: 4px; padding: 4px 4px var(--s-2); border-radius: var(--r-sm); }
   .pocket-name { font-size: var(--fs-13); }
+  .pocket .badge-row { gap: 4px; }
 }
 
 /* 12 Lists, facts and tables --------------------------------------------- */
@@ -1571,8 +1644,7 @@ a.page-link:hover { background: var(--surface-2); color: var(--text); }
   max-height: 100dvh;
   margin: 0 0 0 auto;
   padding: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
+  overflow: hidden;
   border: 0;
   border-left: 1px solid var(--border-strong);
   background: var(--surface-1);
@@ -1580,12 +1652,12 @@ a.page-link:hover { background: var(--surface-2); color: var(--text); }
   box-shadow: var(--shadow-overlay);
 }
 .inspector::backdrop { background: rgb(0 0 0 / 0.66); }
-.inspector[open] { animation: drawer-in 220ms var(--ease); }
+/* Open frame: fixed head, scrolling body, optional fixed foot (.inspector-foot). */
+.inspector[open] { display: flex; flex-direction: column; animation: drawer-in 220ms var(--ease); }
 @keyframes drawer-in { from { transform: translateX(32px); opacity: 0; } }
 .inspector-head {
-  position: sticky;
-  z-index: 1;
-  top: 0;
+  position: relative;
+  flex: none;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -1595,12 +1667,37 @@ a.page-link:hover { background: var(--surface-2); color: var(--text); }
   background: var(--surface-1);
 }
 .inspector-title { padding-top: 6px; font-size: var(--fs-22); overflow-wrap: anywhere; }
-.inspector-head .btn-icon { flex: none; }
+.inspector-title:focus { outline: none; }
+.inspector-head .btn-icon { flex: none; margin: -2px -4px 0 0; color: var(--text-2); }
 .inspector-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: grid;
+  align-content: start;
   gap: var(--s-5);
   padding: var(--s-5) var(--s-5) calc(var(--s-7) + env(safe-area-inset-bottom));
 }
+.inspector-body:has(+ .inspector-foot) { padding-bottom: var(--s-6); }
+.inspector-foot {
+  flex: none;
+  display: grid;
+  gap: var(--s-3);
+  padding: var(--s-4) var(--s-5) calc(var(--s-4) + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+  background: var(--surface-1);
+}
+.inspector-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+  color: var(--text-2);
+  font-size: var(--fs-13);
+  line-height: var(--lh-snug);
+}
+.inspector-note > .icon { width: 16px; height: 16px; margin-top: 1px; color: var(--warn); }
+.inspector-facts-title { color: var(--text); font-weight: var(--fw-semibold); }
 .inspector-summary {
   display: grid;
   grid-template-columns: 132px minmax(0, 1fr);
@@ -1653,6 +1750,7 @@ a.page-link:hover { background: var(--surface-2); color: var(--text); }
     transform: translateX(-50%);
   }
   .inspector-body { padding-inline: var(--s-4); }
+  .inspector-foot { padding-inline: var(--s-4); }
   .inspector-summary { grid-template-columns: 104px minmax(0, 1fr); gap: var(--s-3); }
   .inspector-link { min-height: var(--tap); }
 }
@@ -1726,19 +1824,8 @@ a.page-link:hover { background: var(--surface-2); color: var(--text); }
    Interim page rules from the Phase 1 light pass. Page stylesheets loaded through
    {% block head %} may override them; the shared components above stay the owners. */
 
-/* Goal detail */
-.goal-progress { display: grid; gap: var(--s-3); margin-bottom: var(--s-5); }
-.goal-progress-figure { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-1) var(--s-3); color: var(--text-2); }
-.goal-progress-figure strong { color: var(--text); font-size: var(--fs-40); line-height: var(--lh-tight); letter-spacing: -0.02em; }
-.goal-notes { margin: var(--s-5) 0 var(--s-6); }
-.goal-toolbar { align-items: center; gap: var(--s-3) var(--s-4); }
-.goal-toolbar > .toolbar-end { margin-bottom: 0; }
+/* Goal detail page rules live in goals.css. */
 .stat-value .icon { width: 0.9em; height: 0.9em; vertical-align: -0.1em; }
-
-@media (max-width: 720px) {
-  .goal-progress-figure strong { font-size: var(--fs-28); }
-  .goal-toolbar > .toolbar-end { margin-left: 0; }
-}
 
 /* Motion and print -------------------------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
@@ -1751,7 +1838,9 @@ a.page-link:hover { background: var(--surface-2); color: var(--text); }
     transition-duration: 0.01ms !important;
   }
   button.card-art:hover,
-  a.card-art:hover { transform: none; }
+  a.card-art:hover,
+  .goal-card:hover .goal-card-cover > img,
+  .goal-card:hover .goal-card-action .icon { transform: none; }
 }
 
 @media print {

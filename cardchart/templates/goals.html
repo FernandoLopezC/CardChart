@@ -1,29 +1,23 @@
 {% extends "base.html" %}
 {% import "_ui.html" as ui with context %}
 {% block title %}Goals · CardChart{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='goals.css') }}">{% endblock %}
 {% block content %}
-<header class="page-header">
+<header class="page-header goals-header">
   <div class="page-header-main">
     <h1 class="page-title">Goals</h1>
-    <p class="page-lede">Your curated collections.</p>
+    <p class="page-lede">Curated checklists. See what you own, what is still missing and the estimated cost to complete.</p>
   </div>
   <div class="page-actions"><a class="btn btn-primary" href="{{ url_for('main.new_goal') }}">{{ ui.icon('plus') }}Add goal</a></div>
 </header>
-<div class="goal-grid">
-  {%- for goal in goals %}
-  <article class="goal-card">
-    <div class="goal-card-cover">{% if goal.image_url %}<img src="{{ goal.image_url }}" alt="" loading="lazy" data-goal-cover><span class="goal-card-placeholder" hidden>Cover unavailable</span>{% else %}<span class="goal-card-placeholder">{{ goal.name }}</span>{% endif %}</div>
-    <div class="goal-card-body">
-      <div class="goal-card-head">
-        <h2 class="goal-card-title"><a href="{{ url_for('main.goal_detail', slug=goal.slug) }}">{{ goal.name }}</a></h2>
-        {{ ui.badge(goal.state, 'accent' if goal.state == 'Complete' else 'neutral', 'check-circle' if goal.state == 'Complete' else 'circle-dashed' if goal.state == 'Not started' else None) }}
-      </div>
-      {{ ui.progress(goal.percentage, goal.name ~ ' progress') }}
-      <p class="goal-card-meta"><span><strong>{{ goal.owned_count }}</strong> of {{ goal.total_count }} owned</span><span>{{ goal.percentage }}%</span></p>
-    </div>
-  </article>
-  {%- else %}
-  {{ ui.empty_state('No goals initialized', 'Add your first curated goal to track what you own and what is still missing.', 'goals', url_for('main.new_goal'), 'Add goal', 'plus') }}
+{%- if goal_views %}
+{%- set goal_card_heading = 2 %}
+<div class="goal-grid goals-library">
+  {%- for goal_view in goal_views %}
+  {% include "_goal_card.html" %}
   {%- endfor %}
 </div>
+{%- else %}
+{{ ui.empty_state('No goals yet', 'A goal tracks a curated checklist, such as a set treatment, and shows what you own and what is still missing.', 'goals', url_for('main.new_goal'), 'Add goal', 'plus') }}
+{%- endif %}
 {% endblock %}

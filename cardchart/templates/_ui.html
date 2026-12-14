@@ -87,13 +87,13 @@
 {#- Price provenance: source, guide date, ECB date and a stale badge. Missing facts are said, not hidden. -#}
 {% macro trust_line(guide_metadata=None, rate_info=None, source='Scryfall guide', note=None) -%}
 <p class="trust-line">
-{{ icon('info') }}<span>{{ source }}</span>
-<span class="trust-sep" aria-hidden="true">·</span>
-{%- if guide_metadata and guide_metadata.source_updated_at %}<span>Updated <time datetime="{{ guide_metadata.source_updated_at }}">{{ guide_metadata.source_updated_at|shortdate }}</time></span>{% else %}<span>Guide date unavailable</span>{% endif %}
-<span class="trust-sep" aria-hidden="true">·</span>
-{%- if rate_info %}<span>ECB rate <time datetime="{{ rate_info.rate_date }}">{{ rate_info.rate_date|shortdate }}</time></span>{% else %}<span>ECB rate unavailable</span>{% endif %}
-{%- if note %}<span class="trust-sep" aria-hidden="true">·</span><span>{{ note }}</span>{% endif %}
-{%- if guide_metadata and guide_metadata.stale %} {{ badge('Stale', 'warn', 'clock') }}{% endif %}
+{{ icon('info') }}<span class="trust-items"><span class="trust-list">
+<span class="trust-item">{{ source }}</span>
+{%- if guide_metadata and guide_metadata.source_updated_at %}<span class="trust-item">Updated <time datetime="{{ guide_metadata.source_updated_at }}">{{ guide_metadata.source_updated_at|shortdate }}</time></span>{% else %}<span class="trust-item">Guide date unavailable</span>{% endif %}
+{%- if rate_info %}<span class="trust-item">ECB rate <time datetime="{{ rate_info.rate_date }}">{{ rate_info.rate_date|shortdate }}</time></span>{% else %}<span class="trust-item">ECB rate unavailable</span>{% endif %}
+{%- if note %}<span class="trust-item">{{ note }}</span>{% endif %}
+{%- if guide_metadata and guide_metadata.stale %}<span class="trust-item">{{ badge('Stale', 'warn', 'clock') }}</span>{% endif %}
+</span></span>
 </p>
 {%- endmacro %}
 

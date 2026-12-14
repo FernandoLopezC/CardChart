@@ -554,7 +554,8 @@ class GoalTests(unittest.TestCase):
                 "middle-earth-classic-artists-cardmarket-wants.txt",
                 hoc_export.headers["Content-Disposition"],
             )
-            self.assertIn(b"Export 39 missing cards for Cardmarket", hoc_page.data)
+            self.assertIn(b'aria-label="Export Cardmarket Wants List, 39 missing cards"', hoc_page.data)
+            self.assertIn(b"39 missing for Cardmarket", hoc_page.data)
 
     def test_editor_updates_one_checklist_entry(self):
         with self.app.app_context():
@@ -802,7 +803,8 @@ class GoalTests(unittest.TestCase):
             descending = client.get("/inventory?sort=name-desc")
 
             self.assertEqual(first_page.data.count(b'<article class="card-tile">'), 20)
-            self.assertIn(b"25 matching cards \xc2\xb7 Page 1 of 2", first_page.data)
+            for text in ("25 lines", "325 cards", "Page 1 of 2"):
+                self.assertIn(text, first_page.text)
             self.assertEqual(second_page.data.count(b'<article class="card-tile">'), 5)
             self.assertIn(b"Card 07", search.data)
             self.assertNotIn(b"Card 08", search.data)

@@ -31,10 +31,16 @@
     if (!dialog) return;
     let scrollX = 0;
     let scrollY = 0;
+    // Focus the title so assistive technology announces the card first; Tab then reaches Close.
+    const title = dialog.querySelector('.inspector-title');
     button.addEventListener('click', () => {
       scrollX = window.scrollX;
       scrollY = window.scrollY;
       dialog.showModal();
+      if (title) {
+        title.setAttribute('tabindex', '-1');
+        title.focus({preventScroll: true});
+      }
     });
     dialog.querySelector('[data-close-dialog]').addEventListener('click', () => dialog.close());
     dialog.addEventListener('click', event => {
@@ -83,8 +89,10 @@
       submitter.setAttribute('aria-busy', 'true');
       form.querySelectorAll('[data-pending-show]').forEach(element => { element.hidden = false; });
       // Disable after the browser has built the form data, so the submitter's name and value still send.
+      // The submitter may sit outside the form (form="..." in a sticky dialog footer), so disable it too.
       setTimeout(() => {
         form.querySelectorAll('button[type="submit"], button:not([type])').forEach(other => { other.disabled = true; });
+        submitter.disabled = true;
       }, 0);
     });
   });
