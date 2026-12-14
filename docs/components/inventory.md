@@ -21,10 +21,13 @@ full-inventory totals.
 Links omit default values, and every control keeps the other parameters.
 The sort and set selects submit on change (`data-auto-submit`); a `<noscript>`
 Apply button submits without scripts. The filter panel starts closed on phones.
-The header reads cards first, then lines ("133 cards · 64 lines"). The results
-line appears under a search or filter, or on every page when there is more than
-one page. With no matches, one sentence names the search and filters ("No cards
-match “term” with Foil and etched foil."). The unpriced filter chip reads
+The header reads cards first, then lines ("133 cards · 64 lines"); the filtered
+line does too ("9 matching cards · 6 lines"). The results line appears under a
+search or filter, or when there is more than one page; below 900px the
+page-only line is hidden and the bottom pager names the page. With no matches,
+one sentence names the search and filters ("No cards match “term” with Foil and
+etched foil."); with only a search term it ends "…or clear the search." and the
+button reads "Clear search". The unpriced filter chip reads
 "Unpriced only"; zero-count chips are dimmed. Sort labels say "Price each" for
 the per-copy price; the list column is "Each" and facts read "Guide price,
 each". Missing history reads "Not enough price history".
@@ -32,8 +35,9 @@ The phone Filters badge counts only filters inside the panel, not the search.
 Phone list rows label "Line value" (with the copy count) and "Since added", and
 show the unit price for multi-copy lines.
 Card detail holdings columns are Added, Copies held, Guide value when added,
-Guide value now and Change. A starting guide value reads "recorded <date>"; the
-since-added sub-label reads "added <date>". Holdings omits the recorded date when
+Guide value now and Change. In the Collection inspector a starting guide value
+reads "recorded <date>"; on card detail the since-added sub-label reads "from
+<date>". Holdings omits the recorded date when
 it repeats the Added date.
 Collection totals keep full-inventory scope; `matching_total` covers the lines
 that pass the search and filters. Facet counts apply the search and the other

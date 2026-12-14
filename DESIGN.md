@@ -50,7 +50,8 @@ Shared rules in the implementation:
   cards are neutral with a trend-down icon.
 - A GBP guide value with its source price reads `≈ £12.30 (€14.28)`. Where the source price has its own line, it reads "€14.28 Scryfall source price".
 - Chips sit in one wrapping `.chip-row`; the "All" chip has no count. A filter
-  chip with no matches stays reachable but is dimmed (`.chip.is-zero`).
+  chip with no matches stays reachable but is dimmed (`.chip.is-zero`) on
+  Collection and in both goal views.
 - Stale guides show one banner, `ui.stale_banner(updated_at, return_to=None)`
   (`.stale-banner`), above the value block, with the exact guide date and the
   refresh form.
@@ -58,7 +59,10 @@ Shared rules in the implementation:
   `.page-wide`.
 - Validation errors show their detail once, at the field (`.field-error`,
   `aria-invalid`). The upload, reconcile and new-goal forms add a short summary
-  at the top that links to the first invalid field.
+  at the top that links to the first invalid field. A new-goal preview error
+  that names fields shows only a link that focuses the field ("Check the
+  collector numbers.", "Check the Scryfall field filters.", "Check the marked
+  field.").
 - A disabled primary action states its reason beside it (for example
   reconcile's "Tick the confirmation to apply.", `#apply-hint`).
 - Separated facts use one component that never starts or ends a line with a
@@ -69,14 +73,24 @@ Shared rules in the implementation:
 - `.delta` keeps amount and percentage on one line where they fit. Otherwise the
   percentage moves to a second line at the amount's left edge, and the arrow
   stays on the first line.
-- Counts read cards first, then lines ("133 cards · 64 lines").
+- Counts read cards first, then lines ("133 cards · 64 lines"; filtered: "9
+  matching cards · 6 lines").
+- Card identity: `ui.card_identity(set_code, number, facts, cls, lead)` renders
+  "HOC · #13", then further facts with the shared separator. Goal tiles, the
+  inspector ("HOC · #26 · Qty 1"), the ownership editor, goal review ("#14 · 1
+  version") and reconcile review ("LTR · #246 · Foil") use it; select options and
+  script-built preview tiles use the same form. Card detail keeps "Set name (HOC)
+  · #13 · rarity".
 - Terms: "Guide price, each" for the per-copy price (list column "Each", sorts
   "Price each: …"); "Not enough price history"; "Price drop" (badge) and "Price
   drops" (filter); "CardChart counts" for inventory quantities in reconciliation.
-- Placeholders read "For example: …" (search boxes excepted).
+- Examples are help text below the field ("For example: …"), never placeholders
+  that can be cut off. Placeholders remain only on search boxes (Collection
+  "Search cards", set search "Name or code") and the Scryfall filter textarea.
 - Card names hyphenate (`hyphens: auto`, with `overflow-wrap: anywhere` as the
   last resort); other text opts in with `.hyphenate`.
-- Goal cards (Home, Goals) and the Home and Performance stat tiles share row
+- Goal cards (Home, Goals), Collection grid tiles (art, name, identity, holding,
+  price, change) and, from 721px, the Home and Performance stat tiles share row
   tracks through `subgrid`, so parts align across a row when a title wraps.
 - Every empty page uses one header-to-content gap
   (`.page-header:has(+ .empty-state)`).
@@ -84,9 +98,14 @@ Shared rules in the implementation:
   label column from `data-label`, left-aligned values including numbers, and no
   page-level cell widths. A cell without `data-label` spans the row;
   `td.stack-cell-full` puts the label above a full-width value; `.stack-hide`
-  hides a repeated sub-line. The reconcile review table stacks up to 1180px.
+  hides a repeated sub-line. Captions have no rule or indent when stacked. The
+  reconcile review table stacks up to 1180px.
+- A sideways scroll hint shows at any width while a table really overflows its
+  wrap (`reconciliation.js` measures it; without scripts, phones only). The
+  mapping sample's label (`p#sample-caption`, `aria-labelledby`) sits outside the
+  scrolling wrap.
 - Sticky action bars (`.action-bar`) are opaque. The status never wraps inside
-  itself; when status and actions do not fit, the actions wrap to a full-width
+  itself (exception: the reconcile apply summary, `.apply-bar .apply-summary`); when status and actions do not fit, the actions wrap to a full-width
   second row. From 900px the bar has a complete border and radius, and the strip
   below it is painted with `--action-bar-backdrop` (the panel surface inside a
   `.panel`). Below 900px it is a strip joined to the bottom navigation: edge to
@@ -97,13 +116,31 @@ Shared rules in the implementation:
 - A card or version without a guide price reads "No guide price" (the `ui.gbp`
   default). A total that cannot be computed reads "Value unavailable".
 - The phone shell with bottom navigation, and phone control heights (`--control-h`
-  2.75rem), apply below 900px.
+  2.75rem), apply below 900px. `--bottom-nav-h` is `calc(1.5rem + 40px)`, so
+  action bars stay above it at 200% text at 390px.
+- Collection below 900px: no top "Page N of M" row (the bottom pager stays);
+  controls take two rows (search with Grid/List, then sort with Filters) and
+  fall back to one per row when text does not fit (container query).
+- Goal detail: Export and Refresh stack full width below 481px. From 1100px the
+  binder uses a 720px column beside a sticky aside that lists "Missing on this
+  page" (name and guide price or "No guide price"; each link opens the pocket's
+  inspector; no totals). The pocket's focus ring sits on the pocket (2px offset).
+- Phone stepper labels use `min(var(--fs-13), 4vw)` with a `--s-3` gap.
+  Ownership editor legends use the field-label size. On phones Performance
+  shows the trust line, then Refresh guides, as Home does.
 - Page ledes are at most 60ch wide; the goal description (`.goal-lede`) allows
   72ch and is never truncated.
 - The phone Collection "Filters" badge counts only filters inside the panel.
 - Chart: the plot is the one `svg[role=img]`. Intermediate date ticks drop, then
   end dates shorten, when they do not fit. The readout change carries the same
   direction icon as `ui.delta`.
+
+Accepted layout limits:
+
+- Collection grid: a short name leaves blank space when a neighbour's name in the
+  same row wraps to three lines (shared row tracks).
+- At 360px with 200% text, the Import action bar is below the fold until the
+  user scrolls.
 
 On 8 November 2026 the user requested PP Scheduling's design guidance, preferred
 the supplied Collectr phone screenshots to the first CardChart mockup, and made

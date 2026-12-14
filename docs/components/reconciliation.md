@@ -24,7 +24,7 @@ for ordinary upsert/import behavior and [goals](goals.md) for goal ownership rul
 | Upload, mapping, review, apply, history, export, local cache refresh | [reconciliation_routes.py](../../cardchart/reconciliation_routes.py); blueprint `reconciliation`, prefix `/reconcile` |
 | CSV validation, identity, preview, duplicate safety, atomic apply | [reconciliation.py](../../cardchart/reconciliation.py): `create_batch`, `map_batch`, `prepare_preview`, `apply_review` |
 | Persisted batch and transaction ledger | [models.py](../../cardchart/models.py): `ReconciliationBatch`, `ReconciliationEntry` |
-| Browser quantity preview, selected-row count, Apply gating, file-name display, full printing label as the select's tooltip | [reconciliation.js](../../cardchart/static/reconciliation.js), also loaded by the import page |
+| Browser quantity preview, selected-row count, Apply gating, file-name display, full printing label as the select's tooltip | [reconciliation.js](../../cardchart/static/reconciliation.js), also loaded by the import and mapping pages (scroll hint) |
 | Pages and layout | `reconcile.html`, `reconcile_map.html`, `reconcile_review.html`; `workflows.css` (shared with import and goal authoring) |
 | Behavior tests | [test_reconciliation.py](../../tests/test_reconciliation.py), [reconciliation.test.cjs](../../tests/reconciliation.test.cjs), [test_workflow_pages.py](../../tests/test_workflow_pages.py) (each form posts the fields its route reads) |
 
@@ -97,7 +97,11 @@ link to Reconcile above the stepper. At 721–1180px each review row is one card
 then the four counts with labels above, then the printing select and review
 note. At 720px and below rows use the shared stacked layout, with the select and
 note spanning the card (`stack-cell-full`). Mapping samples truncate long
-identifiers to one line with the full value in `title`. From 1200px the upload
+identifiers to one line with the full value in `title`; the sample's label
+(`p#sample-caption`) sits outside the scrolling wrap, and the scroll hint shows
+at any width while the table overflows. Review rows identify the matched
+printing as "LTR · #246 · Foil" (`ui.card_identity`), and the apply summary may
+wrap to two lines. From 1200px the upload
 page puts the card-data section beside the form, with history below. On phones,
 history rows show date, source and type as one summary line. Messages call
 inventory quantities "CardChart counts".

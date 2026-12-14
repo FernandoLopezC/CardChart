@@ -22,7 +22,7 @@ Completed implementation is reflected in the product documentation and code rath
 
 ## Add CSRF protection to the remaining POST forms
 
-- **Status:** Pre-existing gap, confirmed in source on the `delivery/portfolio-ui-redesign` branch (rechecked at `f358dd5`); not introduced by the redesign.
+- **Status:** Pre-existing gap, confirmed in source on the `delivery/portfolio-ui-redesign` branch (rechecked at `9844852`); not introduced by the redesign.
 - **Evidence:** [reconciliation_routes.protect_form](../cardchart/reconciliation_routes.py#L34-L40) checks a session token for the `reconciliation` blueprint. In [routes.py](../cardchart/routes.py), only `POST /guides/refresh` and `POST /goals/<slug>/cards/<id>` call it. These POST routes do not: `/upload`, `/goals/new`, `/goals/new/refresh-bulk`, `/goals/new/<draft_id>/review`, `/goals/new/<draft_id>/discard` and `/goals/<slug>/cards/<id>/quick-update`. Their templates (`upload.html`, `new_goal.html`, `review_goal.html`, the goal detail quick-save form) send no `csrf_token` field.
 - **Required work:** Call `protect_form()` in each listed route and add the hidden `csrf_token` input to each form. Add Flask test-client cases that a POST without the token returns 400 and a POST with it still works; extend `test_workflow_pages.py` field checks.
 - **Upstream dependencies:** None. Decide with the owner whether to move the check to one app-wide hook instead of per-route calls.

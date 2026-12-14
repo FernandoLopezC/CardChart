@@ -52,10 +52,19 @@ goal", "No price drops in this goal"). One disclosure, "How guide prices and pri
 drops work", holds the source, rate and drop rules. Price drops are explained
 in one sentence everywhere: they appear after two guide refreshes with a price
 change between them. Badges read "Price drop"; the filter reads "Price drops".
+With partial comparison coverage, the empty Price drops state names it ("None of
+the N missing cards we could compare has a lower guide price." or "The one
+missing card we could compare has no lower guide price."). Zero-count filter
+chips are dimmed in both views. Tiles, the inspector ("HOC · #26 · Qty 1" for a
+recorded printing), the ownership editor and goal review ("#14 · 1 version") use
+`ui.card_identity`.
 Both views use the shared `ui.pagination` (below the binder in Binder view),
 which names its destination ("Previous: page 2") and keeps `view` and `filter`.
 The binder keeps three columns on phones at normal text size. On phones the
-three stats form one compact block. The page-info line is hidden when the filter
+three stats form one compact block, and below 481px Export and Refresh stack
+at full width. From 1100px the binder sits in a 720px column beside a sticky
+aside; its "Missing on this page" list shows each missing pocket's name and
+guide price (or "No guide price"), and each link opens that pocket's inspector. The page-info line is hidden when the filter
 has no cards. The goal description is never truncated. The view switch keeps
 `filter` and passes `focus` for the first card shown.
 
