@@ -47,8 +47,10 @@ Home/Performance route context, Collection filters, sorts, list view and card
 detail. The existing Node.js files add cases for chart ranges and readouts, the
 per-card chart, file-name display, the selected-row count, pending submit
 buttons and authoring preview states. Template filters and macros have no
-separate tests; route tests exercise them through rendered pages. At `a7b2972`
-the suites define 153 Python and 50 Node.js tests.
+separate tests; route tests exercise them through rendered pages. At `631bb7e`
+the suites define 157 Python and 52 Node.js tests.
+[Delivery evidence](../../artifacts/portfolio-ui-redesign/README.md) records the
+final run, the screenshot checks and the council UI scores.
 
 ```sh
 python -m unittest discover -s tests
