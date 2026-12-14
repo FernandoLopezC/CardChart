@@ -91,7 +91,7 @@
         <span class="rank-meta">{{ ui.sep_list(mover.identity.split(' · ')) }}</span>
         <span class="rank-meta mover-values">{{ ui.sep_list(['×' ~ mover.quantity, ui.gbp(mover.baseline_gbp) ~ ' '|safe ~ '<span class="nowrap">→ '|safe ~ ui.gbp(mover.current_gbp) ~ '</span>'|safe], wrap=(1,)) }}</span>
       </span>
-      <span class="rank-value">{{ ui.delta(mover.change_gbp) }}{% if mover.percent is not none %}<small>{{ mover.percent|signed_percent }}</small>{% endif %}</span>
+      <span class="rank-value">{{ ui.delta(mover.change_gbp, mover.percent) }}</span>
       <span class="diverging-bar mover-bar" aria-hidden="true"><span class="diverging-fill {{ 'is-down' if mover.direction == 'negative' else 'is-up' }}" style="--value: {{ mover.bar_percent }}%"></span></span>
     </li>
     {%- endfor %}

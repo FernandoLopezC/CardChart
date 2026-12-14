@@ -50,14 +50,14 @@
     <div class="field"><label class="field-label" for="default_finish">Default finish <span class="field-flag">Optional</span></label><select id="default_finish" name="default_finish"{{ invalid('default_finish') }}{{ described('default_finish', 'default_finish-hint') }}>
       <option value="">Use the mapped finish</option>{% for value, label in [('nonfoil', 'Non-foil'), ('foil', 'Foil'), ('etched', 'Etched foil')] %}<option value="{{ value }}" {% if values.get('default_finish') == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
     </select>{{ field_error('default_finish') }}<p class="field-hint" id="default_finish-hint">Used when a row has no finish value.</p></div>
-    <div class="field"><label class="field-label" for="default_language">Default language code <span class="field-flag">Optional</span></label><input id="default_language" name="default_language" type="text" value="{{ values.get('default_language', 'en') }}" maxlength="12" autocomplete="off" aria-describedby="default_language-hint"><p class="field-hint" id="default_language-hint">Scryfall code, for example en for English or ja for Japanese.</p></div>
+    <div class="field"><label class="field-label" for="default_language">Default language code <span class="field-flag">Optional</span></label><input id="default_language" name="default_language" type="text" value="{{ values.get('default_language', 'en') }}" maxlength="12" autocomplete="off" aria-describedby="default_language-hint"><p class="field-hint" id="default_language-hint">The Scryfall language code: en is English, ja is Japanese. For example: ja</p></div>
   </div>
   {% if batch.kind == 'disposal' %}<fieldset class="choice-group reconcile-basis">
     <legend>Disposal status handling</legend>
     <div class="field"><label class="field-label" for="eligible_statuses">Eligible completed statuses <span class="field-flag">Required when a status column is mapped</span></label>
       <input id="eligible_statuses" name="eligible_statuses" type="text" value="{{ values.get('eligible_statuses', '') }}" autocomplete="off"{{ invalid('eligible_statuses') }}{{ described('eligible_statuses', 'eligible_statuses-hint') }}>
       {{ field_error('eligible_statuses') }}
-      <p class="field-hint" id="eligible_statuses-hint">Comma-separated, exact values from the status column, for example Completed.</p>
+      <p class="field-hint" id="eligible_statuses-hint">Comma-separated, exact values from the status column. For example: Completed</p>
     </div>
     {{ field_error('confirmed_completed') }}
     <label class="choice-row"><input type="checkbox" id="confirmed_completed" name="confirmed_completed" value="yes"{% if values.get('confirmed_completed') %} checked{% endif %}{{ invalid('confirmed_completed') }}{{ described('confirmed_completed') }}><span class="choice-text"><span class="choice-title">I confirm every row is completed</span><span class="choice-hint">Needed only when no status column is mapped. Refunds, bundles and other statuses are not inferred.</span></span></label>
@@ -69,15 +69,15 @@
 </form>
 
 <section class="section workflow-section" aria-labelledby="sample-title">
-  <div class="section-head"><h2 class="section-title" id="sample-title">Sample rows</h2><p class="section-sub">The first rows of your file, to help you match each column.</p></div>
-  {#- The table's name sits outside the scrolling wrap, so it never scrolls out of view. The scroll hint
-      shows whenever the table overflows (reconciliation.js); without scripts, on phones only. -#}
-  {% if sample %}<p class="sample-caption" id="sample-caption">First rows from <span class="break-anywhere">{{ batch.filename }}</span></p>
-  {% if headers|length > 2 %}<p class="table-scroll-hint" id="sample-scroll-hint" data-scroll-hint="sample-wrap">{{ ui.icon('arrow-right') }}<span>Scroll sideways to see all {{ headers|length }} columns.</span></p>{% endif %}
-  <div class="table-wrap sample-wrap" id="sample-wrap" tabindex="0" role="region" aria-labelledby="sample-title"{% if headers|length > 2 %} aria-describedby="sample-scroll-hint"{% endif %}><table class="data-table sample-table" aria-labelledby="sample-caption">
+  <div class="section-head"><h2 class="section-title" id="sample-title">Sample rows</h2><p class="section-sub" id="sample-lede">The first rows of <span class="break-anywhere">{{ batch.filename }}</span>, to help you match each column.</p></div>
+  {#- The table is named by the section heading and described by the lede, outside the scrolling wrap. The
+      scroll hint shows whenever the table overflows (reconciliation.js); without scripts, on phones only. -#}
+  {% if sample %}  {% if headers|length > 2 %}<p class="table-scroll-hint" id="sample-scroll-hint" data-scroll-hint="sample-wrap">{{ ui.icon('arrow-right') }}<span>Scroll sideways to see all {{ headers|length }} columns.</span></p>{% endif %}
+  <div class="table-wrap sample-wrap" id="sample-wrap" tabindex="0" role="region" aria-labelledby="sample-title"{% if headers|length > 2 %} aria-describedby="sample-scroll-hint"{% endif %}><table class="data-table sample-table" aria-labelledby="sample-title" aria-describedby="sample-lede">
     <thead><tr>{% for header in headers %}<th scope="col">{{ header }}</th>{% endfor %}</tr></thead>
-    <tbody>{% for row in sample %}<tr>{% for header in headers %}{% set value = row.get(header, '')|string %}{#- A long identifier without spaces (a Scryfall ID) stays on one line; the full value is in the tooltip. -#}
-      {% if value|length > 20 and ' ' not in value %}<td title="{{ value }}"><span class="sample-id">{{ value }}</span></td>{% else %}<td>{{ value }}</td>{% endif %}{% endfor %}</tr>{% endfor %}</tbody>
+    <tbody>{% for row in sample %}<tr>{% for header in headers %}{% set value = row.get(header, '')|string %}{#- A long identifier without spaces (a Scryfall ID) stays on one line; the full value is in the tooltip.
+      Text with spaces (a card name) gets a wider minimum on phones, so it wraps to at most two lines. -#}
+      {% if value|length > 20 and ' ' not in value %}<td title="{{ value }}"><span class="sample-id">{{ value }}</span></td>{% elif ' ' in value and value|length > 10 %}<td class="sample-text">{{ value }}</td>{% else %}<td>{{ value }}</td>{% endif %}{% endfor %}</tr>{% endfor %}</tbody>
   </table></div>{% else %}{{ ui.empty_state('No sample rows are available', None, 'file', heading_level=3) }}{% endif %}
 </section>
 </div>

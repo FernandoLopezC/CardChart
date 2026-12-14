@@ -557,7 +557,8 @@ class GoalTests(unittest.TestCase):
                 hoc_export.headers["Content-Disposition"],
             )
             self.assertIn(b'aria-label="Export Cardmarket Wants List, 39 missing cards"', hoc_page.data)
-            self.assertIn(b"39 missing for Cardmarket", hoc_page.data)
+            # Phones show "39 missing"; the rest of the sub-line is hidden below 481px.
+            self.assertIn(b'39 missing<span class="goal-export-meta-long"> for Cardmarket</span>', hoc_page.data)
 
     def test_editor_updates_one_checklist_entry(self):
         with self.app.app_context():

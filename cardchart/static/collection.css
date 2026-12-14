@@ -75,7 +75,7 @@
   margin-top: var(--s-4);
   line-height: 1;
 }
-.active-filters > .filter-label { display: inline-block; margin-right: var(--s-3); vertical-align: middle; }
+.active-filters > .filter-label { display: inline-block; margin: 0 var(--s-3) var(--s-2) 0; vertical-align: middle; } /* the chips' bottom margin, so both centre on one line */
 .active-filters > .chip-row { display: inline; margin: 0; }
 .active-filters > .chip-row > li { display: inline-flex; margin: 0 var(--s-2) var(--s-2) 0; vertical-align: middle; max-width: 100%; }
 /* A long filter value wraps inside its chip instead of pushing past the page edge (enlarged text). */
@@ -107,9 +107,9 @@
 .results-page { margin-left: auto; color: var(--text-3); }
 /* Without a results line (unfiltered first page) the grid or list still keeps clear of the filters. */
 .collection-controls + :is(.collection-grid, .collection-list, .empty-state) { margin-top: var(--s-6); }
-@media (max-width: 899px) {
-  /* The pager below the cards names the page, so the top "Page 1 of 4" would only push the cards
-     down. A results line that holds nothing else is left out. */
+@media (max-width: 720px) {
+  /* Phones: the pager below the cards names the page, so the top "Page 1 of 4" would only push the
+     cards down. A results line that holds nothing else is left out. */
   .results-page,
   .collection-results-page-only { display: none; }
   .collection-controls + .collection-results-page-only + :is(.collection-grid, .collection-list) { margin-top: var(--s-6); }
@@ -291,8 +291,11 @@
   /* collector.js closes the panel on phones; hide its body until then so nothing jumps. */
   .js .filter-panel[data-collapse-on-phone]:not(.is-ready) > .filter-body { display: none; }
   .js .filter-panel[data-collapse-on-phone]:not(.is-ready) .filter-toggle-chevron { transform: none; }
-  .filter-toggle { width: 100%; justify-content: flex-start; }
-  .filter-toggle-chevron { margin-left: auto; }
+  /* Filters reads as a pair with the sort select: the select's fill, a regular label, content from
+     the left and the select's chevron (size and inset). Its icon and count stay. */
+  .filter-toggle { width: 100%; justify-content: flex-start; padding: 0 0.75rem 0 var(--s-3); background: var(--surface-1); font-weight: var(--fw-regular); }
+  .filter-toggle:hover { background: var(--surface-1); }
+  .filter-toggle-chevron { width: 1.125rem; height: 1.125rem; margin-left: auto; color: var(--text-2); }
   .filter-body { display: grid; gap: var(--s-4); padding: var(--s-4) 0 var(--s-1); }
   .filter-group { flex-direction: column; align-items: stretch; }
   .filter-group-end { margin-left: 0; }

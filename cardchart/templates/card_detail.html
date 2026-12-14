@@ -33,7 +33,7 @@
     </div>
 
     <dl class="facts card-detail-facts">
-      <dt>Line value <span class="facts-sub">{{ card.quantity }} {{ 'copy' if card.quantity == 1 else 'copies' }}</span></dt>
+      <dt>Line value, {{ card.quantity }} {{ 'copy' if card.quantity == 1 else 'copies' }}</dt>
       <dd>{% if view.line_gbp is not none %}{{ ui.gbp(view.line_gbp) }}{% else %}<span class="is-unavailable">No guide price</span>{% endif %}</dd>
       <dt>Since added{% if movement %} <span class="facts-sub">from <span class="nowrap">{{ movement.baseline_from|shortdate }}</span>{% if movement.quantity < card.quantity %}, <span class="nowrap">{{ movement.quantity }} of {{ card.quantity }} copies</span>{% endif %}</span>{% endif %}</dt>
       <dd>{% if movement %}{{ ui.delta(movement.change_gbp, movement.percent) }}{% else %}<span class="is-unavailable">Not enough price history</span><span class="facts-note">{% if not priced %}Needs a current guide price{% else %}No starting guide price recorded{% endif %}</span>{% endif %}</dd>

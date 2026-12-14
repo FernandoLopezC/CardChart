@@ -59,19 +59,19 @@
           <label class="field-label" for="goal-title">Goal title <span class="field-flag">Required</span></label>
           <input id="goal-title" name="title" required value="{{ form_values.get('title', '') }}" {{ invalid('title') }}{{ described('title', 'goal-title-error', 'goal-title-hint') }}>
           {{ field_error('title', 'goal-title-error') }}
-          <p class="field-hint" id="goal-title-hint">For example: Source material.</p>
+          <p class="field-hint" id="goal-title-hint">For example: Source material</p>
         </div>
         <div class="field">
           <label class="field-label" for="goal-slug">Short name for the web address <span class="field-flag">Required</span></label>
           <input id="goal-slug" name="slug" required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" value="{{ form_values.get('slug', '') }}" autocomplete="off" autocapitalize="none" spellcheck="false"{{ invalid('slug') }}{{ described('slug', 'goal-slug-error', 'goal-slug-hint') }}>
           {{ field_error('slug', 'goal-slug-error') }}
-          <p class="field-hint" id="goal-slug-hint">Lowercase letters, numbers and single hyphens only. For example: source-material. It cannot change after the goal is created.</p>
+          <p class="field-hint" id="goal-slug-hint">Lowercase letters, numbers and single hyphens only. It cannot change after the goal is created. For example: source-material</p>
         </div>
         <div class="field">
           <label class="field-label" for="goal-description">Description <span class="field-flag">Required</span></label>
           <textarea id="goal-description" name="description" required{{ invalid('description') }}{{ described('description', 'goal-description-error', 'goal-description-hint') }}>{{ form_values.get('description', '') }}</textarea>
           {{ field_error('description', 'goal-description-error') }}
-          <p class="field-hint" id="goal-description-hint">For example: every source-material card.</p>
+          <p class="field-hint" id="goal-description-hint">For example: Every source-material card</p>
         </div>
       </div>
 
@@ -107,37 +107,42 @@
           <details class="details advanced-goal-options"{% if err_fields|select('in', ['collector_from', 'collector_to', 'metadata_filters'])|list %} open{% endif %}>
             <summary>Advanced filters<span class="details-meta">Optional</span></summary>
             <div class="details-body form-stack">
-              <div class="field-row">
-                <div class="field">
-                  <label class="field-label" for="collector-from">Collector number from</label>
-                  <input id="collector-from" name="collector_from" inputmode="numeric" value="{{ form_values.get('collector_from', '') }}"{{ invalid('collector_from') }}{{ described('collector_from', 'collector-error', 'collector-hint') }}>
+              <fieldset class="field-group">
+                <legend class="field-label">Collector numbers</legend>
+                <p class="field-hint" id="collector-hint">For example: 1 to 300</p>
+                <div class="field-row">
+                  <div class="field">
+                    <label class="field-label" for="collector-from">From</label>
+                    <input id="collector-from" name="collector_from" inputmode="numeric" value="{{ form_values.get('collector_from', '') }}"{{ invalid('collector_from') }}{{ described('collector_from', 'collector-error', 'collector-hint') }}>
+                  </div>
+                  <div class="field">
+                    <label class="field-label" for="collector-to">To</label>
+                    <input id="collector-to" name="collector_to" inputmode="numeric" value="{{ form_values.get('collector_to', '') }}"{{ invalid('collector_to') }}{{ described('collector_to', 'collector-error', 'collector-hint') }}>
+                  </div>
                 </div>
-                <div class="field">
-                  <label class="field-label" for="collector-to">Collector number to</label>
-                  <input id="collector-to" name="collector_to" inputmode="numeric" value="{{ form_values.get('collector_to', '') }}"{{ invalid('collector_to') }}{{ described('collector_to', 'collector-error', 'collector-hint') }}>
-                </div>
-              </div>
-              {{ field_error('collector_from collector_to', 'collector-error') }}
-              <p class="field-hint" id="collector-hint">For example: 1 to 300.</p>
+                {{ field_error('collector_from collector_to', 'collector-error') }}
+              </fieldset>
               <div class="field">
                 <label class="field-label" for="metadata-filters">Scryfall field filters</label>
                 <textarea id="metadata-filters" name="metadata_filters"{{ invalid('metadata_filters') }}{{ described('metadata_filters', 'metadata-filters-error', 'metadata-filters-hint') }}>{{ form_values.get('metadata_filters', '') }}</textarea>
                 {{ field_error('metadata_filters', 'metadata-filters-error') }}
-                <p class="field-hint" id="metadata-filters-hint">One exact <code>field=value</code> filter per line. For example: <code>promo_types=sourcematerial</code>.</p>
+                <p class="field-hint" id="metadata-filters-hint">One exact <code>field=value</code> filter per line. For example: <code>promo_types=sourcematerial</code></p>
               </div>
             </div>
           </details>
           <details class="details advanced-goal-options"{% if err_fields|select('in', ['cardmarket_expansion', 'cardmarket_version'])|list %} open{% endif %}>
             <summary>Cardmarket Wants List<span class="details-meta">Optional</span></summary>
             <div class="details-body form-stack">
-              <p id="cardmarket-hint">Fill in both fields to export missing cards to Cardmarket, or leave both blank. For example: Marvel Universe and V.1.</p>
+              <p id="cardmarket-hint">Fill in both fields to export missing cards to Cardmarket, or leave both blank.</p>
               <div class="field">
                 <label class="field-label" for="cardmarket-expansion">Expansion name</label>
-                <input id="cardmarket-expansion" name="cardmarket_expansion" value="{{ form_values.get('cardmarket_expansion', '') }}"{{ invalid('cardmarket_expansion') }}{{ described('cardmarket_expansion', 'cardmarket-error', 'cardmarket-hint') }}>
+                <input id="cardmarket-expansion" name="cardmarket_expansion" value="{{ form_values.get('cardmarket_expansion', '') }}"{{ invalid('cardmarket_expansion') }}{{ described('cardmarket_expansion', 'cardmarket-error', 'cardmarket-hint cardmarket-expansion-hint') }}>
+                <p class="field-hint" id="cardmarket-expansion-hint">For example: Marvel Universe</p>
               </div>
               <div class="field">
                 <label class="field-label" for="cardmarket-version">Version</label>
-                <input id="cardmarket-version" name="cardmarket_version" value="{{ form_values.get('cardmarket_version', '') }}"{{ invalid('cardmarket_version') }}{{ described('cardmarket_version', 'cardmarket-error', 'cardmarket-hint') }}>
+                <input id="cardmarket-version" name="cardmarket_version" value="{{ form_values.get('cardmarket_version', '') }}"{{ invalid('cardmarket_version') }}{{ described('cardmarket_version', 'cardmarket-error', 'cardmarket-hint cardmarket-version-hint') }}>
+                <p class="field-hint" id="cardmarket-version-hint">For example: V.1</p>
               </div>
               {{ field_error('cardmarket_expansion cardmarket_version', 'cardmarket-error') }}
             </div>

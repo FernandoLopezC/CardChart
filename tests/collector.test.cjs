@@ -2,7 +2,7 @@ const {readFileSync} = require('node:fs');
 const {runInNewContext} = require('node:vm');
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-class Element { constructor() { this.listeners = {}; this.dataset = {}; this.attrs = {}; } addEventListener(k, f) { this.listeners[k] = f; } setAttribute(k,v) { this.attrs[k] = v; } removeAttribute(k) { delete this.attrs[k]; } }
+class Element { constructor() { this.listeners = {}; this.dataset = {}; this.attrs = {}; this.children = []; } addEventListener(k, f) { this.listeners[k] = f; } setAttribute(k,v) { this.attrs[k] = v; } removeAttribute(k) { delete this.attrs[k]; } append(child) { this.children.push(child); } replaceChildren() { this.children = []; } }
 test('inspector restores focus and switches exact version price and link', () => {
  const button = new Element(), dialog = new Element(), close = new Element(), select = new Element(), price = new Element(), link = new Element();
  button.dataset.openDialog = 'one'; button.focus = () => { button.focused = true; };
@@ -178,7 +178,7 @@ function inspectorFixture() {
  select.scrollIntoView = options => { select.scrolled = options; };
  select.value = 'nonfoil'; select.selectedOptions = [{dataset:{}}];
  status.value = 'missing';
- runInNewContext(readFileSync('cardchart/static/collector.js','utf8'), {document:{querySelectorAll:s=>s === "[data-open-dialog]" ? [button] : [],getElementById:()=>dialog}});
+ runInNewContext(readFileSync('cardchart/static/collector.js','utf8'), {document:{querySelectorAll:s=>s === "[data-open-dialog]" ? [button] : [],getElementById:()=>dialog,createElement:()=>new Element()}});
  return {select, status, consequence, lines, panel, drops, badge, identity};
 }
 
@@ -248,17 +248,23 @@ test('the ownership editor disables the copy fields while Missing is chosen', ()
 
 test('the finish badge and identity line follow the selected version', () => {
  const {select, badge, identity} = inspectorFixture();
- select.selectedOptions = [{dataset:{finish:'Surge foil', special:'A special foil treatment listed by Scryfall', identity:'HOC · #53'}}];
+ select.selectedOptions = [{dataset:{finish:'Surge foil', special:'A special foil treatment listed by Scryfall', identity:'HOC · #53 · <b>x</b>'}}];
  select.listeners.change();
  assert.equal(badge.textContent, 'Surge foil');
  assert.equal(badge.attrs.title, 'A special foil treatment listed by Scryfall');
- assert.equal(identity.textContent, 'HOC · #53');
+ // The shared separator list, one item per fact, built as text (markup in the attribute stays text).
+ assert.equal(identity.children.length, 1);
+ const [list] = identity.children;
+ assert.equal(list.className, 'sep-list');
+ assert.deepEqual(list.children.map(item => [item.className, item.textContent]), [['sep-item', 'HOC'], ['sep-item', '#53'], ['sep-item', '<b>x</b>']]);
+ assert.equal(list.children.some(item => 'innerHTML' in item), false);
  assert.equal(identity.hidden, false);
  select.selectedOptions = [{dataset:{finish:'Non-foil', special:'', identity:''}}];
  select.listeners.change();
  assert.equal(badge.textContent, 'Non-foil');
  assert.equal(badge.attrs.title, undefined, 'no tooltip for an ordinary finish');
  assert.equal(identity.hidden, true, 'no identity line without a collector number');
+ assert.equal(identity.children.length, 0, 'the previous identity is cleared');
 });
 
 test('the changed control is scrolled into view when the save note appears', () => {

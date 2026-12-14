@@ -526,7 +526,7 @@ class CollectionPageTests(RouteContextCase):
         for article, view in zip(soup.select("article.card-row"), context["card_views"]):
             quantity = view["card"].quantity
             value_label = article.select_one(".card-row-value .row-label").get_text(strip=True)
-            self.assertEqual(value_label, f"Line value, {quantity} copies" if quantity > 1 else "Line value")
+            self.assertEqual(value_label, f"Line value, {quantity} {'copy' if quantity == 1 else 'copies'}", "one form, copy count always shown")
             self.assertEqual(article.select_one(".card-row-delta .row-label").get_text(strip=True), "Since added")
             each = article.select_one(".row-each")
             if quantity > 1 and view["price"]["gbp"] is not None:
@@ -569,6 +569,17 @@ class CollectionPageTests(RouteContextCase):
         empty = soup.select_one(".empty-state")
         self.assertIn("“zzzz”", empty.get_text())
         self.assertEqual(empty.select_one("a.btn-primary")["href"], "/inventory")
+        # The sentence does not repeat the heading; with a filter set, both links clear everything.
+        self.assertTrue(empty.select_one(".empty-state-text").get_text(" ", strip=True).startswith("Nothing in your collection matches"))
+        self.assertIn("or clear them.", empty.get_text())
+        self.assertEqual(empty.select_one("a.btn-primary").get_text(strip=True), "Clear all")
+        self.assertEqual(soup.select_one(".active-filters .clear-all").get_text(strip=True), "Clear all")
+        # Only a search term: both links name the search.
+        soup, _context = self.collection("?q=zzzz")
+        empty = soup.select_one(".empty-state")
+        self.assertIn("“zzzz”. Try another name, set, number or finish, or clear the search.", empty.get_text(" ", strip=True))
+        self.assertEqual(empty.select_one("a.btn-primary").get_text(strip=True), "Clear search")
+        self.assertEqual(soup.select_one(".active-filters .clear-all").get_text(strip=True), "Clear search")
         with self.app.app_context():
             QuantityLot.query.delete()
             GuideObservationValue.query.delete()

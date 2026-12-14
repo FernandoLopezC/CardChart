@@ -161,7 +161,11 @@
 .sample-table th,
 .sample-table td { min-width: 4.5rem; max-width: 280px; overflow-wrap: break-word; }
 .sample-id { display: block; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sample-caption { margin: 0 0 var(--s-2); color: var(--text-2); font-size: var(--fs-13); }
+/* Phones: text with spaces (a card name) keeps a two-line minimum width and a cut identifier gives up width. */
+@media (max-width: 720px) {
+  .sample-table td.sample-text { min-width: 9.5rem; }
+  .sample-id { max-width: 6.5rem; }
+}
 /* Shown whenever the table overflows its wrap (reconciliation.js measures it); without scripts on phones only. */
 .table-scroll-hint { display: none; align-items: center; gap: 6px; margin-bottom: var(--s-2); color: var(--text-2); font-size: var(--fs-14); }
 .table-scroll-hint.is-measured:not([hidden]) { display: flex; }
@@ -253,11 +257,18 @@
   /* Every count column and its header share one alignment (left, like the quantity input). */
   .review-table :is(th, td).num { text-align: left; }
   .review-table td { vertical-align: middle; }
-  .review-table .review-card { min-width: 14rem; }
-  /* The review note takes the free width, so it does not wrap while other columns have room. */
-  .review-table .review-note { width: 100%; min-width: 12rem; }
-  /* The printing column has a fixed width; the select shows the full label as a tooltip. */
-  .review-table .review-printing { width: 24rem; min-width: 22rem; }
+  /* The apply check box is a block-level flex box, so it centres on the row like the other cells
+     (as an inline box it sat on the cell's first text line). */
+  .review-table td.review-apply > .reconcile-check { display: flex; width: max-content; }
+  /* No percentage widths here: a 100% cell makes the auto table wider than its wrap. The minimums
+     (with the fixed columns) fit the 1099px wrap at 1181px; from about 1280px the printing column reaches
+     its preferred width and the select shows the full label. Long card names may wrap to two lines. */
+  .data-table.review-table :is(th, td) { padding-right: var(--s-3); padding-left: var(--s-3); }
+  .review-table td input[type="number"] { width: 80px; }
+  .review-table .review-card { min-width: 11rem; }
+  .review-table .review-note { min-width: 10rem; }
+  /* The select shows the full label as a tooltip when the column is narrower than the label. */
+  .review-table .review-printing { width: 29rem; min-width: 17rem; }
   .review-table select { width: 100%; min-width: 220px; }
   html:not(.js) .review-table select { width: auto; max-width: none; }
 }
@@ -451,6 +462,15 @@
 .preview-card-art img { width: 100%; height: 100%; object-fit: cover; }
 .preview-card-placeholder { display: grid; place-items: center; height: 100%; color: var(--text-2); font-size: var(--fs-13); }
 .preview-card-body { display: grid; align-content: start; gap: 4px; padding: var(--s-2) var(--s-3) var(--s-3); }
+/* Tiles in one grid row share row tracks (subgrid, as on goal and Collection tiles): the state pill,
+   name, identity and treatment badges line up even when one name wraps. Rows are spaced by a margin
+   because the row gap would also open between the parts of each tile. */
+@supports (grid-template-rows: subgrid) {
+  .preview-card-grid { row-gap: 0; margin-bottom: calc(-1 * var(--s-3)); }
+  .preview-card { display: grid; grid-row: span 5; grid-template-columns: minmax(0, 1fr); grid-template-rows: subgrid; row-gap: 0; margin-bottom: var(--s-3); }
+  .preview-card > .preview-card-body { grid-row: 2 / span 4; grid-template-rows: subgrid; row-gap: 4px; }
+  .preview-card-body > * { align-self: start; }
+}
 .preview-card-name { color: var(--text); font-size: var(--fs-14); line-height: var(--lh-snug); }
 .preview-card-meta { color: var(--text-2); font-size: var(--fs-13); }
 .treatment-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
@@ -483,6 +503,10 @@
 .candidate-card-body { display: grid; gap: var(--s-3); }
 .candidate-card:has(.candidate-select input:not(:checked)) .candidate-card-body { opacity: 0.55; }
 .version-list { display: grid; gap: var(--s-2); margin: 0; padding: 0; border: 0; }
+/* A group of fields with one shared label (legend) and help line, such as a number range. */
+.field-group { display: grid; gap: 6px; min-width: 0; padding: 0; border: 0; }
+.field-group > legend { margin-bottom: 6px; padding: 0; }
+.field-group > .field-row { margin-top: var(--s-2); }
 .version-list > legend { margin-bottom: var(--s-2); padding: 0; color: var(--text-2); font-size: var(--fs-14); }
 .candidate-version { display: grid; gap: var(--s-2); padding: var(--s-3); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); }
 .candidate-version .choice-row { background: var(--surface-1); }
@@ -544,8 +568,9 @@
 @media (max-width: 720px) {
   /* Columns keep a gap between labels; the connector is sized in rem from the marker, so it keeps
      its spacing from both circles when text is enlarged. */
-  /* Labels are capped at 4vw (the bottom navigation's method), so with enlarged text four labels still
-     fit their columns with a visible gap; normal text (13px) is below the cap at every phone width. */
+  /* Labels grow with enlarged text up to 3.6vw + 0.25rem (about 21px at 360 and 22px at 390 with 200% text),
+     so four one-word labels still fit their columns with a visible gap; normal text stays 13px. Labels wrap
+     between words only. */
   .workflow-stepper {
     --step-gap: var(--s-3);
     --step-marker: 1.625rem;
@@ -559,11 +584,9 @@
     position: relative;
     flex-direction: column;
     gap: var(--s-1);
-    font-size: min(var(--fs-13), 4vw);
+    font-size: min(var(--fs-13), 3.6vw + 0.25rem);
     text-align: center;
     white-space: normal;
-    overflow-wrap: anywhere;
-    hyphens: auto;
   }
   .workflow-stepper .step + .step::before {
     position: absolute;

@@ -62,6 +62,13 @@ function mount(points, {ranges = false, subject, table = false, width = 400, cha
   return {...parts, rows, buttons, switcher, hero, heroParts, icons, changeBox, changeIcons, key, flush, timers};
 }
 
+// The inspected collection facts are one shared separator list: span.sep-list > span.sep-item.
+const metaItems = chart => {
+  const list = chart.meta.children[chart.meta.children.length - 1];
+  assert.equal(list.className, 'sep-list');
+  return list.children.map(item => { assert.equal(item.className, 'sep-item'); return item.textContent; });
+};
+
 const point = (observed_at, gbp, extra = {}) => ({observed_at, gbp, priced_count: 2, inventory_count: 2, quantity: 2, ...extra});
 
 test('history uses dates, keeps unavailable gaps, and supports pointer and keyboard', () => {
@@ -74,7 +81,7 @@ test('history uses dates, keeps unavailable gaps, and supports pointer and keybo
   chart.key('ArrowLeft');
   assert.equal(chart.value.textContent, '≈ £10.00');
   assert.equal(chart.date.textContent, '1 Jan 2026');
-  assert.equal(chart.meta.textContent, '1 of 2 lines priced, 2 cards');
+  assert.deepEqual(metaItems(chart), ['2 cards', '1 of 2 lines priced'], 'cards first, then lines');
   assert.equal(chart.change.textContent, 'Start of range');
   chart.key('End');
   assert.equal(chart.date.textContent, '11 Jan 2026');
@@ -101,7 +108,7 @@ test('readout rests on the range, then shows the inspected point with formatted 
   chart.key('End');
   assert.equal(chart.value.textContent, '≈ £4,693.17');
   assert.equal(chart.date.textContent, '10 Dec 2026');
-  assert.equal(chart.meta.textContent, '2 of 2 lines priced, 4 cards, 0 added, 1 removed since previous snapshot');
+  assert.deepEqual(metaItems(chart), ['4 cards', '2 of 2 lines priced', '0 added, 1 removed since previous snapshot']);
   assert.equal(chart.change.textContent, '+£821.84 (+21.2%) since 12 Aug 2026');
   assert.equal(chart.changeBox.className, 'chart-readout-change text-up');
   assert.deepEqual(chart.changeIcons.map(icon => icon.hidden), [false, true, true], 'the up icon, as ui.delta shows');
@@ -142,7 +149,7 @@ test('keyboard inspection announces politely only when inspection pauses; pointe
   chart.key('ArrowLeft');
   assert.equal(chart.status.textContent, '', 'nothing is announced while keys are still moving');
   chart.flush();
-  assert.match(chart.status.textContent, /^1 Jan 2026, ≈ £10\.00, Start of range, /);
+  assert.match(chart.status.textContent, /^1 Jan 2026, ≈ £10\.00, Start of range, \d+ cards, \d+ of \d+ lines priced/);
   chart.svg.listeners.pointerleave({pointerType: 'mouse'});
   assert.equal(chart.date.textContent, '1 Jan 2026 – 3 Jan 2026', 'leaving with a mouse returns the readout to rest');
   assert.equal(chart.value.textContent, '');

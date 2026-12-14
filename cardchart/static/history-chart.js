@@ -253,7 +253,7 @@
       out.date.textContent = `${label(points[0])} – ${label(points[points.length - 1])}`;
       out.value.textContent = '';
       if (out.change) { out.change.textContent = ''; setChangeTone('none', false); }
-      out.meta.textContent = `${points.length} snapshots. ${HINT}.`;
+      setMetaText(`${points.length} snapshots. ${HINT}.`);
     }
 
     // The change sits in a box with three direction icons (data-dir up, down, flat); the box carries
@@ -286,8 +286,28 @@
       hero.querySelector('[data-period-since]').textContent = since;
     }
 
+    // Collection facts under an inspected point use the shared separator list ("133 cards · 59 of 64
+    // lines priced"); the announcement reads them as one sentence with commas.
+    let metaText = null;
+    function setMeta(items) {
+      metaText = items.join(', ');
+      out.meta.textContent = '';
+      if (out.meta.replaceChildren) out.meta.replaceChildren();
+      const list = document.createElement('span');
+      list.className = 'sep-list';
+      items.forEach(item => {
+        const node = document.createElement('span');
+        node.className = 'sep-item';
+        node.textContent = item;
+        list.append(node);
+      });
+      out.meta.append(list);
+    }
+    function setMetaText(text) { metaText = null; out.meta.textContent = text; }
+
     function readoutText() {
-      return [out.date, out.value, out.change, out.meta].filter(Boolean).map(node => node.textContent).filter(Boolean).join(', ');
+      return [out.date, out.value, out.change, out.meta].filter(Boolean)
+        .map(node => (node === out.meta && metaText !== null ? metaText : node.textContent)).filter(Boolean).join(', ');
     }
 
     function show(index) {
@@ -297,14 +317,14 @@
       out.value.textContent = point.value === null ? unavailable : `\u2248 ${money(point.value)}`;
       out.date.textContent = label(point);
       if (cardSubject) {
-        out.meta.textContent = `${point.quantity} ${point.quantity === 1 ? 'copy' : 'copies'} held`;
+        setMetaText(`${point.quantity} ${point.quantity === 1 ? 'copy' : 'copies'} held`);
       } else {
         const changes = point.quantity_changes || [];
         const added = changes.reduce((sum, entry) => sum + Math.max(0, entry.quantity_change), 0);
         const removed = changes.reduce((sum, entry) => sum + Math.max(0, -entry.quantity_change), 0);
-        const meta = [`${point.priced_count} of ${point.inventory_count} lines priced`, `${point.quantity} cards`];
+        const meta = [`${point.quantity} ${point.quantity === 1 ? 'card' : 'cards'}`, `${point.priced_count} of ${point.inventory_count} lines priced`];
         if (selected > 0 && (added || removed)) meta.push(`${added} added, ${removed} removed since previous snapshot`);
-        out.meta.textContent = meta.join(', ');
+        setMeta(meta);
       }
       if (out.change) {
         const {amount, percent} = changeFor(selected);

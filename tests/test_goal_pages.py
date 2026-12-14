@@ -132,6 +132,8 @@ class GoalPageTests(unittest.TestCase):
             self.assertIsNotNone(page.select_one(f'button[data-open-dialog="inspect-{card_id}"]'))
             price = link.select_one(".binder-missing-price").get_text(strip=True)
             self.assertTrue(price.startswith("≈ £") or price == "No guide price", price)
+            # Each name carries the in-page link chevron that marks it as opening the inspector.
+            self.assertIsNotNone(link.select_one("svg.icon-chevron-right[aria-hidden=true]"))
 
     def test_card_identity_uses_the_shared_separator_form(self):
         page = self.soup(f"/goals/{HOC}")
@@ -241,8 +243,12 @@ class GoalPageTests(unittest.TestCase):
         options = dialog.select("select[data-version] option")
         selected = dialog.select_one("select[data-version] option[selected]")
         self.assertEqual(badge.get_text(strip=True), selected["data-finish"])
-        self.assertEqual(identity.get_text(strip=True), selected["data-identity"])
-        self.assertRegex(identity.get_text(strip=True), r"^[A-Z0-9]+ · #\w+$")
+        # The header identity is the shared separator list (ui.card_identity); collector.js rebuilds the
+        # same spans from the option's plain-text data-identity, joined by " · ".
+        self.assertEqual(len(identity.select(":scope > span.sep-list")), 1)
+        items = [item.get_text(strip=True) for item in identity.select("span.sep-list > span.sep-item")]
+        self.assertEqual(" · ".join(items), selected["data-identity"])
+        self.assertRegex(selected["data-identity"], r"^[A-Z0-9]+ · #\w+$")
         self.assertTrue(all(option["data-finish"] and not option["data-finish"].endswith("(special)") for option in options))
         special = [option for option in options if option["data-special"]]
         self.assertTrue(special, "the HOC fixture has a special foil version")
@@ -256,6 +262,10 @@ class GoalPageTests(unittest.TestCase):
         self.assertEqual(len(lines), 38)
         self.assertEqual(export["aria-label"], f"Export Cardmarket Wants List, {len(lines)} missing cards")
         self.assertIn(f"{len(lines)} missing for Cardmarket", export.get_text(" ", strip=True))
+        # Below 481px only the short sub-line shows; the accessible name keeps the full count.
+        meta = export.select_one(".goal-export-meta")
+        self.assertEqual(meta.contents[0].strip(), f"{len(lines)} missing")
+        self.assertEqual(meta.select_one(".goal-export-meta-long").get_text(), " for Cardmarket")
 
 
 class GoalPriceDropPageTests(unittest.TestCase):

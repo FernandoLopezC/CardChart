@@ -13,6 +13,7 @@ import unittest
 from html.parser import HTMLParser
 from pathlib import Path
 from unittest.mock import patch
+from bs4 import BeautifulSoup
 
 from cardchart import create_app
 from cardchart.goal_definitions import middle_earth_classic_artists, synchronize_goals
@@ -271,7 +272,15 @@ class WorkflowPageTests(unittest.TestCase):
         expected = {"csrf_token", "default_finish", "default_language", "eligible_statuses", "confirmed_completed"}
         expected |= {key for key, _ in FIELDS}
         self.assertEqual(names, expected)
-        self.assertIn("collectr-snapshot-with-a-long-file-name.csv", html)
+        # One lede names the file; the sample table is named by the section heading and described by it.
+        self.assertIn('id="sample-lede">The first rows of <span class="break-anywhere">collectr-snapshot-with-a-long-file-name.csv</span>, to help you match each column.</p>', html)
+        self.assertNotIn("First rows from", html)
+        self.assertIn('class="data-table sample-table" aria-labelledby="sample-title" aria-describedby="sample-lede"', html)
+        # A name with spaces gets the two-line phone minimum; a long identifier is cut with its tooltip.
+        self.assertIn('<td class="sample-text">Brand New Card</td>', html)
+        self.assertIn(f'<td title="{PRINTING_ID}"><span class="sample-id">{PRINTING_ID}</span></td>', html)
+        self.assertIn("The Scryfall language code: en is English, ja is Japanese. For example: ja</p>", html)
+        self.assertIn("Comma-separated, exact values from the status column. For example: Completed</p>", html)
 
     def test_mapping_error_is_shown_at_the_quantity_column(self):
         batch = self.upload()
@@ -354,8 +363,19 @@ class WorkflowPageTests(unittest.TestCase):
         self.assertIn("Short name for the web address", html)
         # Examples sit in help text below text inputs, so a narrow field never cuts them.
         self.assertNotRegex(html, r'<input[^>]*placeholder="For example')
-        self.assertIn("For example: source-material.", html)
-        self.assertIn("For example: 1 to 300.", html)
+        # One pattern: the example is the last sentence, "For example: X", with no final period.
+        hints = re.findall(r'<p class="field-hint" id="[^"]+">(.*?)</p>', html)
+        examples = [hint for hint in hints if "For example: " in hint]
+        self.assertEqual(len(examples), 7)
+        for hint in examples:
+            self.assertRegex(hint, r"For example: (?!.*For example)[^.]*(\.\d[^.]*)*$")
+            self.assertFalse(hint.rstrip().endswith("."), hint)
+        self.assertIn("It cannot change after the goal is created. For example: source-material</p>", html)
+        self.assertIn('id="cardmarket-expansion-hint">For example: Marvel Universe</p>', html)
+        self.assertIn('id="cardmarket-version-hint">For example: V.1</p>', html)
+        # The collector-number pair shares one legend and one example line, above both fields.
+        self.assertRegex(html, r'<fieldset class="field-group">\s*<legend class="field-label">Collector numbers</legend>\s*'
+                               r'<p class="field-hint" id="collector-hint">For example: 1 to 300</p>\s*<div class="field-row">')
         self.assertIn('aria-describedby="goal-slug-hint"', html)
         # The preview starts with only the prompt visible.
         for state in ("preview-loading", "preview-error", "preview-results"):
@@ -408,6 +428,20 @@ class WorkflowPageTests(unittest.TestCase):
         self.assertTrue(all(re.fullmatch(r"title|description|include_entry_\d+|entry_name_\d+|treatment_\d+|include_version_\d+_\d+|version_label_\d+_\d+|wants_default_\d+", name) for name in names), names)
         self.assertIn("Validate and create goal", html)
         self.assertIn("Discard draft", html)
+        # A version title repeats the collector number only when it differs from the card's number.
+        soup = BeautifulSoup(html, "html.parser")
+        for card in soup.select(".candidate-card"):
+            number = card.select_one(".candidate-metadata .sep-item").get_text(strip=True)
+            titles = card.select('label:has(> input[name^="include_version_"]) .choice-title')
+            self.assertTrue(titles)
+            for title in titles:
+                items = [item.get_text(strip=True) for item in title.select(".sep-item")]
+                if items:
+                    self.assertNotEqual(items[0], number)
+                    self.assertRegex(" · ".join(items), r"^#\w+ · \S")
+                else:
+                    self.assertRegex(title.get_text(strip=True), r"^Include [A-Z][\w -]+$")
+                    self.assertNotIn("#", title.get_text())
         self.assertNotIn(">nonfoil<", html)
 
     def test_ownership_editor_posts_the_fields_the_route_reads(self):

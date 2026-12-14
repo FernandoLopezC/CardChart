@@ -9,7 +9,7 @@
 <span class="rank-num">{{ index }}</span>
 <span class="card-art rank-thumb">{% if mover.card.image_url %}<img src="{{ mover.card.image_url }}" alt="" loading="lazy">{% endif %}</span>
 <span class="rank-main"><a class="rank-label" href="{{ url_for('main.card_detail', card_id=mover.card.id) }}">{{ ui.keep_hyphens(mover.card.name) }}</a><span class="rank-meta">{{ ui.sep_list(mover.identity.split(' · ')) }}</span></span>
-<span class="rank-value">{{ ui.delta(mover.change_gbp) }}{% if mover.percent is not none %}<small>{{ mover.percent|signed_percent }}</small>{% endif %}</span>
+<span class="rank-value">{{ ui.delta(mover.change_gbp, mover.percent) }}</span>
 </li>
 {%- endmacro %}
 

@@ -832,11 +832,13 @@ p, li, dd, figcaption, .field-hint { text-wrap: pretty; }
 :where(select),
 .select {
   appearance: none;
-  padding-right: 40px;
+  /* The chevron is sized in rem, so it grows with enlarged text like the text beside it
+     (18px at 12px from the edge at normal size). */
+  padding-right: calc(0.75rem + 1.125rem + 10px);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b8c2be' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9.5 6 6 6-6'/%3E%3C/svg%3E");
-  background-position: right 12px center;
+  background-position: right 0.75rem center;
   background-repeat: no-repeat;
-  background-size: 18px;
+  background-size: 1.125rem;
   cursor: pointer;
   text-overflow: ellipsis;
 }
@@ -974,19 +976,30 @@ legend {
   font-weight: var(--fw-semibold);
 }
 
-.search-field { position: relative; }
+/* At normal text size: icon 18px at 12px from the edge, text from 40px, 12px right padding. With
+   enlarged text the icon grows only to 20px and the inset and gaps shrink (to 6px, 4px and 4px at
+   200%), so a placeholder keeps the room it needs on a phone. */
+.search-field {
+  --search-inset: max(6px, calc(36px - 1.5rem));
+  --search-icon: min(1.125rem, 20px);
+  --search-gap: max(4px, calc(16px - 0.375rem));
+  position: relative;
+}
 .search-field > .icon {
   position: absolute;
   top: 50%;
-  left: var(--s-3);
-  width: 1.125rem;
-  height: 1.125rem;
+  left: var(--search-inset);
+  width: var(--search-icon);
+  height: var(--search-icon);
   color: var(--text-3);
   transform: translateY(-50%);
   pointer-events: none;
 }
 .search-field > input,
-.search-field > .input { padding-left: 2.5rem; }
+.search-field > .input {
+  padding-right: max(4px, calc(36px - 1.5rem));
+  padding-left: calc(var(--search-inset) + var(--search-icon) + var(--search-gap));
+}
 
 /* Field errors: the message sits under its control, which carries aria-invalid="true" and
    aria-describedby pointing at the message id. A summary may also appear at the top of the form. */
@@ -1406,6 +1419,11 @@ button.card-art:active,
 a.card-art:active { transform: none; }
 button.card-art:focus-visible,
 a.card-art:focus-visible { outline-offset: 3px; }
+/* Collection tiles: keyboard focus on the art rings the whole tile, 2px out (inside the page gutter),
+   as the binder pockets do. */
+.card-tile { border-radius: var(--r-md); }
+.card-tile:has(> button.card-art:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.card-tile > button.card-art:focus-visible { outline: none; }
 .card-art-placeholder {
   position: absolute;
   inset: 0;
@@ -1707,7 +1725,8 @@ a.card-row-name:hover { color: var(--accent-strong); text-decoration: underline;
 .rank-item {
   display: grid;
   grid-template-columns: 24px var(--thumb) minmax(0, 1fr) auto;
-  align-items: center;
+  /* Top-aligned: the value starts on the name's line whether or not either has a second line. */
+  align-items: start;
   gap: var(--s-3);
   min-height: 64px;
   padding: var(--s-2) 0;
@@ -1740,6 +1759,9 @@ a.rank-label:hover { color: var(--accent-strong); text-decoration: underline; }
 
 @media (max-width: 899px) {
   .back-link { min-height: var(--tap); }
+  /* The name is a 44px target with its first line centred; the rank number and the value centre
+     their first line on it. */
+  .rank-item > :is(.rank-num, .rank-value) { margin-top: calc((var(--tap) - 1lh) / 2); }
   .rank-label,
   .data-table td a { display: inline-flex; align-items: center; min-height: var(--tap); }
   /* A wrapped external link keeps its icon inline after the last word (a flex box would push the
@@ -1821,6 +1843,11 @@ a.rank-label:hover { color: var(--accent-strong); text-decoration: underline; }
 .facts dd { margin: 0; color: var(--text); font-weight: var(--fw-semibold); text-align: right; overflow-wrap: anywhere; }
 .facts dd .delta { justify-content: flex-end; }
 .rank-value .delta { justify-content: flex-end; }
+/* Phones: a change in a ranked row stacks on purpose (percentage under the amount, at its left
+   edge), so the name keeps its width. */
+@media (max-width: 720px) {
+  .rank-value .delta-values { display: inline-grid; justify-items: start; }
+}
 
 .plain-list { display: grid; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border); }
 .plain-list > li { border-bottom: 1px solid var(--border); }

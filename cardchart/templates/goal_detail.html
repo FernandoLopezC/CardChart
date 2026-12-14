@@ -23,7 +23,7 @@
       {% if goal.description %}<p class="page-lede goal-lede">{{ goal.description }}</p>{% endif %}
     </div>
     <div class="page-actions goal-actions">
-      {% if missing_count %}<a class="btn btn-primary goal-export" href="{{ url_for('main.export_cardmarket_wants', slug=goal.slug) }}" aria-label="Export Cardmarket Wants List, {{ missing_count }} missing {{ 'card' if missing_count == 1 else 'cards' }}">{{ ui.icon('export') }}<span class="goal-export-text"><span class="goal-export-label">Export Wants List</span><span class="goal-export-meta">{{ missing_count }} missing for Cardmarket</span></span></a>{% endif %}
+      {% if missing_count %}<a class="btn btn-primary goal-export" href="{{ url_for('main.export_cardmarket_wants', slug=goal.slug) }}" aria-label="Export Cardmarket Wants List, {{ missing_count }} missing {{ 'card' if missing_count == 1 else 'cards' }}">{{ ui.icon('export') }}<span class="goal-export-text"><span class="goal-export-label">Export Wants List</span><span class="goal-export-meta">{{ missing_count }} missing<span class="goal-export-meta-long"> for Cardmarket</span></span></span></a>{% endif %}
       {%- if not stale %}{{ ui.refresh_guides_form(request.full_path) }}{% endif %}
     </div>
   </div>
@@ -132,7 +132,7 @@
             for a neutral "Unsaved change" badge. -#}
         <div class="badge-row"><span class="badge-slot" data-status-pill>{{ status_badge(card) }}</span><span class="badge-slot" data-unsaved-badge hidden>{{ ui.badge('Unsaved change', 'neutral', 'edit') }}</span>{{ finish_badge(view.selected_version, true) }}<span class="badge badge-neutral">Pocket {{ card.position }}</span></div>
         {#- The finish badge and this identity line follow the version chosen below (collector.js). -#}
-        <p class="inspector-identity nowrap" data-identity{% if not identity(view.selected_version) %} hidden{% endif %}>{{ identity(view.selected_version) }}</p>
+        {%- set selected = view.selected_version %}<p class="inspector-identity nowrap" data-identity{% if not identity(selected) %} hidden{% endif %}>{% if identity(selected) %}{{ ui.card_identity((selected.set_code or goal.set_code) if selected.collector_number else None, selected.collector_number) }}{% endif %}</p>
         {%- set held = card.printings|selectattr('quantity', 'gt', 0)|list %}
         {%- if held %}
         <p class="inspector-facts-title">Recorded printings</p>
@@ -232,7 +232,7 @@
       <h2 class="binder-missing-title">Missing on this page</h2>
       <ul class="binder-missing-list">
         {%- for item in missing_here %}
-        <li><a href="#card-{{ item.card.id }}" data-open-pocket="inspect-{{ item.card.id }}"><span class="binder-missing-name">{{ ui.keep_hyphens(item.card.name) }}</span><span class="binder-missing-price{% if not item.selected_price.gbp %} is-unavailable{% endif %}">{% if item.selected_price.gbp %}{{ ui.gbp(item.selected_price.gbp) }}{% else %}No guide price{% endif %}</span></a></li>
+        <li><a href="#card-{{ item.card.id }}" data-open-pocket="inspect-{{ item.card.id }}"><span class="binder-missing-name">{{ ui.keep_hyphens(item.card.name) }}</span><span class="binder-missing-price{% if not item.selected_price.gbp %} is-unavailable{% endif %}">{% if item.selected_price.gbp %}{{ ui.gbp(item.selected_price.gbp) }}{% else %}No guide price{% endif %}</span>{{ ui.icon('chevron-right') }}</a></li>
         {%- endfor %}
       </ul>
     </div>

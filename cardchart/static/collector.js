@@ -123,8 +123,21 @@
           if (special) finishBadge.setAttribute('title', special);
           else finishBadge.removeAttribute('title');
         }
+        // The identity line is the shared separator list (span.sep-list > span.sep-item, as
+        // ui.card_identity renders it); the option carries the facts as plain text joined by " · ".
         if (identityLine) {
-          identityLine.textContent = identity || '';
+          identityLine.replaceChildren();
+          if (identity) {
+            const list = document.createElement('span');
+            list.className = 'sep-list';
+            identity.split(' · ').filter(Boolean).forEach(part => {
+              const item = document.createElement('span');
+              item.className = 'sep-item';
+              item.textContent = part;
+              list.append(item);
+            });
+            identityLine.append(list);
+          }
           identityLine.hidden = !identity;
         }
         showDrops(select.value);

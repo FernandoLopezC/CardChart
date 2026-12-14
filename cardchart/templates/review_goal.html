@@ -63,7 +63,7 @@
               <div class="candidate-version">
                 <label class="choice-row choice-row-compact">
                   <input type="checkbox" name="include_version_{{ entry_index }}_{{ version_index }}" value="yes" checked aria-describedby="version_meta_{{ entry_index }}_{{ version_index }}">
-                  <span class="choice-text"><span class="choice-title">Include {{ finish_labels.get(version.finish, version.finish) }} · #{{ version.collector_number }}</span><span class="choice-hint version-meta" id="version_meta_{{ entry_index }}_{{ version_index }}">Shown as “{{ version.label }}”</span></span>
+                  <span class="choice-text">{%- set finish_label = finish_labels.get(version.finish, version.finish) %}<span class="choice-title">{#- The number is shown only when this version's number differs from the card's. -#}{% if version.collector_number and version.collector_number != entry.collector_number %}Include {{ ui.card_identity(None, version.collector_number, [finish_label]) }}{% else %}Include {{ finish_label }}{% endif %}</span><span class="choice-hint version-meta" id="version_meta_{{ entry_index }}_{{ version_index }}">Shown as “{{ version.label }}”</span></span>
                 </label>
                 {% if draft.cardmarket %}
                   <label class="choice-row choice-row-compact">
@@ -84,7 +84,7 @@
               </div>
               <div class="field"><label class="field-label" for="treatment_{{ entry_index }}">Treatment note <span class="field-flag">Optional</span></label>
                 <input id="treatment_{{ entry_index }}" name="treatment_{{ entry_index }}" value="{{ entry.treatment|default('', true) }}" aria-describedby="treatment_{{ entry_index }}-hint">
-                <p class="field-hint" id="treatment_{{ entry_index }}-hint">For example: Book-cover treatment.</p>
+                <p class="field-hint" id="treatment_{{ entry_index }}-hint">For example: Book-cover treatment</p>
               </div>
               {% for version in entry.versions %}
               {% set version_index = loop.index0 %}
