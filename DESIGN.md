@@ -86,7 +86,7 @@ Shared rules in the implementation:
   drops" (filter); "CardChart counts" for inventory quantities in reconciliation.
 - Examples are help text below the field ("For example: …"), never placeholders
   that can be cut off. Placeholders remain only on search boxes (Collection
-  "Search cards", set search "Name or code") and the Scryfall filter textarea.
+  "Search cards", set search "Name or code").
 - Card names hyphenate (`hyphens: auto`, with `overflow-wrap: anywhere` as the
   last resort); other text opts in with `.hyphenate`.
 - Goal cards (Home, Goals), Collection grid tiles (art, name, identity, holding,

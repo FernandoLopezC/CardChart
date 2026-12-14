@@ -121,9 +121,9 @@
               <p class="field-hint" id="collector-hint">For example: 1 to 300.</p>
               <div class="field">
                 <label class="field-label" for="metadata-filters">Scryfall field filters</label>
-                <textarea id="metadata-filters" name="metadata_filters" placeholder="For example: promo_types=sourcematerial"{{ invalid('metadata_filters') }}{{ described('metadata_filters', 'metadata-filters-error', 'metadata-filters-hint') }}>{{ form_values.get('metadata_filters', '') }}</textarea>
+                <textarea id="metadata-filters" name="metadata_filters"{{ invalid('metadata_filters') }}{{ described('metadata_filters', 'metadata-filters-error', 'metadata-filters-hint') }}>{{ form_values.get('metadata_filters', '') }}</textarea>
                 {{ field_error('metadata_filters', 'metadata-filters-error') }}
-                <p class="field-hint" id="metadata-filters-hint">One exact <code>field=value</code> filter per line.</p>
+                <p class="field-hint" id="metadata-filters-hint">One exact <code>field=value</code> filter per line. For example: <code>promo_types=sourcematerial</code>.</p>
               </div>
             </div>
           </details>
