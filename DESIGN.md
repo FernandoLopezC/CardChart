@@ -12,6 +12,25 @@ records the real-app checks; PR readiness is reported on the delivery PR.
 The original design-study status below is historical; it is not an acceptance
 claim for the implementation.
 
+The `delivery/portfolio-ui-redesign` branch rebuilds the shared design system on
+this direction. It also redesigns Home, Performance, Collection, card detail, and
+the import, reconcile and goal-authoring flows. The Goals library and goal detail
+redesign is still in progress. Presentation changes do not change stored data,
+form field names or business rules. Owner acceptance of the redesign is pending.
+
+Shared production owners:
+
+- `cardchart/static/styles.css` owns the font, design tokens and shared classes.
+  Page stylesheets add layout only: `dashboard.css` (Home, Performance),
+  `chart.css` (pages with a value chart), `collection.css` (Collection, card
+  detail) and `workflows.css` (import, reconcile, goal authoring and editing).
+- `cardchart/templates/_ui.html` owns shared macros: icon, badge, delta,
+  progress, empty state, trust line, pagination and the guide refresh form.
+  `_history_chart.html` owns the value chart and `_goal_card.html` one goal card.
+- Jinja filters in `cardchart/__init__.py` format money, signed money and
+  percentages, short dates and trend direction. Unreadable amounts render as
+  "Unavailable", never zero.
+
 On 8 November 2026 the user requested PP Scheduling's design guidance, preferred
 the supplied Collectr phone screenshots to the first CardChart mockup, and made
 mobile a priority. This document adapts that guidance to CardChart. It governs
@@ -60,7 +79,7 @@ The user's collector screenshots take precedence over PP's pale desktop canvas.
 
 | Element | CardChart direction |
 | --- | --- |
-| Typography | Locally hosted Source Sans 3, normal weight as the default. Establish hierarchy through size, spacing and contrast. Use tabular numerals for counts and money. The study includes the font and its SIL licence. |
+| Typography | Locally hosted Source Sans 3, normal weight as the default. Establish hierarchy through size, spacing and contrast. Use tabular numerals for counts and money. Production uses the upright variable font (weights 200–900); its source and SIL licence are in `cardchart/static/fonts/FONT-LICENSE.md`. |
 | Scale | Start around 15–16px body, 14–16px controls and 24px page titles. Make the primary collection value larger. Supporting text stays readable; do not compress metadata to fit more cards. |
 | Surfaces | Black collector canvas, restrained dark surfaces and subtle neutral borders. Let art and content carry the page. Avoid a blue-grey rounded panel around the entire application and boxes around every supporting fact. |
 | Colour | Teal identifies selection and primary actions. Owned, missing, unavailable and stale states also use explicit text or symbols; colour alone is insufficient. Preserve readable contrast. |
@@ -86,6 +105,8 @@ choices belong in the existing base template, stylesheet and workflow components
 - Collection uses a readable two-column card gallery where space allows. Preserve
   full artwork, exact printing/finish, quantity and price. Permit names to wrap.
   At narrow widths or enlarged text, reduce columns instead of clipping content.
+  A list view is the dense alternative; it keeps the same identity, quantity and
+  price. Active search and filters appear as removable chips.
 - On desktop, use the available width for a rail or header, wider grids and a
   side inspector. Do not stretch a phone screen or shrink a desktop screenshot.
 - Keep scope, filters, selected goal and reading position when opening/closing
@@ -129,7 +150,9 @@ The user requested increase/decrease since a card was added. The study interpret
 this as guide-value change since the first valid guide price recorded when added,
 not the purchase price or an inferred acquisition date. Production tracking must
 start when a usable baseline exists; imported older holdings cannot claim history
-that was never recorded. Current storage does not provide this guide-price history.
+that was never recorded. [ADR-0004](docs/decisions/0004-guide-performance.md) later
+added captured guide history and lots; [Performance](docs/components/performance.md)
+owns the implemented contract.
 
 Compare exact printing/finish lots using their remaining quantities. New copies
 need their own baseline; adding quantity must not appear as market appreciation.

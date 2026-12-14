@@ -40,6 +40,15 @@ scripts. `test_performance.py` covers real quantity writers, captured evidence,
 weighted movement, repeat-safe FIFO and SQLite backup/reopen. Chart unit fixtures
 still need real-app browser proof from stored observations.
 
+The December 2026 UI redesign (`delivery/portfolio-ui-redesign`) adds
+`test_workflow_pages.py`: import, reconcile and goal-authoring pages must post
+every field their routes read. `test_collector_routes.py` now also covers the
+Home/Performance route context, Collection filters, sorts, list view and card
+detail. The existing Node.js files add cases for chart ranges and readouts, the
+per-card chart, file-name display, the selected-row count, pending submit
+buttons and authoring preview states. Template filters and macros have no
+separate tests; route tests exercise them through rendered pages.
+
 ```sh
 python -m unittest discover -s tests
 node --test tests/*.test.cjs
@@ -49,7 +58,8 @@ git diff --check
 
 Focused suites use `python -m unittest discover -s tests -p test_goals.py`, replacing
 the pattern with `test_goal_manifests.py`, `test_scryfall_bulk.py`, `test_pricing.py`,
-`test_startup.py` or `test_reconciliation.py` as routed by the component guide. Run
+`test_startup.py`, `test_reconciliation.py`, `test_performance.py`,
+`test_collector_routes.py` or `test_workflow_pages.py` as routed by the component guide. Run
 the full suite for shared models, identity, synchronization or startup changes.
 `compileall` writes ignored
 bytecode; it is a syntax check, not behavioral verification.

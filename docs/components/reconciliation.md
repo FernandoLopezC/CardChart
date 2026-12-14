@@ -24,8 +24,9 @@ for ordinary upsert/import behavior and [goals](goals.md) for goal ownership rul
 | Upload, mapping, review, apply, history, export, local cache refresh | [reconciliation_routes.py](../../cardchart/reconciliation_routes.py); blueprint `reconciliation`, prefix `/reconcile` |
 | CSV validation, identity, preview, duplicate safety, atomic apply | [reconciliation.py](../../cardchart/reconciliation.py): `create_batch`, `map_batch`, `prepare_preview`, `apply_review` |
 | Persisted batch and transaction ledger | [models.py](../../cardchart/models.py): `ReconciliationBatch`, `ReconciliationEntry` |
-| Browser quantity preview | [reconciliation.js](../../cardchart/static/reconciliation.js) |
-| Behavior tests | [test_reconciliation.py](../../tests/test_reconciliation.py), [reconciliation.test.cjs](../../tests/reconciliation.test.cjs) |
+| Browser quantity preview, selected-row count, file-name display | [reconciliation.js](../../cardchart/static/reconciliation.js), also loaded by the import page |
+| Pages and layout | `reconcile.html`, `reconcile_map.html`, `reconcile_review.html`; `workflows.css` (shared with import and goal authoring) |
+| Behavior tests | [test_reconciliation.py](../../tests/test_reconciliation.py), [reconciliation.test.cjs](../../tests/reconciliation.test.cjs), [test_workflow_pages.py](../../tests/test_workflow_pages.py) (each form posts the fields its route reads) |
 
 ## Input and identity contract
 
@@ -87,14 +88,16 @@ pending and are cleared after successful apply; mapped rows, preview, ledger and
 results remain. Mapping persistence excludes the CSRF token.
 
 The reconciliation blueprint checks a session CSRF token on each POST. The app has
-no sign-in or tenant isolation, and this check does not protect other blueprints.
+no sign-in or tenant isolation. Outside this blueprint, only guide refresh and the
+detailed ownership editor call the same check.
 CSV export includes positive-quantity inventory in the established importer column
 format and prefixes spreadsheet formula-leading text values to reduce formula
 execution when opened in spreadsheet software.
 
 ## Verification and open work
 
-Run `python -m unittest discover -s tests -p test_reconciliation.py` and
+Run `python -m unittest discover -s tests -p test_reconciliation.py`,
+`python -m unittest discover -s tests -p test_workflow_pages.py` and
 `node --test tests/reconciliation.test.cjs`; use the full commands in the
 [verification runbook](../runbooks/verification.md) for broader changes. Tests
 cover staging, exact matching, disposal basis, duplicate/repeat handling, snapshot

@@ -3,7 +3,29 @@
 ## Collector UI and cache update: 9 November 2026
 
 Collection retains exact-printing quantities, search, sort, 20-row pages and
-full-inventory totals. Tile inspectors expose guide details; the card-detail page
+full-inventory totals.
+
+**Collection filters, December 2026 (`delivery/portfolio-ui-redesign`):**
+`/inventory` reads these query parameters. An unknown value turns that filter off.
+
+| Parameter | Allowed values (default first) |
+| --- | --- |
+| `q` | free-text search |
+| `sort` | `name-asc`, `name-desc`, `set-asc`, `price-desc`, `price-asc`, `unit-desc`, `unit-asc`, `quantity-desc`, `added-desc` |
+| `view` | `grid`, `list` |
+| `finish` | `all`, `nonfoil`, `foil` (foil also holds etched and other treatments) |
+| `rarity`, `set` | a rarity or set code present in the inventory |
+| `priced` | `no` shows unpriced lines only |
+| `page` | page number |
+
+Links omit default values, and every control keeps the other parameters.
+Collection totals keep full-inventory scope; `matching_total` covers the lines
+that pass the search and filters. Facet counts apply the search and the other
+active filters. Unpriced lines sort after priced lines for both price sorts.
+Card detail adds the recorded guide price history, quantity lots and goal links.
+Read helpers in [performance.py](../../cardchart/performance.py) supply them:
+`card_movement`, `card_lots`, `card_observation_history` and `lot_is_comparable`.
+Page reads never write history. Tile inspectors expose guide details; the card-detail page
 separates current guides from archived scraper records. Scrapers are retired;
 imports no longer generate scraper queries or guessed marketplace URLs. Existing
 columns and saved records are retained. Scryfall downloads, enrichment and exact
@@ -33,12 +55,13 @@ conversion; inventory route helpers own search, sort, pagination and inventory t
 
 | Concern | Authority / callers |
 | --- | --- |
-| Upload and rollback boundary | [routes.upload](../../cardchart/routes.py#L738-L762), [upload.html](../../cardchart/templates/upload.html) |
+| Upload and rollback boundary | [routes.upload](../../cardchart/routes.py#L1236-L1260), [upload.html](../../cardchart/templates/upload.html) |
 | CSV contract, identity, upsert and enrichment | [importer.py](../../cardchart/importer.py#L15-L286); `REQUIRED_HEADERS` is the executable header authority; [README](../../README.md#csv-format) is the user format |
 | Persisted inventory and legacy snapshots | [Card / PriceSnapshot](../../cardchart/models.py#L9-L48); `Card.scryfall_id` is unique |
 | Scryfall download, format, lookup and set catalog | [scryfall_bulk.py](../../cardchart/scryfall_bulk.py#L17-L181); consumers are importer and goal UI/CLI; pricing has its own streaming projection reader |
 | Existing-inventory UUID normalization | [ownership.canonical_inventory_scryfall_id](../../cardchart/ownership.py#L6-L15), consumed by goal reconciliation |
-| Search, sort, pagination, guide total | [inventory / inventory_card_view / sort_inventory_views](../../cardchart/routes.py#L76-L192), [index.html](../../cardchart/templates/index.html) |
+| Search, filters, sort, pagination, guide total | [inventory and its helpers](../../cardchart/routes.py#L357-L646), [index.html](../../cardchart/templates/index.html), `collection.css` |
+| Card detail: history, lots, goal links | [card_detail](../../cardchart/routes.py#L1263-L1308), [card_detail.html](../../cardchart/templates/card_detail.html) |
 | Reviewed dated snapshots and disposals | [Reconciliation guide](reconciliation.md), [reconciliation.py](../../cardchart/reconciliation.py), [reconciliation_routes.py](../../cardchart/reconciliation_routes.py); uses a separate ledger and exact-printing review |
 
 ## Flow and invariants
@@ -79,8 +102,11 @@ code/tests; the live upstream contract was not reverified in this pass.
 
 ## Verification, limits and updates
 
-Run `python -m unittest discover -s tests -p test_scryfall_bulk.py` and
-`python -m unittest discover -s tests -p test_goals.py`.
+Run `python -m unittest discover -s tests -p test_scryfall_bulk.py`,
+`python -m unittest discover -s tests -p test_goals.py` and
+`python -m unittest discover -s tests -p test_collector_routes.py`. The last
+covers each Collection filter with search, facet counts, the new sorts, list view
+and pagination parameters, and card detail history, lots and goal links.
 [Bulk tests](../../tests/test_scryfall_bulk.py) cover actual gzip/array parsing,
 set catalog and the mocked download interface. [Goal tests](../../tests/test_goals.py)
 cover import matching, wrong-printing/finish rejection, enrichment failure warnings,

@@ -19,3 +19,39 @@ Completed implementation is reflected in the product documentation and code rath
 - **Upstream dependencies:** Product/operations owner and access to safely anonymized source exports.
 - **Downstream effects:** May change mapping suggestions, user instructions and data-retention behavior; update reconciliation docs and tests with any adopted formats or policy.
 - **Risks or constraints:** Do not claim vendor-specific format compatibility from generic column mapping. XLSX/PDF, direct account sync, mixed lots, refund/reversal handling, and cross-file snapshot staleness detection are not implemented.
+
+## Add CSRF protection to the remaining POST forms
+
+- **Status:** Pre-existing gap, confirmed in source on the `delivery/portfolio-ui-redesign` branch (HEAD `f5d422f`); not introduced by the redesign.
+- **Evidence:** [reconciliation_routes.protect_form](../cardchart/reconciliation_routes.py#L34-L40) checks a session token for the `reconciliation` blueprint. In [routes.py](../cardchart/routes.py), only `POST /guides/refresh` and `POST /goals/<slug>/cards/<id>` call it. These POST routes do not: `/upload`, `/goals/new`, `/goals/new/refresh-bulk`, `/goals/new/<draft_id>/review`, `/goals/new/<draft_id>/discard` and `/goals/<slug>/cards/<id>/quick-update`. Their templates (`upload.html`, `new_goal.html`, `review_goal.html`, the goal detail quick-save form) send no `csrf_token` field.
+- **Required work:** Call `protect_form()` in each listed route and add the hidden `csrf_token` input to each form. Add Flask test-client cases that a POST without the token returns 400 and a POST with it still works; extend `test_workflow_pages.py` field checks.
+- **Upstream dependencies:** None. Decide with the owner whether to move the check to one app-wide hook instead of per-route calls.
+- **Downstream effects:** Existing tests that post these forms must send the token. Check that client scripts that submit these forms keep the hidden field.
+- **Risks or constraints:** The app has no sign-in; this protects a local browser session only. Do not claim general web security.
+
+## Price alerts with thresholds
+
+- **Status:** Parked proposal; needs the owner's decision.
+- **Evidence:** Goal price-drop flags ([ADR-0005](decisions/0005-goal-price-drops.md)) compare with the previous refresh only. No stored per-card threshold exists.
+- **Required work:** Agree the rule with the owner (which cards, GBP or percentage threshold, how an alert shows). Then design one additive table for thresholds and record a decision. Do not write migration code without an explicit request.
+- **Upstream dependencies:** Owner decision; the existing guide refresh supplies the comparison data. No background scheduler exists.
+- **Downstream effects:** Card detail, Goals and Home would show alert state; pricing and performance guides need updates.
+- **Risks or constraints:** Keep "≈" estimate labels and unknown-is-not-zero rules. Alerts must not imply live market prices.
+
+## Custom folders or tags for collection lines
+
+- **Status:** Parked proposal; needs the owner's decision.
+- **Evidence:** Collection filters cover finish, rarity, set and unpriced lines only ([inventory guide](components/inventory.md)). Goals are curated manifests, not user folders ([ADR-0001](decisions/0001-reviewed-membership.md)).
+- **Required work:** Confirm with the owner how tags differ from goals and binders. Then design one additive table linking tags to inventory lines, add a `tag` filter to `/inventory`, and record a decision. No migration code without an explicit request.
+- **Upstream dependencies:** Owner decision.
+- **Downstream effects:** Collection filter chips, facets and query parameters; CSV import and reconciliation must leave tags untouched.
+- **Risks or constraints:** Tags must not change collection totals or goal ownership.
+
+## Optional reconciliation page improvements
+
+- **Status:** Optional; the redesign changed presentation only.
+- **Evidence:** [reconciliation_routes.py](../cardchart/reconciliation_routes.py) passes no source list to the mapping and review templates, reports validation failures as one flashed message, and `reconcile_review.html` shows a thumbnail only when a row resolves to a new printing (`row.metadata`, set in [reconciliation.py](../cardchart/reconciliation.py#L237)).
+- **Required work:** Pass the source list to `reconcile_map.html` and `reconcile_review.html`; return per-field validation errors to the form; show thumbnails for matched rows. Cover each in `test_workflow_pages.py` and `test_reconciliation.py`.
+- **Upstream dependencies:** None.
+- **Downstream effects:** Reconciliation guide and `workflows.css`.
+- **Risks or constraints:** Keep field names, CSRF checks and the review-before-apply rule unchanged.
