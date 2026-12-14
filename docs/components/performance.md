@@ -24,7 +24,10 @@ Overview and Performance share the observed-portfolio chart. It includes quantit
 and coverage changes, with an inspected date/value/coverage readout. Hover/tap and
 arrows/Home/End inspect snapshots; no range slider exists. Client-side range
 buttons (1M, 3M, 6M, All) filter the plotted snapshots; a range needs at least two
-snapshots to be selectable. A snapshot table repeats the plotted values. No observations and one
+snapshots to be selectable. The y axis uses rounded steps; intermediate date
+ticks fill the plot width. The snapshot table follows the selected range and shows
+the latest 10 rows; `button[data-snapshot-toggle]` ("Show all N snapshots")
+expands it in place. Without scripts every row shows. No observations and one
 observation have explicit states; unavailable observations break the line. Remaining
 holdings movement uses fixed lot baselines and a combined-baseline percentage.
 The mover filter does not alter headline scope or the historical chart.
@@ -39,6 +42,11 @@ The mover filter does not alter headline scope or the historical chart.
 last snapshot), `top_holdings`, `breakdown` (priced value by set, rarity and
 finish; shares are of the priced total), `goals`, `goal_views`, `rate_info` and
 `guide_metadata`. Goal values never add to the collection value.
+
+Performance leads with one stat row: collection guide value, period change with
+its start date, and since-added change (links to `#since-title`). The trust line,
+chart, movers with an "N unchanged" count and a two-column "Where the value is"
+follow.
 
 `/performance` accepts `movers=all|gainers|fallers` (default `all`) and
 `show=all`. Without `show=all` the page lists the first 10 movers and links to

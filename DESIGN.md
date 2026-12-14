@@ -43,6 +43,23 @@ Shared production owners:
   percentages, short dates and trend direction. Unreadable amounts render as
   "Unavailable", never zero.
 
+Shared rules in the implementation:
+
+- Finish is always a neutral badge, with one term per finish everywhere.
+- Teal marks selection, primary actions and gains. Price drops on missing goal
+  cards are neutral with a trend-down icon.
+- A GBP guide value with its source price reads `≈ £12.30 (€14.28)`. Where the source price has its own line, it reads "€14.28 Scryfall source price".
+- Chips sit in one wrapping `.chip-row`; the "All" chip has no count.
+- Stale guides show one banner, `ui.stale_banner(updated_at, return_to=None)`
+  (`.stale-banner`), above the value block, with the exact guide date and the
+  refresh form.
+- Narrow pages (`.page-narrow`) are left-aligned; a child opts out with
+  `.page-wide`.
+- Validation errors show at the field (`.field-error`, `aria-invalid`), with a
+  summary at the top of the form where a form has several fields.
+- Sticky action bars (`.action-bar`) are opaque.
+- The phone shell with bottom navigation applies below 900px.
+
 On 8 November 2026 the user requested PP Scheduling's design guidance, preferred
 the supplied Collectr phone screenshots to the first CardChart mockup, and made
 mobile a priority. This document adapts that guidance to CardChart. It governs
@@ -94,7 +111,7 @@ The user's collector screenshots take precedence over PP's pale desktop canvas.
 | Typography | Locally hosted Source Sans 3, normal weight as the default. Establish hierarchy through size, spacing and contrast. Use tabular numerals for counts and money. Production uses the upright variable font (weights 200–900); its source and SIL licence are in `cardchart/static/fonts/FONT-LICENSE.md`. |
 | Scale | Start around 15–16px body, 14–16px controls and 24px page titles. Make the primary collection value larger. Supporting text stays readable; do not compress metadata to fit more cards. |
 | Surfaces | Black collector canvas, restrained dark surfaces and subtle neutral borders. Let art and content carry the page. Avoid a blue-grey rounded panel around the entire application and boxes around every supporting fact. |
-| Colour | Teal identifies selection and primary actions. Owned, missing, unavailable and stale states also use explicit text or symbols; colour alone is insufficient. Preserve readable contrast. |
+| Colour | Teal identifies selection, primary actions and gains. Owned, missing, unavailable and stale states also use explicit text or symbols; colour alone is insufficient. Preserve readable contrast. |
 | Chart identity | Keep an interactive value-over-time line chart. Use a warm unfilled line, restrained vertical ticks, a teal square cursor, visible date/value axes and snapshot inspection. Signed teal/coral movement bars support the timeline. Period change and since-added change have different baselines; label both. |
 | Geometry | Consistent spacing and aligned edges. Controls use restrained corners, card art preserves its aspect ratio, and the grid leaves room for names and printing identity. |
 | Controls | Reuse one owner for buttons, search, filters, navigation and inspectors. Use native form controls until a custom control has a demonstrated need and equivalent keyboard/validation behaviour. |

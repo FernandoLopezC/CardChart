@@ -180,7 +180,7 @@ class GoalPageTests(unittest.TestCase):
         save = dialog.select_one(f'.inspector-foot button[type=submit][form="quick-{ids[2]}"]')
         self.assertEqual(save.get_text(strip=True), "Save ownership")
         note = dialog.select_one(".inspector-foot .inspector-note").get_text(" ", strip=True)
-        self.assertIn("Saving as Missing removes this card from your owned count", note)
+        self.assertIn("Saving as Missing deletes everything this goal has recorded for this card", note)
         self.assertIn("Your collection is not changed.", note)
         self.assertEqual(len(dialog.select("[data-market-link]")), 1)
         self.assertEqual(len([a for a in dialog.select("a") if "Cardmarket" in a.get_text()]), 1)

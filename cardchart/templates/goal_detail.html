@@ -173,7 +173,7 @@
   </div>
   <div class="inspector-foot">
     {#- collector.js hides this until the status or version changes, then shows the line for the chosen status. -#}
-    <div class="inspector-note" data-consequence>{{ ui.icon('info') }}<p><span data-consequence-for="missing">Saving as Missing removes this card from your owned count for this goal.</span> <span data-consequence-for="owned">Saving as Owned counts the selected version for this goal and sets other versions to zero.</span> Your collection is not changed.</p></div>
+    <div class="inspector-note" data-consequence>{{ ui.icon('info') }}<p><span data-consequence-for="missing">Saving as Missing deletes everything this goal has recorded for this card, including quantities, notes and dates.</span> <span data-consequence-for="owned">Saving as Owned counts the selected version for this goal and sets other versions to zero.</span> Your collection is not changed.</p></div>
     <button class="btn btn-primary btn-block" type="submit" form="quick-{{ card.id }}" data-pending-label="Saving…">{{ ui.icon('check') }}<span class="btn-label">Save ownership</span></button>
   </div>
 </dialog>

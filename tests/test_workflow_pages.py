@@ -392,7 +392,7 @@ class WorkflowPageTests(unittest.TestCase):
         self.assertEqual(names, {"csrf_token", "printing_id", "status", "version", "card_id", "quantity", "acquired_at", "notes"})
         self.assertIn('type="radio" name="version"', html)
         # The edit page and the goal inspector share one Save label and one consequence message.
-        self.assertIn("Saving as Missing removes this card from your owned count for this goal.", html)
+        self.assertIn("Saving as Missing deletes everything this goal has recorded for this card, including quantities, notes and dates.", html)
         self.assertIn("Save ownership", html)
         self.assertNotIn(" ? ", html)
 

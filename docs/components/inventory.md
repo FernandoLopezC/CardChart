@@ -21,6 +21,9 @@ full-inventory totals.
 Links omit default values, and every control keeps the other parameters.
 The sort and set selects submit on change (`data-auto-submit`); a `<noscript>`
 Apply button submits without scripts. The filter panel starts closed on phones.
+The results line appears only when a search or filter is active or on page 2+.
+Card detail holdings columns are Added, Copies held, Guide value when added,
+Guide value now and Change.
 Collection totals keep full-inventory scope; `matching_total` covers the lines
 that pass the search and filters. Facet counts apply the search and the other
 active filters. Unpriced lines sort after priced lines for both price sorts.
@@ -57,20 +60,22 @@ conversion; inventory route helpers own search, sort, pagination and inventory t
 
 | Concern | Authority / callers |
 | --- | --- |
-| Upload and rollback boundary | [routes.upload](../../cardchart/routes.py#L1244-L1269), [upload.html](../../cardchart/templates/upload.html) |
+| Upload and rollback boundary | [routes.upload](../../cardchart/routes.py#L1289-L1315), [upload.html](../../cardchart/templates/upload.html) |
 | CSV contract, identity, upsert and enrichment | [importer.py](../../cardchart/importer.py#L14-L276); `REQUIRED_HEADERS` is the executable header authority; [README](../../README.md#csv-format) is the user format |
 | Persisted inventory and legacy snapshots | [Card / PriceSnapshot](../../cardchart/models.py#L9-L48); `Card.scryfall_id` is unique |
 | Scryfall download, format, lookup and set catalog | [scryfall_bulk.py](../../cardchart/scryfall_bulk.py#L17-L181); consumers are importer and goal UI/CLI; pricing has its own streaming projection reader |
 | Existing-inventory UUID normalization | [ownership.canonical_inventory_scryfall_id](../../cardchart/ownership.py#L6-L15), consumed by goal reconciliation |
-| Search, filters, sort, pagination, guide total | [inventory and its helpers](../../cardchart/routes.py#L358-L647), [index.html](../../cardchart/templates/index.html), `collection.css` |
-| Card detail: history, lots, goal links | [card_detail](../../cardchart/routes.py#L1272-L1317), [card_detail.html](../../cardchart/templates/card_detail.html) |
+| Search, filters, sort, pagination, guide total | [inventory and its helpers](../../cardchart/routes.py#L358-L655), [index.html](../../cardchart/templates/index.html), `collection.css` |
+| Card detail: history, lots, goal links | [card_detail](../../cardchart/routes.py#L1318-L1363), [card_detail.html](../../cardchart/templates/card_detail.html) |
 | Reviewed dated snapshots and disposals | [Reconciliation guide](reconciliation.md), [reconciliation.py](../../cardchart/reconciliation.py), [reconciliation_routes.py](../../cardchart/reconciliation_routes.py); uses a separate ledger and exact-printing review |
 
 ## Flow and invariants
 
 `import_cards` decodes UTF-8 with BOM support, requires headers, materializes rows,
 loads the bulk lookup, upserts each row, links matching goal printings, then commits.
-The upload route rolls back on exceptions. Quantities are replaced by imported
+The upload route rolls back on exceptions and shows the error at the file field
+(`upload_error`, with `required_headers` from `REQUIRED_HEADERS`) instead of a
+flash; a missing file is also shown there. Quantities are replaced by imported
 values, not incremented. Metadata failure can still import CSV details with warnings;
 goal matching requires a canonical ID returned by enrichment.
 

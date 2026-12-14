@@ -45,7 +45,7 @@
   </div>
   <div class="field"><label class="field-label" for="notes">Notes <span class="field-flag">Optional</span></label><textarea id="notes" name="notes">{{ printing.notes if printing and printing.notes else '' }}</textarea></div>
   <div class="save-bar">
-    <p class="notice notice-info save-consequence" id="save-consequence">{{ ui.icon('info') }}<span class="notice-body">Saving as Missing removes this card from your owned count for this goal. Your collection is not changed.</span></p>
+    <p class="notice notice-info save-consequence" id="save-consequence">{{ ui.icon('info') }}<span class="notice-body">Saving as Missing deletes everything this goal has recorded for this card, including quantities, notes and dates. Your collection is not changed.</span></p>
     <div class="form-actions">
       <a class="btn btn-quiet" href="{{ url_for('main.goal_detail', slug=goal.slug) }}">Cancel</a>
       <button class="btn btn-primary" type="submit" data-pending-label="Saving…" aria-describedby="save-consequence">{{ ui.icon('check') }}<span class="btn-label">Save ownership</span></button>

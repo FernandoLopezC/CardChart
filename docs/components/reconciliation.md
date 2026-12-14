@@ -24,7 +24,7 @@ for ordinary upsert/import behavior and [goals](goals.md) for goal ownership rul
 | Upload, mapping, review, apply, history, export, local cache refresh | [reconciliation_routes.py](../../cardchart/reconciliation_routes.py); blueprint `reconciliation`, prefix `/reconcile` |
 | CSV validation, identity, preview, duplicate safety, atomic apply | [reconciliation.py](../../cardchart/reconciliation.py): `create_batch`, `map_batch`, `prepare_preview`, `apply_review` |
 | Persisted batch and transaction ledger | [models.py](../../cardchart/models.py): `ReconciliationBatch`, `ReconciliationEntry` |
-| Browser quantity preview, selected-row count, file-name display, full printing label under a select only when the select cuts it off | [reconciliation.js](../../cardchart/static/reconciliation.js), also loaded by the import page |
+| Browser quantity preview, selected-row count, Apply gating, file-name display, full printing label as the select's tooltip | [reconciliation.js](../../cardchart/static/reconciliation.js), also loaded by the import page |
 | Pages and layout | `reconcile.html`, `reconcile_map.html`, `reconcile_review.html`; `workflows.css` (shared with import and goal authoring) |
 | Behavior tests | [test_reconciliation.py](../../tests/test_reconciliation.py), [reconciliation.test.cjs](../../tests/reconciliation.test.cjs), [test_workflow_pages.py](../../tests/test_workflow_pages.py) (each form posts the fields its route reads) |
 
@@ -86,6 +86,15 @@ linked quantities are synchronized. Two new modeled tables are created on startu
 existing table columns are not altered. Raw CSV rows remain in the batch while it is
 pending and are cleared after successful apply; mapped rows, preview, ledger and
 results remain. Mapping persistence excludes the CSRF token.
+
+Upload and column-mapping errors render on the page at the field they concern,
+with a summary at the top (`error` context from `form_error()` with
+`UPLOAD_ERROR_FIELDS` / `MAPPING_ERROR_FIELDS` in
+[reconciliation_routes.py](../../cardchart/reconciliation_routes.py)); the form
+keeps the submitted values. Review errors and a printing-match update still flash.
+A successful apply does not flash; the applied page confirms it. The script keeps
+**Apply selected rows** disabled until the confirmation box is ticked and a row is
+selected. Without scripts it stays enabled; the server check is unchanged.
 
 The reconciliation blueprint checks a session CSRF token on each POST. The app has
 no sign-in or tenant isolation. Outside this blueprint, only guide refresh and the
