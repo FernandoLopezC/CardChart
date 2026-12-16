@@ -39,11 +39,18 @@ from .goal_definitions import (
     goal_entry_versions,
     parse_goal_manifest,
 )
-from .importer import import_cards
+from .importer import REQUIRED_HEADERS, import_cards
 from .goal_prices import record_goal_prices, goal_price_drops
 from .models import Card, CollectionGoal, GoalCard, GoalCardPrinting, PriceSnapshot, db
 from .ownership import canonical_inventory_scryfall_id
-from .performance import observation_history, performance_summary, record_observation
+from .performance import (
+    card_lots,
+    card_movement,
+    card_observation_history,
+    observation_history,
+    performance_summary,
+    record_observation,
+)
 from .pricing import (
     cheapest_price_for_versions,
     load_eur_to_gbp_rate,
@@ -62,12 +69,20 @@ INVENTORY_PAGE_SIZE = 20
 INVENTORY_SORT_OPTIONS = (
     ("name-asc", "Name: A to Z"),
     ("name-desc", "Name: Z to A"),
-    ("set-asc", "Set and collector number"),
+    ("set-asc", "Set and number"),
+    ("price-desc", "Line value: high to low"),
+    ("price-asc", "Line value: low to high"),
+    ("unit-desc", "Price each: high to low"),
+    ("unit-asc", "Price each: low to high"),
     ("quantity-desc", "Quantity: high to low"),
-    ("price-asc", "Value: low to high"),
-    ("price-desc", "Value: high to low"),
+    ("added-desc", "Recently added"),
 )
 INVENTORY_SORTS = {value for value, _label in INVENTORY_SORT_OPTIONS}
+INVENTORY_VIEWS = ("grid", "list")
+INVENTORY_FINISHES = ("all", "nonfoil", "foil")
+RARITY_ORDER = ("mythic", "rare", "uncommon", "common", "special", "bonus")
+INVENTORY_DEFAULTS = {"sort": "name-asc", "view": "grid", "finish": "all"}
+PRICE_SOURCE_LABELS = {"cardmarket_uk": "Cardmarket UK", "ebay_uk": "eBay UK", "cardmarket": "Cardmarket", "ebay": "eBay"}
 
 
 @bp.route("/")
@@ -75,28 +90,65 @@ def index():
     return render_template("overview.html", **dashboard_context())
 
 
+MOVER_FILTERS = ("all", "gainers", "fallers")
+MOVER_PREVIEW_SIZE = 10
+TOP_HOLDINGS_SIZE = 5
+BREAKDOWN_SET_LIMIT = 8
+
+
 @bp.route("/performance")
 def performance():
     selected_movers = request.args.get("movers", "all")
-    if selected_movers not in {"all", "gainers", "fallers"}:
+    if selected_movers not in MOVER_FILTERS:
         selected_movers = "all"
+    show_all = request.args.get("show") == "all"
     context = dashboard_context()
     movements = context["performance"]["movers"]
-    largest = max((abs(Decimal(mover["change_gbp"])) for mover in movements), default=Decimal("0"))
-    for mover in movements:
-        amount = Decimal(mover["change_gbp"])
-        mover["bar_percent"] = f"{abs(amount) * 100 / largest:.2f}" if largest else "0"
-        mover["direction"] = "negative" if amount < 0 else "positive"
+    mover_counts = {
+        "all": len(movements),
+        "gainers": sum(1 for mover in movements if Decimal(mover["change_gbp"]) > 0),
+        "fallers": sum(1 for mover in movements if Decimal(mover["change_gbp"]) < 0),
+    }
     if selected_movers != "all":
-        context["performance"]["movers"] = [
-            mover for mover in context["performance"]["movers"]
+        movements = [
+            mover for mover in movements
             if (
                 Decimal(mover["change_gbp"]) > 0
                 if selected_movers == "gainers"
                 else Decimal(mover["change_gbp"]) < 0
             )
         ]
-    return render_template("performance.html", selected_movers=selected_movers, **context)
+    context["performance"]["movers"] = movements
+    mover_rows = movements if show_all else movements[:MOVER_PREVIEW_SIZE]
+    scale_mover_bars(mover_rows)
+    return render_template(
+        "performance.html",
+        selected_movers=selected_movers,
+        show_all=show_all,
+        mover_rows=mover_rows,
+        mover_counts=mover_counts,
+        mover_preview_size=MOVER_PREVIEW_SIZE,
+        **context,
+    )
+
+
+def scale_mover_bars(movers):
+    """Square-root bar lengths, scaled to the rows shown, so one outlier keeps small movers visible."""
+    largest = max((abs(Decimal(mover["change_gbp"])) for mover in movers), default=Decimal("0"))
+    root = largest.sqrt() if largest else Decimal("0")
+    for mover in movers:
+        amount = Decimal(mover["change_gbp"])
+        mover["bar_percent"] = f"{abs(amount).sqrt() * 100 / root:.2f}" if root else "0"
+        mover["direction"] = "negative" if amount < 0 else "positive"
+
+
+def printing_identity(card):
+    """"LTR · #246 · Foil": the exact printing and finish of an inventory line."""
+    parts = [card.set_code.upper()]
+    if card.collector_number:
+        parts.append(f"#{card.collector_number}")
+    parts.append(card.finish_display or card.finish)
+    return " · ".join(parts)
 
 
 def dashboard_context():
@@ -111,14 +163,161 @@ def dashboard_context():
     priced = [view for view in views if view["line_gbp"] is not None]
     total = sum((Decimal(view["line_gbp"]) for view in priced), Decimal("0"))
     quantity = sum(card.quantity for card in cards)
+    performance = performance_summary(price_index, rate_info)
+    performance["movers"] = sort_movers(performance["movers"])
+    history = observation_history()
+    goals = CollectionGoal.query.order_by(CollectionGoal.name).all()
     return {
         "portfolio": {"gbp": f"{total:.2f}" if priced or not cards else None, "priced_count": len(priced), "inventory_count": len(cards), "quantity": quantity},
-        "performance": performance_summary(price_index, rate_info),
-        "history": observation_history(),
-        "goals": CollectionGoal.query.order_by(CollectionGoal.name).all(),
+        "performance": performance,
+        "mover_preview": mover_preview(performance["movers"]),
+        "history": history,
+        "history_rows": history_rows(history),
+        "period": period_change(history),
+        "goals": goals,
+        "goal_views": goal_views(goals),
+        "top_holdings": top_holdings(priced),
+        "breakdown": value_breakdown(priced),
         "rate_info": rate_info,
         "guide_metadata": guide_metadata(),
     }
+
+
+def sort_movers(movers):
+    """Largest absolute guide change first; ties by name, then printing."""
+    for mover in movers:
+        mover["identity"] = printing_identity(mover["card"])
+    return sorted(
+        movers,
+        key=lambda mover: (
+            -abs(Decimal(mover["change_gbp"])),
+            mover["card"].name.casefold(),
+            mover["identity"],
+        ),
+    )
+
+
+def mover_preview(movers, size=3):
+    gainers = [mover for mover in movers if Decimal(mover["change_gbp"]) > 0]
+    fallers = [mover for mover in movers if Decimal(mover["change_gbp"]) < 0]
+    return {
+        "gainers": sorted(gainers, key=lambda mover: -Decimal(mover["change_gbp"]))[:size],
+        "fallers": sorted(fallers, key=lambda mover: Decimal(mover["change_gbp"]))[:size],
+    }
+
+
+def top_holdings(priced_views, size=TOP_HOLDINGS_SIZE):
+    """The most valuable priced inventory lines; unpriced lines never rank."""
+    ranked = sorted(
+        priced_views,
+        key=lambda view: (-Decimal(view["line_gbp"]), view["card"].name.casefold()),
+    )
+    return ranked[:size]
+
+
+def value_breakdown(priced_views):
+    """Priced line value grouped by set, rarity and finish. Shares are of the priced total."""
+    total = sum((Decimal(view["line_gbp"]) for view in priced_views), Decimal("0"))
+
+    def group(label_for):
+        buckets = {}
+        for view in priced_views:
+            label = label_for(view["card"])
+            bucket = buckets.setdefault(label, {"label": label, "total": Decimal("0"), "line_count": 0})
+            bucket["total"] += Decimal(view["line_gbp"])
+            bucket["line_count"] += 1
+        return sorted(buckets.values(), key=lambda bucket: (-bucket["total"], bucket["label"].casefold()))
+
+    def present(buckets):
+        return [
+            {
+                "label": bucket["label"],
+                "gbp": f"{bucket['total']:.2f}",
+                "share": f"{bucket['total'] * 100 / total:.1f}" if total else "0.0",
+                "line_count": bucket["line_count"],
+                **({"group_count": bucket["group_count"]} if "group_count" in bucket else {}),
+            }
+            for bucket in buckets
+        ]
+
+    sets = group(lambda card: card.set_name or card.set_code.upper())
+    if len(sets) > BREAKDOWN_SET_LIMIT + 1:
+        rest = sets[BREAKDOWN_SET_LIMIT:]
+        sets = sets[:BREAKDOWN_SET_LIMIT] + [{
+            "label": "Other sets",
+            "total": sum((bucket["total"] for bucket in rest), Decimal("0")),
+            "line_count": sum(bucket["line_count"] for bucket in rest),
+            "group_count": len(rest),
+        }]
+    return {
+        "total_gbp": f"{total:.2f}",
+        "line_count": len(priced_views),
+        "set": present(sets),
+        "rarity": present(group(lambda card: (card.rarity or "Unknown").capitalize())),
+        "finish": present(group(lambda card: card.finish_display or card.finish)),
+    }
+
+
+def history_rows(history):
+    """Snapshots newest first, each with its recorded change from the previous snapshot."""
+    rows = []
+    previous = None
+    for point in history:
+        change = None
+        if previous is not None and previous["gbp"] is not None and point["gbp"] is not None:
+            change = f"{Decimal(point['gbp']) - Decimal(previous['gbp']):.2f}"
+        rows.append({**point, "change_gbp": change})
+        previous = point
+    return list(reversed(rows))
+
+
+def period_change(history):
+    """Recorded change from the first to the last snapshot (the chart's All range)."""
+    if len(history) < 2:
+        return None
+    first, last = history[0], history[-1]
+    if first["gbp"] is None or last["gbp"] is None:
+        return {"since": first["observed_at"], "change_gbp": None, "percent": None}
+    start, end = Decimal(first["gbp"]), Decimal(last["gbp"])
+    change = end - start
+    return {
+        "since": first["observed_at"],
+        "change_gbp": f"{change:.2f}",
+        "percent": f"{change * 100 / start:.2f}" if start else None,
+    }
+
+
+def goal_views(goals):
+    """Per-goal progress, owned and missing guide summaries and price-drop counts.
+
+    Reuses the goal page's own summary and drop services. Goal values are never
+    added to the collection value: one inventory line can satisfy several goals.
+    """
+    price_index = {}
+    rate_info = None
+    if current_app.config["MARKET_PRICING_ENABLED"] and goals:
+        price_index = load_goal_price_index()
+        if price_index:
+            rate_info = load_eur_to_gbp_rate()
+    views = []
+    for goal in goals:
+        summary = goal_price_summary(goal.cards, price_index, rate_info)
+        drops = goal_price_drops(goal, price_index, rate_info)
+        owned_count = summary["owned"]["card_count"]
+        total_count = owned_count + summary["missing"]["card_count"]
+        views.append({
+            "goal": goal,
+            "owned_count": owned_count,
+            "total_count": total_count,
+            "remaining": total_count - owned_count,
+            "percentage": round(owned_count * 100 / total_count) if total_count else 0,
+            "state": goal.state,
+            "owned": summary["owned"],
+            "missing": summary["missing"],
+            "drop_status": drops["status"],
+            "drop_count": len(drops["cards"]) if drops["status"] == "ready" else None,
+        })
+    return views
 
 
 @bp.route("/guides/refresh", methods=["POST"])
@@ -135,7 +334,7 @@ def refresh_guides():
         current_app.extensions.pop("cardchart_eur_gbp_rate", None)
         rates = load_eur_to_gbp_rate()
     except (requests.RequestException, KeyError, OSError, ValueError) as exc:
-        flash(f"Guide refresh failed. The last valid cache was retained: {exc}", "error")
+        flash(f"Guide refresh failed: {exc}. The last good guide prices are still in use.", "error")
         return redirect(destination)
 
     try:
@@ -145,13 +344,15 @@ def refresh_guides():
     except Exception:
         db.session.rollback()
         current_app.logger.exception("Guide data refreshed but observation recording failed.")
-        flash("Guide data refreshed, but price history could not be saved. Retry Refresh guides.", "error")
+        flash("Guide prices refreshed, but price history could not be saved. Select Refresh guides again.", "error")
         return redirect(destination)
     if rates is None:
-        flash("Guide data refreshed, but the current ECB exchange rate is unavailable. GBP values are unavailable.", "warning")
+        flash("Guide prices refreshed, but the ECB exchange rate is unavailable, so GBP values cannot be shown.", "warning")
     else:
-        outcome = "unchanged upstream" if previous == load_bulk_metadata() else "updated"
-        flash(f"Scryfall guide data {outcome}. ECB rate dated {rates['rate_date']}. Collection observation saved.", "success")
+        outcome = "Guide prices checked: Scryfall has no newer prices." if previous == load_bulk_metadata() else "Guide prices updated from Scryfall."
+        # Non-breaking spaces keep the date on one line in the toast.
+        rate_date = current_app.jinja_env.filters["shortdate"](rates["rate_date"]).replace(" ", "\u00a0")
+        flash(f"{outcome} ECB exchange rate from {rate_date}. Today's collection value is recorded on the chart.", "success")
     return redirect(destination)
 
 
@@ -170,17 +371,17 @@ def inventory():
         )
         if price_index:
             rate_info = load_eur_to_gbp_rate()
+    selected_view = request.args.get("view", "grid")
+    if selected_view not in INVENTORY_VIEWS:
+        selected_view = "grid"
     all_card_views = [
         inventory_card_view(card, price_index, rate_info) for card in cards
     ]
-    priced_views = [
-        view for view in all_card_views if view["line_gbp"] is not None
-    ]
-    inventory_total = sum(
-        (Decimal(view["line_gbp"]) for view in priced_views), Decimal("0")
-    )
+    # Whole-collection totals keep their scope under every search, filter and page.
+    collection = inventory_totals(all_card_views)
+    filters = inventory_filters(request.args, cards)
     matching_views = [
-        view for view in all_card_views if inventory_view_matches(view, search_query)
+        view for view in all_card_views if inventory_view_passes(view, search_query, filters)
     ]
     matching_views = sort_inventory_views(matching_views, selected_sort)
     total_results = len(matching_views)
@@ -189,21 +390,188 @@ def inventory():
     page = min(page, total_pages)
     page_start = (page - 1) * INVENTORY_PAGE_SIZE
     card_views = matching_views[page_start:page_start + INVENTORY_PAGE_SIZE]
+    for view in card_views:
+        view["movement"] = card_movement(view["card"], view["price"]["gbp"]) if view["card"].quantity > 0 else None
+
+    query_params = inventory_query_params(search_query, selected_sort, selected_view, filters)
+
+    def collection_url(**changes):
+        """The Collection URL with the current parameters, changed as given; defaults are left out."""
+        return url_for("main.inventory", **inventory_query_params(
+            changes.get("q", search_query),
+            changes.get("sort", selected_sort),
+            changes.get("view", selected_view),
+            {**filters, **{key: value for key, value in changes.items() if key in filters}},
+        ))
+
     return render_template(
         "index.html",
         card_views=card_views,
-        inventory_total=f"{inventory_total:.2f}" if priced_views or not cards else None,
-        priced_count=len(priced_views),
-        inventory_count=len(cards),
+        inventory_total=collection["gbp"],
+        priced_count=collection["priced_count"],
+        inventory_count=collection["line_count"],
+        inventory_quantity=collection["quantity"],
+        matching_total=inventory_totals(matching_views),
         total_results=total_results,
         search_query=search_query,
         selected_sort=selected_sort,
         sort_options=INVENTORY_SORT_OPTIONS,
+        selected_view=selected_view,
+        filters=filters,
+        facets=inventory_facets(all_card_views, cards, search_query, filters),
+        active_filters=active_inventory_filters(search_query, filters, cards, collection_url),
+        filter_count=sum(1 for key in ("finish", "rarity", "set", "priced") if filters[key] not in ("", "all")),
+        clear_url=collection_url(q="", finish="all", rarity="", set="", priced=""),
+        collection_url=collection_url,
+        query_params=query_params,
         page=page,
         total_pages=total_pages,
         rate_info=rate_info,
         guide_metadata=guide_metadata(),
     )
+
+
+def inventory_totals(views):
+    """Line count, card count and priced guide total of the given inventory views. Unknown is never zero."""
+    priced = [view for view in views if view["line_gbp"] is not None]
+    total = sum((Decimal(view["line_gbp"]) for view in priced), Decimal("0"))
+    return {
+        "line_count": len(views),
+        "quantity": sum(view["card"].quantity for view in views),
+        "priced_count": len(priced),
+        "unpriced_count": len(views) - len(priced),
+        "gbp": f"{total:.2f}" if priced or not views else None,
+    }
+
+
+def finish_group(card):
+    """Plain cards are non-foil; foil, etched and every other treatment group as foil."""
+    return "nonfoil" if card.finish.lower() == "nonfoil" else "foil"
+
+
+def rarity_sort_key(rarity):
+    return (RARITY_ORDER.index(rarity) if rarity in RARITY_ORDER else len(RARITY_ORDER), rarity)
+
+
+def inventory_filters(args, cards):
+    """Valid filter parameters only; an unknown value means that filter is off."""
+    finish = args.get("finish", "all")
+    rarity = args.get("rarity", "").strip().lower()
+    set_code = args.get("set", "").strip().lower()
+    return {
+        "finish": finish if finish in INVENTORY_FINISHES else "all",
+        "rarity": rarity if rarity in {card.rarity.lower() for card in cards} else "",
+        "set": set_code if set_code in {card.set_code.lower() for card in cards} else "",
+        "priced": "no" if args.get("priced") == "no" else "",
+    }
+
+
+def inventory_view_passes(view, search_query, filters, skip=None):
+    """Search plus every active filter except the one named in skip (used for facet counts)."""
+    card = view["card"]
+    if not inventory_view_matches(view, search_query):
+        return False
+    if skip != "finish" and filters["finish"] != "all" and finish_group(card) != filters["finish"]:
+        return False
+    if skip != "rarity" and filters["rarity"] and card.rarity.lower() != filters["rarity"]:
+        return False
+    if skip != "set" and filters["set"] and card.set_code.lower() != filters["set"]:
+        return False
+    if skip != "priced" and filters["priced"] == "no" and view["line_gbp"] is not None:
+        return False
+    return True
+
+
+def finish_group_label(cards):
+    """"Foil", or "Foil and etched foil" when other treatments are grouped with foil.
+
+    The extra treatments use the same words as their finish badges (finish_display), so the chip,
+    the badge and the list name a finish the same way.
+    """
+    extras = sorted({
+        (card.finish_display or card.finish).lower()
+        for card in cards
+        if finish_group(card) == "foil" and card.finish.lower() != "foil"
+    })
+    return "Foil and " + ", ".join(extras) if extras else "Foil"
+
+
+def inventory_facets(views, cards, search_query, filters):
+    """Filter options with line counts under the search and the other active filters."""
+    def counted(dimension):
+        return [view for view in views if inventory_view_passes(view, search_query, filters, skip=dimension)]
+
+    finish_views = counted("finish")
+    finish_labels = {"all": "All", "nonfoil": "Non-foil", "foil": finish_group_label(cards)}
+    finish = [
+        {
+            "value": value,
+            "label": finish_labels[value],
+            "count": len(finish_views) if value == "all" else sum(1 for view in finish_views if finish_group(view["card"]) == value),
+        }
+        for value in INVENTORY_FINISHES
+    ]
+    rarity_views = counted("rarity")
+    rarity = [{"value": "", "label": "All", "count": len(rarity_views)}] + [
+        {
+            "value": value,
+            "label": value.capitalize(),
+            "count": sum(1 for view in rarity_views if view["card"].rarity.lower() == value),
+        }
+        for value in sorted({card.rarity.lower() for card in cards}, key=rarity_sort_key)
+    ]
+    set_views = counted("set")
+    set_names = {}
+    for card in cards:
+        set_names.setdefault(card.set_code.lower(), card.set_name or card.set_code.upper())
+    sets = [
+        {
+            "value": code,
+            "label": name,
+            "count": sum(1 for view in set_views if view["card"].set_code.lower() == code),
+        }
+        for code, name in sorted(set_names.items(), key=lambda item: item[1].casefold())
+    ]
+    priced_views = counted("priced")
+    return {
+        "finish": finish,
+        "rarity": rarity,
+        "set": sets,
+        "set_total": len(set_views),
+        "unpriced": sum(1 for view in priced_views if view["line_gbp"] is None),
+    }
+
+
+def inventory_query_params(search_query, selected_sort, selected_view, filters):
+    """Query arguments that differ from the defaults, in a stable order."""
+    params = {
+        "q": search_query,
+        "sort": selected_sort,
+        "view": selected_view,
+        "finish": filters["finish"],
+        "rarity": filters["rarity"],
+        "set": filters["set"],
+        "priced": filters["priced"],
+    }
+    return {key: value for key, value in params.items() if value and value != INVENTORY_DEFAULTS.get(key)}
+
+
+def active_inventory_filters(search_query, filters, cards, collection_url):
+    """Removable chips for the active search and filters."""
+    active = []
+    if search_query:
+        active.append({"kind": "Search", "label": f"“{search_query}”", "remove_url": collection_url(q="")})
+    if filters["finish"] != "all":
+        label = "Non-foil" if filters["finish"] == "nonfoil" else finish_group_label(cards)
+        active.append({"kind": "Finish", "label": label, "remove_url": collection_url(finish="all")})
+    if filters["rarity"]:
+        active.append({"kind": "Rarity", "label": filters["rarity"].capitalize(), "remove_url": collection_url(rarity="")})
+    if filters["set"]:
+        name = next((card.set_name for card in cards if card.set_code.lower() == filters["set"]), filters["set"].upper())
+        active.append({"kind": "Set", "label": name, "remove_url": collection_url(set="")})
+    if filters["priced"]:
+        active.append({"kind": "Price", "label": "Unpriced only", "remove_url": collection_url(priced="")})
+    return active
 
 
 def inventory_card_view(card, price_index, rate_info):
@@ -222,6 +590,7 @@ def inventory_card_view(card, price_index, rate_info):
         "card": card,
         "price": price,
         "line_gbp": f"{line_gbp:.2f}" if line_gbp is not None else None,
+        "identity": printing_identity(card),
     }
 
 
@@ -264,12 +633,24 @@ def sort_inventory_views(views, selected_sort):
             views,
             key=lambda view: (-view["card"].quantity, *name_key(view)),
         )
-    if selected_sort in {"price-asc", "price-desc"}:
-        priced = [view for view in views if view["line_gbp"] is not None]
-        unavailable = [view for view in views if view["line_gbp"] is None]
+    if selected_sort == "added-desc":
+        return sorted(
+            views,
+            key=lambda view: (view["card"].created_at, view["card"].id),
+            reverse=True,
+        )
+    if selected_sort in {"price-asc", "price-desc", "unit-asc", "unit-desc"}:
+        # Line value or unit guide price; unpriced lines always follow priced ones.
+        amount = (
+            (lambda view: view["line_gbp"])
+            if selected_sort.startswith("price")
+            else (lambda view: view["price"]["gbp"])
+        )
+        priced = [view for view in views if amount(view) is not None]
+        unavailable = [view for view in views if amount(view) is None]
         priced.sort(
-            key=lambda view: (Decimal(view["line_gbp"]), name_key(view)),
-            reverse=selected_sort == "price-desc",
+            key=lambda view: (Decimal(amount(view)), name_key(view)),
+            reverse=selected_sort.endswith("desc"),
         )
         return priced + sorted(unavailable, key=name_key)
     return sorted(views, key=name_key)
@@ -278,19 +659,21 @@ def sort_inventory_views(views, selected_sort):
 @bp.route("/goals")
 def goals():
     goals = CollectionGoal.query.order_by(CollectionGoal.name).all()
-    return render_template("goals.html", goals=goals)
+    return render_template("goals.html", goals=goals, goal_views=goal_views(goals))
 
 
 @bp.route("/goals/new", methods=["GET", "POST"])
 def new_goal():
     form_values = request.form if request.method == "POST" else {}
+    form_error = None
     if request.method == "POST":
         try:
             manifest = build_goal_candidate_from_form(request.form)
             parse_goal_manifest(manifest)
             draft_id = create_goal_draft(manifest)
         except (GoalManifestError, ValueError, OSError) as exc:
-            flash(str(exc), "error")
+            # Shown at the fields it concerns and in a summary at the top of the form.
+            form_error = {"message": str(exc), "fields": new_goal_error_fields(str(exc))}
         else:
             return redirect(url_for("main.review_goal_draft", draft_id=draft_id))
 
@@ -301,7 +684,35 @@ def new_goal():
         bulk_metadata=load_bulk_metadata(),
         set_catalog=lookup.set_catalog() if lookup else (),
         form_values=form_values,
+        form_error=form_error,
     )
+
+
+# Form control names for each "Complete these fields" label, in the wording that message uses.
+NEW_GOAL_REQUIRED_LABELS = {
+    "slug": "slug", "title": "title", "description": "description",
+    "set code": "set_code", "language": "language",
+}
+
+
+def new_goal_error_fields(message):
+    """Names of the new-goal form controls an error message concerns (presentation only)."""
+    if message.startswith("Complete these fields:"):
+        listed = message.split(":", 1)[1].strip().rstrip(".").split(", ")
+        return [NEW_GOAL_REQUIRED_LABELS[label] for label in listed if label in NEW_GOAL_REQUIRED_LABELS]
+    if "slug" in message and "already exists" in message:
+        return ["slug"]
+    if message.startswith("Collector From"):
+        return ["collector_from"]
+    if message.startswith("Collector To"):
+        return ["collector_to"]
+    if message.startswith("The first collector number"):
+        return ["collector_from", "collector_to"]
+    if "Cardmarket" in message:
+        return ["cardmarket_expansion", "cardmarket_version"]
+    if message.startswith(("Invalid filter", "Invalid Scryfall field name")):
+        return ["metadata_filters"]
+    return []
 
 
 @bp.route("/goals/new/preview")
@@ -310,21 +721,28 @@ def preview_goal_cards():
     language = request.args.get("language", "en").strip()
     if not set_code or not language:
         return jsonify({"error": "Choose a set and language first."}), 400
+    # "fields" names the form controls an error concerns, so the page can show it at those fields.
+    error_fields = []
     try:
+        error_fields = ["collector_from"]
         collector_from = optional_form_integer(request.args, "collector_from")
+        error_fields = ["collector_to"]
         collector_to = optional_form_integer(request.args, "collector_to")
+        error_fields = ["collector_from", "collector_to"]
         if (
             collector_from is not None
             and collector_to is not None
             and collector_from > collector_to
         ):
             raise GoalManifestError(
-                "Collector number from cannot exceed collector number to."
+                "The first collector number must not be higher than the last."
             )
+        error_fields = ["metadata_filters"]
         filter_lines = request.args.get("metadata_filters", "").splitlines()
         filters = tuple(
             parse_filter(line.strip()) for line in filter_lines if line.strip()
         )
+        error_fields = []
         lookup = load_bulk_lookup(refresh=False)
         if lookup is None:
             raise GoalManifestError(
@@ -341,7 +759,7 @@ def preview_goal_cards():
         if not cards:
             raise GoalManifestError("No Scryfall cards matched those filters.")
     except (GoalManifestError, ValueError) as exc:
-        return jsonify({"error": str(exc)}), 400
+        return jsonify({"error": str(exc), "fields": error_fields}), 400
     return jsonify(build_candidate_preview(cards, set_code))
 
 
@@ -350,9 +768,9 @@ def refresh_goal_bulk():
     try:
         lookup = load_bulk_lookup(refresh=True)
     except (requests.RequestException, KeyError, OSError, ValueError) as exc:
-        flash(f"Scryfall bulk refresh failed: {exc}", "error")
+        flash(f"Scryfall card data could not be downloaded: {exc}", "error")
     else:
-        flash(f"Scryfall bulk data is ready with {len(lookup.cards)} cards.", "success")
+        flash(f"Scryfall card data is ready: {len(lookup.cards):,} cards.", "success")
     return redirect(url_for("main.new_goal"))
 
 
@@ -422,7 +840,7 @@ def build_goal_candidate_from_form(form):
         and collector_to is not None
         and collector_from > collector_to
     ):
-        raise GoalManifestError("Collector number from cannot exceed collector number to.")
+        raise GoalManifestError("The first collector number must not be higher than the last.")
 
     expansion = form.get("cardmarket_expansion", "").strip() or None
     market_version = form.get("cardmarket_version", "").strip() or None
@@ -614,10 +1032,25 @@ def goal_card_view(card, price_index, rate_info):
         version.key: price_for_version(version, price_index, rate_info)
         for version in versions
     }
+
+    def is_selected(printing):
+        return (
+            printing.scryfall_id.lower() == selected_version.scryfall_id
+            and printing.finish.lower() == selected_version.finish
+            and printing.language.lower() == selected_version.language
+        )
+
+    # A quick save writes even when nothing was changed: Owned sets every other recorded version
+    # to zero and Missing deletes every record. The inspector warns from the start in that case.
+    if card.is_owned:
+        save_changes_records = any(printing.quantity and not is_selected(printing) for printing in card.printings)
+    else:
+        save_changes_records = bool(card.printings)
     return {
         "card": card,
         "versions": versions,
         "selected_version": selected_version,
+        "save_changes_records": save_changes_records,
         "version_prices": version_prices,
         "selected_price": version_prices[selected_version.key],
     }
@@ -740,10 +1173,10 @@ def update_goal_card(slug, goal_card_id):
             if request.form.get("printing_id"):
                 printing = GoalCardPrinting.query.filter_by(id=int(request.form["printing_id"]), goal_card_id=goal_card.id).first()
                 if printing is None:
-                    raise ValueError("The ownership record was not found. Reopen the editor.")
+                    raise ValueError("That owned version was not found. Reopen the editor.")
             if any(p is not printing and (p.scryfall_id.lower(), p.finish.lower(), p.language.lower()) ==
                    (version.scryfall_id, version.finish, version.language) for p in goal_card.printings):
-                raise ValueError("This version already has an ownership record. Edit that record instead.")
+                raise ValueError("This version is already recorded as owned. Edit that entry instead.")
             selected_card = None
             if request.form.get("card_id"):
                 selected_card = db.session.get(Card, int(request.form["card_id"]))
@@ -775,7 +1208,7 @@ def update_goal_card(slug, goal_card_id):
         flash("Choose whether the card is owned or missing.", "error")
         return redirect(url_for("main.edit_goal_card", slug=slug, goal_card_id=goal_card_id))
     db.session.commit()
-    flash("Ownership updated.", "success")
+    flash(ownership_saved_message(goal_card, version if request.form.get("status") == "owned" else None), "success")
     return redirect(url_for("main.goal_detail", slug=slug))
 
 
@@ -841,7 +1274,7 @@ def quick_update_goal_card(slug, goal_card_id):
         )
 
     db.session.commit()
-    flash("Collection updated.", "success")
+    flash(ownership_saved_message(goal_card, version if request.form.get("status") == "owned" else None), "success")
     return redirect(
         url_for(
             "main.goal_detail",
@@ -854,6 +1287,13 @@ def quick_update_goal_card(slug, goal_card_id):
     )
 
 
+def ownership_saved_message(goal_card, version=None):
+    """Confirmation that names the card and the saved status, e.g. "Elven Chorus saved as Owned (Foil)."."""
+    if version is None:
+        return f"{goal_card.name} marked Missing."
+    return f"{goal_card.name} saved as Owned ({version.label})."
+
+
 def goal_card_for_slug(slug, goal_card_id):
     return (
         GoalCard.query.join(CollectionGoal)
@@ -862,31 +1302,41 @@ def goal_card_for_slug(slug, goal_card_id):
     )
 
 
+MISSING_HEADERS_PREFIX = "Missing CSV headers: "
+
+
 @bp.route("/upload", methods=["GET", "POST"])
 def upload():
     if request.method == "POST":
         file = request.files.get("csv_file")
         if not file:
-            flash("Choose a CSV file to upload.", "error")
-            return redirect(url_for("main.upload"))
+            # Shown once as a summary and once at the file field; no toast.
+            return render_template("upload.html", upload_error="Choose a CSV file to upload.", upload_missing=True, required_headers=REQUIRED_HEADERS)
 
         try:
             result = import_cards(file)
+            looked_up = f" {result.fallbacks} had no Scryfall ID and were looked up by set and collector number." if result.fallbacks else ""
             flash(
-                f"Imported {result.imported} cards; enriched {result.enriched} with Scryfall data; "
-                f"used {result.fallbacks} fallback lookups; updated {result.goal_matches} goal entries.",
+                f"Imported {result.imported} cards. {result.enriched} matched Scryfall card data.{looked_up} "
+                f"{result.goal_matches} goal {'entry' if result.goal_matches == 1 else 'entries'} updated.",
                 "success",
             )
             for warning in result.warnings[:5]:
                 flash(warning, "warning")
             if len(result.warnings) > 5:
-                flash(f"{len(result.warnings) - 5} more import warnings were hidden.", "warning")
+                flash(f"{len(result.warnings) - 5} more import warnings are not shown.", "warning")
             return redirect(url_for("main.inventory"))
         except Exception as exc:
             db.session.rollback()
-            flash(str(exc), "error")
+            # Shown at the file field on the page itself, not as a toast. Missing columns are marked in
+            # the page's list of required columns instead of being repeated in the message.
+            message = str(exc)
+            missing_headers = []
+            if message.startswith(MISSING_HEADERS_PREFIX):
+                missing_headers = [h for h in message[len(MISSING_HEADERS_PREFIX):].split(", ") if h in REQUIRED_HEADERS]
+            return render_template("upload.html", upload_error=message, missing_headers=missing_headers, required_headers=REQUIRED_HEADERS)
 
-    return render_template("upload.html")
+    return render_template("upload.html", upload_error=None, required_headers=REQUIRED_HEADERS)
 
 
 @bp.route("/cards/<int:card_id>")
@@ -899,4 +1349,39 @@ def card_detail(card_id):
         price_index = load_scryfall_price_index([canonical_inventory_scryfall_id(card.scryfall_id)])
         if price_index:
             rate_info = load_eur_to_gbp_rate()
-    return render_template("card_detail.html", card=card, prices=prices, view=inventory_card_view(card, price_index, rate_info), rate_info=rate_info, guide_metadata=guide_metadata())
+    view = inventory_card_view(card, price_index, rate_info)
+    card_history = card_observation_history(card)
+    return render_template(
+        "card_detail.html",
+        card=card,
+        prices=prices,
+        source_labels={price.source: price_source_label(price.source) for price in prices},
+        view=view,
+        movement=card_movement(card, view["price"]["gbp"]) if card.quantity > 0 else None,
+        card_history=card_history,
+        card_history_rows=history_rows(card_history),
+        lots=card_lots(card, view["price"]["gbp"]),
+        goal_links=card_goal_links(card),
+        rate_info=rate_info,
+        guide_metadata=guide_metadata(),
+    )
+
+
+def price_source_label(source):
+    """Readable name for an archived price source token, such as "ebay_uk" -> "eBay UK"."""
+    key = (source or "").strip().lower()
+    if key in PRICE_SOURCE_LABELS:
+        return PRICE_SOURCE_LABELS[key]
+    words = [word for word in key.replace("-", "_").split("_") if word]
+    return " ".join(word.upper() if len(word) <= 2 else word.capitalize() for word in words) or "Unknown source"
+
+
+def card_goal_links(card):
+    """Goal entries whose ownership records link this inventory card, one per entry, by goal then position."""
+    links = {}
+    for printing in card.goal_printings:
+        entry = printing.goal_card
+        if entry is None or entry.id in links:
+            continue
+        links[entry.id] = {"goal": entry.goal, "entry": entry, "quantity": printing.quantity, "owned": entry.is_owned}
+    return sorted(links.values(), key=lambda link: (link["goal"].name.casefold(), link["entry"].position))

@@ -61,11 +61,11 @@ class GoalPriceDropTests(unittest.TestCase):
 
     def test_refresh_tracks_missing_versions_without_inventing_inventory(self):
         self.source(2)
-        self.assertIn("A later change gives us a comparison", self.refresh().text)
+        self.assertIn("Price drops appear after two guide refreshes with a price change between them.", self.refresh().text)
         self.assertEqual(GoalPriceObservation.query.count(), 1)
         self.source(1, "12", "15")
         response = self.refresh()
-        self.assertIn("1 missing card has lower guide prices", response.text)
+        self.assertIn("1 missing card has a lower guide price", response.text)
         self.assertIn("down £5.00 (25.0%)", response.text)
         drop = self.drops()["cards"][self.card.id][0]
         self.assertEqual(drop["version"].key, self.foil.key)
@@ -109,7 +109,7 @@ class GoalPriceDropTests(unittest.TestCase):
             binder = BeautifulSoup(self.client.get(self.path + "?view=binder&filter=drops").data, "html.parser")
         self.assertEqual(len(cards.select("article.goal-pocket")), 1)
         self.assertEqual(len(binder.select("article.goal-pocket")), 9)
-        self.assertEqual(len(binder.select("article.filtered-pocket")), 8)
+        self.assertEqual(len(binder.select("article.goal-pocket.is-filtered-out")), 8)
         db.session.add(GoalCardPrinting(goal_card=self.card, scryfall_id=self.base.scryfall_id, set_code=self.base.set_code, collector_number=self.base.collector_number, finish=self.base.finish, language=self.base.language, quantity=1))
         db.session.commit()
         self.assertEqual(self.drops()["cards"], {})

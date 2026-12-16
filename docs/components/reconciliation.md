@@ -24,8 +24,9 @@ for ordinary upsert/import behavior and [goals](goals.md) for goal ownership rul
 | Upload, mapping, review, apply, history, export, local cache refresh | [reconciliation_routes.py](../../cardchart/reconciliation_routes.py); blueprint `reconciliation`, prefix `/reconcile` |
 | CSV validation, identity, preview, duplicate safety, atomic apply | [reconciliation.py](../../cardchart/reconciliation.py): `create_batch`, `map_batch`, `prepare_preview`, `apply_review` |
 | Persisted batch and transaction ledger | [models.py](../../cardchart/models.py): `ReconciliationBatch`, `ReconciliationEntry` |
-| Browser quantity preview | [reconciliation.js](../../cardchart/static/reconciliation.js) |
-| Behavior tests | [test_reconciliation.py](../../tests/test_reconciliation.py), [reconciliation.test.cjs](../../tests/reconciliation.test.cjs) |
+| Browser quantity preview, selected-row count, Apply gating, file-name display, full printing label as the select's tooltip, chosen-printing facts line | [reconciliation.js](../../cardchart/static/reconciliation.js), also loaded by the import and mapping pages (scroll hint) |
+| Pages and layout | `reconcile.html`, `reconcile_map.html`, `reconcile_review.html`; `workflows.css` (shared with import and goal authoring) |
+| Behavior tests | [test_reconciliation.py](../../tests/test_reconciliation.py), [reconciliation.test.cjs](../../tests/reconciliation.test.cjs), [test_workflow_pages.py](../../tests/test_workflow_pages.py) (each form posts the fields its route reads) |
 
 ## Input and identity contract
 
@@ -86,15 +87,54 @@ existing table columns are not altered. Raw CSV rows remain in the batch while i
 pending and are cleared after successful apply; mapped rows, preview, ledger and
 results remain. Mapping persistence excludes the CSRF token.
 
+Upload and column-mapping errors render on the page at the field they concern,
+with a short summary at the top that links to the field (`error` context from `form_error()` with
+`UPLOAD_ERROR_FIELDS` / `MAPPING_ERROR_FIELDS` in
+[reconciliation_routes.py](../../cardchart/reconciliation_routes.py)); the form
+keeps the submitted values. Review errors and a printing-match update still flash.
+Step 1's button reads **Map columns**. The mapping and review pages have a back
+link to Reconcile above the stepper. At 721–1180px each review row is one card laid out as a grid: card and Apply,
+then the four counts with labels above, then the printing select and review
+note. At 720px and below rows use the shared stacked layout, with the select and
+note spanning the card (`stack-cell-full`). At every stacked width (up to
+1180px) the caption has no indent or rule. Under the "Inventory printing" select a
+line (`.printing-facts`) shows the chosen printing's set, number, finish and
+quantity in the shared separator form while the closed select cuts the option;
+without scripts it shows whenever a printing is chosen. It is `aria-hidden`
+because the select announces its value. The guidance for one card on several
+rows differs by kind: snapshots "select one of them and enter the combined
+total"; disposals "select every row you want to record. Each row is recorded
+separately." The mapping page's empty "Default finish" option reads "No
+default". From 1181px the table fits its wrap:
+the printing column is 29rem, the quantity input 80px, and each row keeps one
+vertical alignment. The mapping sample has one lede, "The first rows of
+<filename>, to help you match each column." (`sample-lede`, the table's
+`aria-describedby`; `sample-title` names it). Samples truncate long identifiers
+to one line with the full value in `title`. The default language help reads
+"Scryfall language code. For example: ja (Japanese)"; on phones long text cells keep a
+minimum width (`.sample-text`). The scroll hint shows at any width while the
+table overflows. Review rows identify the matched
+printing as "LTR · #246 · Foil" (`ui.card_identity`), and the apply summary may
+wrap to two lines. From 1200px the upload
+page puts the card-data section beside the form, with history below. On phones,
+history rows show date, source and type as one summary line. Messages call
+inventory quantities "CardChart counts".
+A successful apply does not flash; the applied page confirms it. The script keeps
+**Apply selected rows** disabled until the confirmation box is ticked and a row is
+selected. While rows are selected and the box is not ticked, the bar shows "Tick
+the confirmation to apply." (`#apply-hint`). Without scripts it stays enabled; the server check is unchanged.
+
 The reconciliation blueprint checks a session CSRF token on each POST. The app has
-no sign-in or tenant isolation, and this check does not protect other blueprints.
+no sign-in or tenant isolation. Outside this blueprint, only guide refresh and the
+detailed ownership editor call the same check.
 CSV export includes positive-quantity inventory in the established importer column
 format and prefixes spreadsheet formula-leading text values to reduce formula
 execution when opened in spreadsheet software.
 
 ## Verification and open work
 
-Run `python -m unittest discover -s tests -p test_reconciliation.py` and
+Run `python -m unittest discover -s tests -p test_reconciliation.py`,
+`python -m unittest discover -s tests -p test_workflow_pages.py` and
 `node --test tests/reconciliation.test.cjs`; use the full commands in the
 [verification runbook](../runbooks/verification.md) for broader changes. Tests
 cover staging, exact matching, disposal basis, duplicate/repeat handling, snapshot

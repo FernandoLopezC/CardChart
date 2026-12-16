@@ -414,8 +414,10 @@ class GoalTests(unittest.TestCase):
 
             self.assertIn(b"Non-foil", hoc_page.data)
             self.assertIn(b">Foil</option>", hoc_page.data)
-            self.assertIn(b"Surge foil (special)", hoc_page.data)
-            self.assertIn(b"Silver Scroll foil (special)", soa_page.data)
+            # "(special)" is explained in a tooltip instead of shown in the option text.
+            self.assertIn(b">Surge foil</option>", hoc_page.data)
+            self.assertIn(b">Silver Scroll foil</option>", soa_page.data)
+            self.assertNotIn(b"(special)</option>", hoc_page.data)
 
     def test_missing_card_image_links_to_selected_cardmarket_printing(self):
         with self.app.app_context():
@@ -554,7 +556,9 @@ class GoalTests(unittest.TestCase):
                 "middle-earth-classic-artists-cardmarket-wants.txt",
                 hoc_export.headers["Content-Disposition"],
             )
-            self.assertIn(b"Export 39 missing cards for Cardmarket", hoc_page.data)
+            self.assertIn(b'aria-label="Export Cardmarket Wants List, 39 missing cards"', hoc_page.data)
+            # Phones show "39 missing"; the rest of the sub-line is hidden below 481px.
+            self.assertIn(b'39 missing<span class="goal-export-meta-long"> for Cardmarket</span>', hoc_page.data)
 
     def test_editor_updates_one_checklist_entry(self):
         with self.app.app_context():
@@ -656,7 +660,7 @@ class GoalTests(unittest.TestCase):
         ), patch("cardchart.importer.fetch_scryfall_card", return_value=None):
             result = import_cards(self.csv_file())
             self.assertEqual(Card.query.count(), 1)
-            self.assertIn("without Scryfall enrichment", result.warnings[-1])
+            self.assertIn("without Scryfall card details", result.warnings[-1])
             self.assertEqual(result.goal_matches, 0)
 
     def test_inventory_and_card_detail_routes_remain_available(self):
@@ -701,7 +705,7 @@ class GoalTests(unittest.TestCase):
                 response = self.app.test_client().get("/inventory")
 
             self.assertIn(b"Collection guide value", response.data)
-            self.assertIn(b"Exact printing guide", response.data)
+            self.assertIn(b"Guide price, each", response.data)
             self.assertIn(b"\xe2\x89\x88 \xc2\xa310.20", response.data)
             self.assertIn(b"\xe2\x89\x88 \xc2\xa320.40", response.data)
             self.assertIn(b"Exact printing and finish", response.data)
@@ -762,9 +766,18 @@ class GoalTests(unittest.TestCase):
             self.assertIn("≈ £25.50", response.text)
             self.assertIn("≈ £20.40", response.text)
             self.assertIn("2 of 3 inventory lines priced", response.text)
+            # Price order: the Non-foil line of 3 sorts before the Foil line of 2. Each inspector
+            # shows the finish as a badge next to the quantity held.
+            from bs4 import BeautifulSoup
+
+            held = [
+                [badge.get_text(strip=True) for badge in row.select(".badge")]
+                for row in BeautifulSoup(response.data, "html.parser").select(
+                    "dialog.inspector .badge-row"
+                )
+            ]
             self.assertLess(
-                response.text.index("Non-foil · Qty 3"),
-                response.text.index("Foil · Qty 2"),
+                held.index(["Non-foil", "×3 held"]), held.index(["Foil", "×2 held"])
             )
             self.assertEqual(
                 {card.scryfall_id for card in Card.query.all()},
@@ -801,9 +814,10 @@ class GoalTests(unittest.TestCase):
             search = client.get("/inventory?q=Find+Me")
             descending = client.get("/inventory?sort=name-desc")
 
-            self.assertEqual(first_page.data.count(b'<article class="collector-card">'), 20)
-            self.assertIn(b"25 matching cards \xc2\xb7 Page 1 of 2", first_page.data)
-            self.assertEqual(second_page.data.count(b'<article class="collector-card">'), 5)
+            self.assertEqual(first_page.data.count(b'<article class="card-tile">'), 20)
+            for text in ("25 lines", "325 cards", "Page 1 of 2"):
+                self.assertIn(text, first_page.text)
+            self.assertEqual(second_page.data.count(b'<article class="card-tile">'), 5)
             self.assertIn(b"Card 07", search.data)
             self.assertNotIn(b"Card 08", search.data)
             self.assertLess(descending.data.index(b"Card 24"), descending.data.index(b"Card 23"))

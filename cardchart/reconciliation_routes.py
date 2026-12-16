@@ -40,6 +40,34 @@ def protect_form():
             abort(400, "This form expired. Reload the page and try again.")
 
 
+# Upload and mapping errors are shown at the field they concern (and in a summary at the top of
+# the form). Each pair is (text in the ReconciliationError message, id of the control it concerns);
+# the first match wins. A message with no match is shown in the summary only.
+UPLOAD_ERROR_FIELDS = (
+    ("Choose a CSV export", "csv_file"),
+    ("source and an import type", "source"),
+    ("already removed", "basis-unreflected"),
+    ("buylist store", "source_account"),
+    ("date", "observed_on"),
+    ("CSV", "csv_file"),
+    ("rows", "csv_file"),
+)
+MAPPING_ERROR_FIELDS = (
+    ("quantity column", "map_quantity"),
+    ("sale statuses", "eligible_statuses"),
+    ("Confirm all rows", "confirmed_completed"),
+    ("finish column", "default_finish"),
+    ("statement reference", "map_reference"),
+    ("line/item mapping", "map_line_id"),
+)
+
+
+def form_error(exc, fields):
+    message = str(exc)
+    field = next((control for text, control in fields if text in message), None)
+    return {"message": message, "field": field}
+
+
 def batch_or_404(batch_id):
     batch = db.session.get(ReconciliationBatch, batch_id)
     if batch is None:
@@ -52,14 +80,15 @@ def refresh_bulk():
     try:
         load_bulk_lookup(refresh=True)
     except (requests.RequestException, KeyError, OSError, ValueError) as exc:
-        flash(f"Scryfall cache refresh failed: {exc}", "error")
+        flash(f"Scryfall card data could not be refreshed: {exc}", "error")
     else:
-        flash("Scryfall printing metadata is ready for matching.", "success")
+        flash("Scryfall card data is ready for matching.", "success")
     return redirect(url_for("reconciliation.index"))
 
 
 @bp.route("", methods=["GET", "POST"])
 def index():
+    error = None
     if request.method == "POST":
         try:
             upload = request.files.get("csv_file")
@@ -67,12 +96,14 @@ def index():
                 raise ReconciliationError("Choose a CSV export to reconcile.")
             batch = create_batch(upload, request.form)
         except ReconciliationError as exc:
-            flash(str(exc), "error")
+            error = form_error(exc, UPLOAD_ERROR_FIELDS)
         else:
             return redirect(url_for("reconciliation.mapping", batch_id=batch.id))
+    # After an error the form shows the values that were sent, so the choice the message refers to is visible.
+    values = request.form if request.method == "POST" else {}
     return render_template(
         "reconcile.html", batches=ReconciliationBatch.query.order_by(ReconciliationBatch.id.desc()).limit(50).all(),
-        sources=SOURCES, today=date.today().isoformat(),
+        sources=SOURCES, today=date.today().isoformat(), error=error, values=values,
     )
 
 
@@ -82,11 +113,12 @@ def mapping(batch_id):
     if batch.state == "applied":
         return redirect(url_for("reconciliation.review", batch_id=batch.id))
     raw = json.loads(batch.raw_json)
+    error = None
     if request.method == "POST":
         try:
             map_batch(batch, request.form)
         except ReconciliationError as exc:
-            flash(str(exc), "error")
+            error = form_error(exc, MAPPING_ERROR_FIELDS)
         else:
             return redirect(url_for("reconciliation.review", batch_id=batch.id))
     suggestions = column_suggestions(raw["headers"])
@@ -96,7 +128,7 @@ def mapping(batch_id):
         values.update(request.form)
     return render_template(
         "reconcile_map.html", batch=batch, headers=raw["headers"], sample=raw["rows"][:5],
-        fields=FIELDS, suggestions=suggestions, values=values,
+        fields=FIELDS, suggestions=suggestions, values=values, error=error,
     )
 
 
@@ -114,7 +146,9 @@ def review(batch_id):
         except ReconciliationError as exc:
             flash(str(exc), "error")
         else:
-            flash("Printing matches updated; review the quantities before applying." if request.form.get("action") == "match" else "Selected rows recorded. Your inventory and linked goal quantities are up to date.", "success")
+            # The applied page itself confirms an apply, so only a match update needs a message.
+            if request.form.get("action") == "match":
+                flash("Printing matches updated. Review the quantities before you apply.", "success")
         return redirect(url_for("reconciliation.review", batch_id=batch.id))
     rows, inventory = [], []
     if batch.state == "review":
@@ -122,7 +156,7 @@ def review(batch_id):
             rows, inventory = prepare_preview(batch)
         except (ReconciliationError, OSError, ValueError) as exc:
             db.session.rollback()
-            flash(f"Cannot build this review: {exc}. Check the local bulk cache or remap the file.", "error")
+            flash(f"This review could not be built: {exc}. Refresh the Scryfall card data or map the columns again.", "error")
             return redirect(url_for("reconciliation.mapping", batch_id=batch.id))
     return render_template(
         "reconcile_review.html", batch=batch, rows=rows, inventory=inventory,

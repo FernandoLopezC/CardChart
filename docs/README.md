@@ -5,7 +5,7 @@ The guides describe logical ownership; they do not require source folders to mat
 
 | Need | Authority / next stop |
 | --- | --- |
-| Design UI, mobile layouts or a goal binder view | [Design guidance](../DESIGN.md), then the owning component guide |
+| Design UI, mobile layouts or a goal binder view; change shared styles, macros or display filters | [Design guidance](../DESIGN.md), then the owning component guide |
 | Run CardChart locally | [Root README](../README.md) |
 | Understand runtime, startup, dependencies and data boundaries | [Architecture](ARCHITECTURE.md) |
 | Change goal membership, authoring, ownership or export | [Goals component](components/goals.md) |

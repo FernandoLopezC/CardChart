@@ -1,54 +1,75 @@
 <!doctype html>
+{% import "_ui.html" as ui with context %}
+{%- set endpoint = request.endpoint or '' -%}
+{%- if endpoint == 'main.index' %}{% set nav_section = 'home' %}
+{%- elif endpoint in ('main.inventory', 'main.card_detail') %}{% set nav_section = 'collection' %}
+{%- elif endpoint in ('main.goals', 'main.goal_detail', 'main.edit_goal_card', 'main.new_goal', 'main.review_goal_draft') %}{% set nav_section = 'goals' %}
+{%- elif endpoint == 'main.performance' %}{% set nav_section = 'performance' %}
+{%- elif endpoint == 'main.upload' %}{% set nav_section = 'import' %}
+{%- elif endpoint.startswith('reconciliation.') %}{% set nav_section = 'reconcile' %}
+{%- else %}{% set nav_section = '' %}{% endif -%}
+{%- set primary_nav = [
+  ('home', 'main.index', 'Home', 'home'),
+  ('collection', 'main.inventory', 'Collection', 'collection'),
+  ('goals', 'main.goals', 'Goals', 'goals'),
+  ('performance', 'main.performance', 'Performance', 'performance'),
+] -%}
+{%- macro current(key, exact) -%}
+{%- if nav_section == key %} aria-current="{{ 'page' if endpoint == exact else 'true' }}"{% endif -%}
+{%- endmacro -%}
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CardChart</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090b0b">
+  <meta name="color-scheme" content="dark">
+  <title>{% block title %}CardChart{% endblock %}</title>
+  <script>document.documentElement.classList.add('js');</script>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23090b0b'/%3E%3Crect x='11' y='6' width='13' height='18' rx='2.5' fill='none' stroke='%235ccfb9' stroke-width='2.4'/%3E%3Cpath d='M7.5 10.5v13a2.5 2.5 0 0 0 2.5 2.5h9' fill='none' stroke='%235ccfb9' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preload" href="{{ url_for('static', filename='fonts/SourceSans3VF-Upright.otf.woff2') }}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
-  {% block head %}
-{% endblock %}
+  {% block head %}{% endblock %}
 </head>
 <body>
-  <header class="site-header">
-    <a class="brand" href="{{ url_for('main.index') }}">Card<span>Chart</span>
-</a>
-    <nav class="desktop-nav" aria-label="Main navigation">
-      <a href="{{ url_for('main.index') }}" {% if request.endpoint in ('main.index',) %}aria-current="page"{% endif %}>Home</a>
-<a href="{{ url_for('main.inventory') }}" {% if request.endpoint in ('main.inventory', 'main.card_detail') %}aria-current="page"{% endif %}>Collection</a>
-<a href="{{ url_for('main.goals') }}" {% if request.endpoint in ('main.goals', 'main.goal_detail') %}aria-current="page"{% endif %}>Goals</a>
-<a href="{{ url_for('main.performance') }}" {% if request.endpoint in ('main.performance',) %}aria-current="page"{% endif %}>Performance</a>
-    </nav>
-    <div class="header-actions">
-<a href="{{ url_for('main.upload') }}">Import CSV</a>
-<a href="{{ url_for('reconciliation.index') }}">Reconcile</a>
-</div>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="app-bar">
+    <div class="app-bar-inner">
+      <a class="brand" href="{{ url_for('main.index') }}" aria-label="CardChart home">
+        <span class="brand-mark">{{ ui.icon('cards') }}</span>
+        <span class="brand-name">Card<span>Chart</span></span>
+      </a>
+      <nav class="app-nav" aria-label="Main navigation">
+        {%- for key, target, label, icon_name in primary_nav %}
+        <a class="app-nav-link" href="{{ url_for(target) }}"{{ current(key, target) }}>{{ ui.icon(icon_name) }}<span>{{ label }}</span></a>
+        {%- endfor %}
+      </nav>
+      <div class="app-actions">
+        <a class="app-action" href="{{ url_for('main.upload') }}"{{ current('import', 'main.upload') }}>{{ ui.icon('import') }}<span>Import</span></a>
+        <a class="app-action" href="{{ url_for('reconciliation.index') }}"{{ current('reconcile', 'reconciliation.index') }}>{{ ui.icon('reconcile') }}<span>Reconcile</span></a>
+      </div>
+    </div>
   </header>
-  <main class="container">
-    {% for category, message in get_flashed_messages(with_categories=true) %}<p class="flash {{ category }}">{{ message }}</p>{% endfor %}
-    {% block content %}
-{% endblock %}
+  <main id="main" class="page{% block page_class %}{% endblock %}" tabindex="-1">
+    {#- Flash messages. With scripts on, they float as toasts above the bottom navigation, so a
+        message stays visible wherever the page lands (for example #card-14 after a quick-save).
+        Without scripts they stay at the top of the page. -#}
+    {%- with messages = get_flashed_messages(with_categories=true) %}
+    {%- if messages %}
+    <div class="flash-stack toast-region" data-toast-region>
+      {%- for category, message in messages %}
+      {%- set tone = category if category in ('error', 'warning', 'success') else 'info' %}
+      <div class="notice notice-{{ tone }} toast" role="{{ 'alert' if tone == 'error' else 'status' }}">{{ ui.icon('error' if tone == 'error' else 'warning' if tone == 'warning' else 'check-circle' if tone == 'success' else 'info') }}<p class="notice-body">{{ message }}</p><button type="button" class="btn btn-quiet btn-icon btn-sm toast-close" data-dismiss-toast aria-label="Dismiss message" hidden>{{ ui.icon('close') }}</button></div>
+      {%- endfor %}
+    </div>
+    {%- endif %}
+    {%- endwith %}
+    {% block content %}{% endblock %}
   </main>
   <nav class="bottom-nav" aria-label="Main navigation">
-    <a href="{{ url_for('main.index') }}" {% if request.endpoint == 'main.index' %}aria-current="page"{% endif %}>
-<svg viewBox="0 0 24 24" aria-hidden="true">
-<path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/>
-</svg>Home</a>
-    <a href="{{ url_for('main.inventory') }}" {% if request.endpoint in ('main.inventory', 'main.card_detail') %}aria-current="page"{% endif %}>
-<svg viewBox="0 0 24 24" aria-hidden="true">
-<rect x="4" y="3" width="16" height="18" rx="2"/>
-<path d="M9 3v18M15 3v18M4 9h16M4 15h16"/>
-</svg>Collection</a>
-    <a href="{{ url_for('main.goals') }}" {% if request.endpoint in ('main.goals', 'main.goal_detail') %}aria-current="page"{% endif %}>
-<svg viewBox="0 0 24 24" aria-hidden="true">
-<path d="M12 3 21 12 12 21 3 12z"/>
-<path d="m8 12 3 3 5-6"/>
-</svg>Goals</a>
-    <a href="{{ url_for('main.performance') }}" {% if request.endpoint == 'main.performance' %}aria-current="page"{% endif %}>
-<svg viewBox="0 0 24 24" aria-hidden="true">
-<path d="M3 19h18M5 16l5-5 4 3 6-7M15 7h5v5"/>
-</svg>Performance</a>
+    {%- for key, target, label, icon_name in primary_nav %}
+    <a class="bottom-nav-link" href="{{ url_for(target) }}"{{ current(key, target) }}>{{ ui.icon(icon_name) }}<span>{{ label }}</span></a>
+    {%- endfor %}
   </nav>
-  <script src="{{ url_for('static', filename='collector.js') }}" defer>
-</script>
+  <script src="{{ url_for('static', filename='collector.js') }}" defer></script>
 </body>
 </html>

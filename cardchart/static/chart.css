@@ -1,0 +1,91 @@
+/* Value-over-time chart layout: readout, axis, plot, dates and table alternative.
+   Shared by Home, Performance and card detail; markup comes from _history_chart.html.
+   Base line, grid, cursor and marker styles live in styles.css. */
+
+.history-section { margin-top: var(--s-8); }
+.history-head .section-sub { order: 3; }
+.history-chart { gap: var(--s-3); }
+.history-chart > .chart-body { grid-area: plot; }
+.chart-note { grid-row: 4; color: var(--text-3); font-size: var(--fs-13); }
+.history-chart .chart-readout {
+  display: grid;
+  gap: 2px;
+  min-height: 3.25rem;
+  font-weight: var(--fw-regular);
+}
+.chart-readout-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s-3); min-height: 1.75rem; }
+.chart-readout-date { color: var(--text-2); font-size: var(--fs-14); font-weight: var(--fw-semibold); }
+.chart-readout-value { color: var(--text); font-size: var(--fs-22); font-weight: var(--fw-semibold); line-height: var(--lh-heading); }
+.chart-readout-meta { color: var(--text-2); font-size: var(--fs-14); }
+/* The inspected change carries the same up, down or flat icon as ui.delta. */
+/* The row aligns on the text baseline: the change box takes its baseline from its text, not from
+   the icon, so date, amount and change share one baseline. */
+.chart-readout-change { display: inline-flex; align-items: baseline; gap: 0.25em; font-size: var(--fs-14); font-weight: var(--fw-semibold); }
+.chart-readout-change .delta-icon { display: inline-flex; align-self: center; }
+.chart-readout-change .delta-icon[hidden] { display: none; }
+.chart-readout-change .icon { width: 1.1em; height: 1.1em; }
+.chart-readout-value:empty,
+.chart-readout-change:empty,
+.chart-readout-change:has(> [data-readout-change]:empty) { display: none; }
+/* At rest only the range shows; the value and change appear while a point is inspected. */
+[data-readout-state="rest"] .chart-readout-date { color: var(--text); font-size: var(--fs-16); }
+[data-readout-state="rest"] .chart-readout-meta { color: var(--text-3); }
+
+.chart-body {
+  --axis-w: calc(var(--axis-ch, 6ch) + var(--s-3));
+  display: grid;
+  grid-template-columns: var(--axis-w) minmax(0, 1fr);
+  grid-template-areas: "axis plot" ". dates";
+  row-gap: var(--s-1);
+}
+.chart-axis {
+  position: relative;
+  grid-area: axis;
+  color: var(--text-3);
+  font-size: var(--fs-13);
+  line-height: 1;
+}
+.chart-axis > span {
+  position: absolute;
+  top: var(--y);
+  right: var(--s-3);
+  white-space: nowrap;
+  transform: translateY(-50%);
+}
+.chart-body svg { grid-area: plot; }
+.history-chart .chart-dates { position: relative; grid-area: dates; padding: 0; }
+.history-chart .chart-dates > span { white-space: nowrap; }
+/* Intermediate date ticks sit at their own x position between the first and last date. */
+.chart-dates-mid { position: absolute; inset: 0; pointer-events: none; }
+.chart-dates-mid > span { position: absolute; top: 0; left: var(--x); transform: translateX(-50%); }
+.chart-tick { stroke: var(--border-strong); }
+.chart-ranges[hidden] { display: none; }
+/* Each range option is one tap target wide; with enlarged text the four options share the row
+   (their side padding and width shrink) instead of passing the page edge. */
+.chart-ranges { max-width: 100%; }
+.chart-ranges .segmented-option { flex: 0 1 auto; min-width: min(var(--tap), 21vw); padding-inline: min(14px, 3vw); }
+/* Keyboard focus rings the whole chart (axis, plot and dates), clear of the date labels. */
+.history-chart svg:focus-visible { outline: none; }
+.chart-body { border-radius: var(--r-sm); }
+.chart-body:has(svg:focus-visible) { outline: 2px solid var(--focus); outline-offset: var(--s-2); }
+.chart-table { margin-top: var(--s-3); container-type: inline-size; }
+/* Enlarged text: the snapshot count goes under "Show snapshots as a table" instead of squeezing the
+   label, and the chevron keeps its own column beside the label (the label wraps before the chevron
+   would drop to a line of its own). em is the disclosure's font size. */
+@container (max-width: 18em) {
+  .chart-table > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; }
+  .chart-table > summary > .details-meta { order: 2; grid-column: 1; margin-left: 0; }
+}
+.chart-table .data-table th[scope="row"] { color: var(--text); background: none; font-size: var(--fs-14); font-weight: var(--fw-regular); }
+.chart-table .delta { justify-content: flex-end; }
+.snapshot-toggle { justify-self: start; }
+.snapshot-table:focus { outline: none; }
+
+@media (max-width: 720px) {
+  .history-section { margin-top: var(--s-7); }
+  .history-chart .chart-readout { min-height: 3rem; }
+  .chart-readout-value { font-size: var(--fs-18); }
+  .chart-axis { font-size: var(--fs-12); }
+  .chart-body:has(svg:focus-visible) { outline-offset: var(--s-1); }
+  .snapshot-toggle { width: 100%; }
+}

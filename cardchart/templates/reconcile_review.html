@@ -1,65 +1,123 @@
 {% extends "base.html" %}
-{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='reconciliation.css') }}"><script defer src="{{ url_for('static', filename='reconciliation.js') }}"></script>{% endblock %}
+{% import "_ui.html" as ui with context %}
+{% block title %}{{ 'Reconciliation saved' if batch.state == 'applied' else 'Review reconciliation' }} · CardChart{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='workflows.css') }}"><script defer src="{{ url_for('static', filename='reconciliation.js') }}"></script>{% endblock %}
+{% block page_class %} page-narrow{% endblock %}
 {% block content %}
-<header class="reconcile-heading">
-  <p class="reconcile-breadcrumb"><a href="{{ url_for('reconciliation.index') }}">Reconciliation</a> / Review</p>
-  <h1>{{ 'Reconciliation saved' if batch.state == 'applied' else 'Review matched rows' }}</h1>
-  <p>{{ batch.source|title }} · {{ batch.kind|title }} · observed {{ batch.observed_on }}{% if batch.reference %} · reference {{ batch.reference }}{% endif %}</p>
+{%- set source_labels = {'collectr': 'Collectr', 'deckcheck': 'Deckcheck', 'ebay': 'eBay', 'buylist': 'Buylist'} -%}
+{%- set finish_labels = {'nonfoil': 'Non-foil', 'foil': 'Foil', 'etched': 'Etched foil'} -%}
+{%- set applied = batch.state == 'applied' -%}
+{#- Printing labels arrive as "Name · SET #n · finish"; show the finish as a word, not a stored code. -#}
+{%- macro printing_label(label) -%}
+{%- set parts = label.rsplit(' · ', 1) -%}
+{%- if parts|length == 2 and parts[1] in finish_labels %}{{ parts[0].replace(' #', ' · #') }} · {{ finish_labels[parts[1]] }}{% else %}{{ label.replace(' #', ' · #') }}{% endif -%}
+{%- endmacro -%}
+{#- One identity line under the card name: "SET · #n · Finish" (ui.card_identity). The matched card's
+    name leads only when it differs from the name in the file. -#}
+{%- macro identity_line(row) -%}
+{%- set parts = (row.match_label or '').replace('New: ', '', 1).split(' · ') -%}
+{%- if parts|length == 3 -%}{%- set printing = parts[1].split(' #', 1) -%}
+{{ ui.card_identity(printing[0], printing[1] if printing|length == 2 else '', [finish_labels.get(parts[2], parts[2]|title)], lead=[parts[0]] if parts[0] != row.name else []) }}
+{%- elif row.finish -%}{{ finish_labels.get(row.finish, row.finish|title) }}
+{%- endif -%}
+{%- endmacro -%}
+<header class="page-header workflow-header">
+  <div class="page-header-main">
+    <a class="back-link" href="{{ url_for('reconciliation.index') }}">{{ ui.icon('chevron-left') }}Reconcile</a>
+    <ol class="stepper workflow-stepper" aria-label="Reconciliation progress">
+      <li class="step is-complete"><span class="step-marker">{{ ui.icon('check') }}</span><span class="step-label">Upload<span class="visually-hidden"> (done)</span></span></li>
+      <li class="step is-complete"><span class="step-marker">{{ ui.icon('check') }}</span><span class="step-label">Map columns<span class="visually-hidden"> (done)</span></span></li>
+      {% if applied %}
+      <li class="step is-complete"><span class="step-marker">{{ ui.icon('check') }}</span><span class="step-label">Review<span class="visually-hidden"> (done)</span></span></li>
+      <li class="step is-complete" aria-current="step"><span class="step-marker">{{ ui.icon('check') }}</span><span class="step-label">Applied</span></li>
+      {% else %}
+      <li class="step" aria-current="step"><span class="step-marker">3</span><span class="step-label">Review</span></li>
+      <li class="step"><span class="step-marker">4</span><span class="step-label">Applied</span></li>
+      {% endif %}
+    </ol>
+    <h1 class="page-title">{{ 'Reconciliation saved' if applied else 'Review matched rows' }}</h1>
+    <p class="page-lede">{% if applied %}Your inventory and linked goal quantities are up to date. These are the changes saved from this file.{% else %}Select the rows to apply and check each proposed count. Nothing changes until you apply.{% endif %}</p>
+    <p class="workflow-file">{{ ui.icon('file') }}<span class="workflow-file-name">{{ batch.filename }}</span><span class="workflow-file-meta dot-facts"><span class="dot-list"><span class="dot-item">{{ source_labels.get(batch.source, batch.source|title) }}</span><span class="dot-item">{{ batch.kind|title }}</span><span class="dot-item nowrap">as of {{ batch.observed_on|shortdate }}</span>{% if batch.reference %}<span class="dot-item">reference {{ batch.reference }}</span>{% endif %}</span></span></p>
+  </div>
 </header>
 
-{% if batch.state == 'applied' %}
-  <div class="reconcile-notice"><strong>This reconciliation has been applied.</strong> The table below shows the saved inventory results.</div>
-  {% if results %}<div class="reconcile-table-wrap"><table class="reconcile-table">
+{#- The review table is the one wide step of the flow: it opts out of the narrow column; the header stays. -#}
+<div class="workflow-body{% if not applied %} page-wide{% endif %}"{% if applied %} data-reconcile-applied{% endif %}>
+{% if applied %}
+  {% if results %}<div class="table-wrap stack-table-wrap"><table class="data-table reconcile-table applied-table stack-table">
     <caption>Inventory changes recorded for this reconciliation</caption>
-    <thead><tr><th scope="col">Card</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Reference</th><th scope="col">Action</th></tr></thead>
-    <tbody>{% for result in results %}<tr><td>{{ result.name }}</td><td>{{ result.before }}</td><td>{{ result.after }}</td><td>{{ result.reference or '—' }}</td><td>{{ result.action }}</td></tr>{% endfor %}</tbody>
-  </table></div>{% else %}<p class="reconcile-empty">No inventory changes were recorded for this batch.</p>{% endif %}
-  <div class="reconcile-actions"><a class="reconcile-button-link" href="{{ url_for('reconciliation.index') }}">Upload another file</a><a href="{{ url_for('reconciliation.export_inventory') }}">Export inventory CSV</a></div>
+    <thead><tr><th scope="col">Card</th><th scope="col" class="num">Before</th><th scope="col" class="num">After</th><th scope="col">Reference</th><th scope="col">Action</th></tr></thead>
+    <tbody>{% for result in results %}<tr><td class="stack-table-title">{{ result.name }}</td><td data-label="Before" class="num">{{ result.before }}</td><td data-label="After" class="num">{{ result.after }}</td><td data-label="Reference">{{ result.reference or '—' }}</td><td data-label="Action">{{ result.action }}</td></tr>{% endfor %}</tbody>
+  </table></div>{% else %}{{ ui.empty_state('No inventory changes were recorded for this batch', None, 'reconcile', heading_level=3) }}{% endif %}
+  <div class="form-actions reconcile-actions"><a class="btn btn-secondary" href="{{ url_for('reconciliation.export_inventory') }}">{{ ui.icon('export') }}Export CSV</a><a class="btn btn-primary" href="{{ url_for('reconciliation.index') }}">{{ ui.icon('import') }}Upload another file</a></div>
 {% else %}
-  <div class="reconcile-notice"><strong>Review each row before applying.</strong> Snapshots replace the selected printing's count with the reported total; they are never added to counts from another tracker. A disposal subtracts its reported amount only when you selected “No, deduct them” during upload. “Already removed” records the transaction without changing counts.</div>
+  <div class="notice notice-info reconcile-notice">{{ ui.icon('info') }}<div class="notice-body"><p class="notice-title">Check each row before you apply it.</p><p>{% if batch.kind == 'snapshot' %}Each selected card's count is replaced by the total in the file. Counts from other trackers are never added to it.{% elif batch.basis == 'already_reflected' %}Each selected sale is recorded in history. CardChart counts do not change.{% else %}Each selected sale is subtracted from its CardChart count.{% endif %}</p></div></div>
   <form class="reconcile-review-form" data-kind="{{ batch.kind }}" data-basis="{{ batch.basis }}" method="post" action="{{ url_for('reconciliation.review', batch_id=batch.id) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="preview_token" value="{{ preview_token }}">
-    <div class="reconcile-table-wrap"><table class="reconcile-table review-table">
-      <caption>Rows from {{ batch.filename }}. Duplicate transactions are already recorded and cannot be applied again.</caption>
-      <thead><tr><th scope="col">Apply</th><th scope="col">CSV row</th><th scope="col">Card and match</th><th scope="col">Inventory printing</th><th scope="col">Current</th><th scope="col">CSV quantity</th><th scope="col">Proposed</th><th scope="col">Review note</th></tr></thead>
+    <div class="table-wrap stack-table-wrap review-wrap"><table class="data-table review-table stack-table">
+      <caption>Rows from {{ batch.filename }}. Rows already recorded cannot be applied again.</caption>
+      <thead><tr><th scope="col">Apply</th><th scope="col" class="num">CSV row</th><th scope="col">Card and match</th><th scope="col">Inventory printing</th><th scope="col" class="num">Current</th><th scope="col">CSV quantity</th><th scope="col">Proposed</th><th scope="col">Review note</th></tr></thead>
       <tbody>{% for row in rows %}
-        {% set row_label = 'row-' ~ row.index %}
         <tr data-reconcile-row data-new-identity="{{ row.metadata.scryfall_id ~ ':' ~ row.finish if row.metadata else '' }}" data-quantity="{{ row.quantity }}" class="{% if row.blocked %}row-blocked{% endif %}{% if row.duplicate %} row-duplicate{% endif %}">
-          <td><label class="reconcile-check" for="apply_{{ row.index }}"><input id="apply_{{ row.index }}" type="checkbox" name="apply_{{ row.index }}" value="yes" {% if row.duplicate %}disabled{% endif %}><span class="visually-hidden">Apply CSV row {{ row.index }}</span></label>{% if row.duplicate %}<span class="reconcile-state">Already applied</span>{% endif %}</td>
-          <td>{{ row.line or row.index }}</td>
-          <td><strong>{{ row.name or 'Unidentified card' }}</strong>
-            {% if row.finish %}<small>{{ row.finish|title }}</small>{% endif %}
-            {% if row.match_label %}<small>{{ row.match_label }}</small>{% endif %}
-            {% if row.metadata %}<small>{{ row.metadata.set_name or row.metadata.set_code }}{% if row.metadata.collector_number %} #{{ row.metadata.collector_number }}{% endif %}</small>{% endif %}
+          <td class="review-apply"><label class="reconcile-check" for="apply_{{ row.index }}"><input id="apply_{{ row.index }}" type="checkbox" name="apply_{{ row.index }}" value="yes" {% if row.duplicate %}disabled{% endif %}><span class="reconcile-check-text" aria-hidden="true">Apply</span><span class="visually-hidden">Apply CSV row {{ row.index }}</span></label>{% if row.duplicate %}{{ ui.badge('Already applied', 'neutral', 'check') }}{% endif %}</td>
+          <td class="num review-line" data-label="CSV row">{{ row.line or row.index }}</td>
+          <td class="review-card">
+            <div class="review-card-inner">
+              {% if row.metadata and row.metadata.image_url %}<img class="review-thumb" src="{{ row.metadata.image_url }}" alt="" loading="lazy" width="48" height="67">{% endif %}
+              <div class="review-card-text">
+                <strong class="break-anywhere">{{ row.name or 'Unidentified card' }}</strong>
+                {%- set identity = identity_line(row) %}
+                {% if identity %}<small class="review-identity break-anywhere">{{ identity }}</small>{% endif %}
+              </div>
+            </div>
           </td>
-          <td><label class="visually-hidden" for="card_{{ row.index }}">Inventory printing for CSV row {{ row.index }}</label>
-            <select id="card_{{ row.index }}" name="card_{{ row.index }}">
-              <option value="">{% if row.metadata %}New printing from cached Scryfall data{% else %}Choose a printing…{% endif %}</option>
-              {% for item in inventory %}<option value="{{ item.id }}" data-quantity="{{ item.quantity }}" {% if row.card_id|string == item.id|string %}selected{% endif %}>{{ item.label }} · Qty {{ item.quantity }}</option>{% endfor %}
+          <td class="review-printing stack-cell-full" data-label="Inventory printing"><label class="visually-hidden" for="card_{{ row.index }}">Inventory printing for CSV row {{ row.index }}</label>
+            {%- set chosen = namespace(label='') %}
+            <select id="card_{{ row.index }}" name="card_{{ row.index }}" data-printing-select>
+              <option value="">{% if row.metadata %}New printing from saved Scryfall card data{% else %}Choose a printing…{% endif %}</option>
+              {% for item in inventory %}{% set option_label = printing_label(item.label) ~ ' · Qty ' ~ item.quantity %}{% if row.card_id|string == item.id|string %}{% set chosen.label = option_label %}{% endif %}<option value="{{ item.id }}" data-quantity="{{ item.quantity }}" {% if row.card_id|string == item.id|string %}selected{% endif %}>{{ option_label }}</option>{% endfor %}
             </select>
-            {% if not row.card_id and not row.metadata and not row.duplicate %}<details>
+            {#- The chosen printing's facts after its name (set, number, finish, quantity), in the shared
+                separator form, for when the closed select cuts the end of the option. reconciliation.js keeps it in step with the select and hides it while the select shows the
+                whole option; without scripts it shows whenever a printing is chosen. Screen readers already
+                hear the select's value, so the line is hidden from them. -#}
+            <p class="printing-facts" data-printing-facts aria-hidden="true"{% if not chosen.label %} hidden{% endif %}>{% if chosen.label %}{{ ui.sep_list(chosen.label.split(' · ')[1:]) }}{% endif %}</p>
+            {% if not row.card_id and not row.metadata and not row.duplicate %}<details class="details details-quiet">
               <summary>Match a printing outside inventory</summary>
-              <label for="printing_{{ row.index }}">Scryfall printing ID</label><input id="printing_{{ row.index }}" name="printing_{{ row.index }}" type="text" autocomplete="off">
-              <label for="printing_finish_{{ row.index }}">Finish</label><select id="printing_finish_{{ row.index }}" name="printing_finish_{{ row.index }}">{% for finish in ['nonfoil', 'foil', 'etched'] %}<option value="{{ finish }}" {{ 'selected' if row.finish == finish }}>{{ finish|title }}</option>{% endfor %}</select>
-              <small>Use Update printing matches, then review the resolved printing before applying.</small>
+              <div class="details-body">
+                <div class="field"><label class="field-label" for="printing_{{ row.index }}">Scryfall printing ID</label><input id="printing_{{ row.index }}" name="printing_{{ row.index }}" type="text" autocomplete="off" aria-describedby="printing_hint_{{ row.index }}"></div>
+                <div class="field"><label class="field-label" for="printing_finish_{{ row.index }}">Finish</label><select id="printing_finish_{{ row.index }}" name="printing_finish_{{ row.index }}">{% for finish in ['nonfoil', 'foil', 'etched'] %}<option value="{{ finish }}" {{ 'selected' if row.finish == finish }}>{{ finish_labels[finish] }}</option>{% endfor %}</select></div>
+                <p class="field-hint" id="printing_hint_{{ row.index }}">Use Update printing matches, then review the resolved printing before applying.</p>
+              </div>
             </details>{% endif %}
           </td>
-          <td data-current>{{ row.current_quantity if row.current_quantity is not none else '—' }}</td>
-          <td>{% if batch.kind == 'snapshot' %}<label class="visually-hidden" for="quantity_{{ row.index }}">Snapshot quantity for CSV row {{ row.index }}</label><input id="quantity_{{ row.index }}" class="reconcile-quantity" type="number" name="quantity_{{ row.index }}" min="0" max="1000000" step="1" value="{{ row.quantity }}">{% else %}{{ row.quantity }}{% endif %}</td>
-          <td data-proposed>{% if batch.kind == 'snapshot' %}Set to entered total{% elif batch.basis == 'already_reflected' %}No count change{% elif row.proposed_quantity is not none %}{{ row.proposed_quantity }}{% else %}Review required{% endif %}</td>
-          <td>{% if row.duplicate %}<span>Duplicate transaction. It was recorded previously.</span>{% elif row.message %}<span>{{ row.message }}</span>{% elif row.blocked %}<span>Review required before this row can be applied.</span>{% else %}<span>{{ row.match_label or 'Matched by printing identity' }}</span>{% endif %}</td>
+          <td class="num review-current" data-label="Current" data-current>{{ row.current_quantity if row.current_quantity is not none else '—' }}</td>
+          <td class="review-quantity" data-label="CSV quantity">{% if batch.kind == 'snapshot' %}<label class="visually-hidden" for="quantity_{{ row.index }}">Snapshot quantity for CSV row {{ row.index }}</label><input id="quantity_{{ row.index }}" class="reconcile-quantity" type="number" name="quantity_{{ row.index }}" min="0" max="1000000" step="1" inputmode="numeric" value="{{ row.quantity }}">{% else %}{{ row.quantity }}{% endif %}</td>
+          <td class="review-proposed" data-label="Proposed" data-proposed aria-live="polite">{% if batch.kind == 'snapshot' %}Set to entered total{% elif batch.basis == 'already_reflected' %}No count change{% elif row.proposed_quantity is not none %}{{ row.proposed_quantity }}{% else %}Review required{% endif %}</td>
+          <td class="review-note stack-cell-full" data-label="Review note">{% if row.duplicate %}<span>Duplicate transaction. It was recorded previously.</span>{% elif row.message %}<span class="review-note-warn">{{ ui.icon('warning') }}<span>{{ row.message }}</span></span>{% elif row.blocked %}<span class="review-note-warn">{{ ui.icon('warning') }}<span>Review required before this row can be applied.</span></span>{% elif row.metadata %}<span>New printing from saved Scryfall card data. It is added when applied.</span>{% else %}<span>Exact printing match</span>{% endif %}</td>
         </tr>
       {% else %}<tr><td colspan="8">No rows are available to review.</td></tr>{% endfor %}</tbody>
     </table></div>
-    <div class="reconcile-confirmation">
-      <label class="reconcile-check" for="confirmed"><input id="confirmed" name="confirmed" type="checkbox" value="yes" required>
-        {% if batch.kind == 'snapshot' %}I reviewed these rows as total counts, not sums from multiple trackers.{% elif batch.basis == 'already_reflected' %}I reviewed these completed disposals and confirm their quantities are already removed from the source counts.{% else %}I reviewed these completed disposals and confirm selected amounts should be deducted from current counts.{% endif %}
+    <div class="panel reconcile-confirmation">
+  <p class="apply-effect" id="apply-effect">{% if batch.kind == 'snapshot' %}Applying sets each selected printing's count to the total you entered.{% elif batch.basis == 'already_reflected' %}Applying records the selected transactions without changing CardChart counts.{% else %}Applying subtracts each selected row's quantity from its CardChart count.{% endif %}</p>
+      <label class="choice-row" for="confirmed"><input id="confirmed" name="confirmed" type="checkbox" value="yes" required aria-describedby="confirmed-hint">
+        <span class="choice-text"><span class="choice-title">{% if batch.kind == 'snapshot' %}I reviewed these rows as total counts, not sums from multiple trackers.{% elif batch.basis == 'already_reflected' %}I reviewed these completed disposals and confirm their quantities are already removed from CardChart counts.{% else %}I reviewed these completed disposals and confirm selected amounts should be deducted from CardChart counts.{% endif %}</span><span class="choice-hint">Required before applying.</span></span>
       </label>
-      <p>Only select rows you intend to apply. Ambiguous matches can be resolved by choosing the exact printing. Duplicate transactions stay disabled.</p>
-      <p>For snapshots, select one row per printing and enter a combined total if the file splits copies across several rows. New printings need a local Scryfall bulk cache. Split mixed lots and review physical returns separately.</p>
+      <div class="field-hint reconcile-guidance" id="confirmed-hint">
+        <p>Select only the rows you want to apply. If a row matches the wrong card, choose the exact printing from its list. Rows already recorded cannot be selected.</p>
+        <p>{% if batch.kind == 'snapshot' %}If the file lists one card on several rows, select one of them and enter the combined total.{% else %}If the file lists one card on several rows, select every row you want to record. Each row is recorded separately.{% endif %} A card that is not in your collection yet needs Scryfall card data; refresh it on the Reconcile page.</p>
+      </div>
     </div>
-    <div class="reconcile-actions"><a href="{{ url_for('reconciliation.index') }}">Back to import history</a><button type="submit" name="action" value="match" formnovalidate class="secondary-button">Update printing matches</button><button type="submit" name="action" value="apply">Apply selected rows</button></div>
+    {%- set selectable = rows|rejectattr('duplicate')|list|length %}
+    <div class="form-actions reconcile-secondary-actions"><a class="btn btn-quiet" href="{{ url_for('reconciliation.index') }}">{{ ui.icon('chevron-left') }}Back to Reconcile</a><button type="submit" name="action" value="match" formnovalidate class="btn btn-secondary" data-pending-label="Updating matches…">{{ ui.icon('refresh') }}<span class="btn-label">Update printing matches</span></button></div>
+    {#- Sticky footer: one status line and the apply action. reconciliation.js keeps Apply disabled until
+        the confirmation is ticked and a row is selected; without scripts it stays enabled and the server checks. -#}
+    <div class="action-bar apply-bar">
+      <p class="action-bar-status apply-summary" aria-live="polite"><strong data-apply-count data-total="{{ selectable }}">0 of {{ selectable }} {{ 'row' if selectable == 1 else 'rows' }} selected</strong><span class="apply-hint" id="apply-hint" data-apply-hint hidden>Tick the confirmation to apply.</span></p>
+      <div class="action-bar-actions"><button class="btn btn-primary" type="submit" name="action" value="apply" data-apply-button aria-describedby="apply-hint apply-effect" data-pending-label="Applying…">{{ ui.icon('check') }}<span class="btn-label">Apply selected rows</span></button></div>
+    </div>
   </form>
 {% endif %}
+</div>
 {% endblock %}

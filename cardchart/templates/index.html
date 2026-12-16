@@ -1,61 +1,253 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{% block title %}Collection · CardChart{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='collection.css') }}">{% endblock %}
+
+{#- "LTR · #246 · Mythic": the printing identity shown on tiles, rows and the inspector. -#}
+{% macro identity(card) -%}
+{{ ui.sep_list([card.set_code|upper, '#' ~ card.collector_number, card.rarity|capitalize]) }}
+{%- endmacro %}
+
+{% macro since_added(movement, card) -%}
+{%- if movement %}
+<p class="since-added">{{ ui.delta(movement.change_gbp, movement.percent) }}<span class="since-added-label">{{ ui.sep_list(['since added', movement.quantity ~ ' of ' ~ card.quantity ~ ' copies' if movement.quantity < card.quantity else '']) }}</span></p>
+{%- endif %}
+{%- endmacro %}
+
+{#- Finish is always a neutral badge, in the same words as the filter chips. -#}
+{% macro finish_badge(card) -%}
+{{ ui.badge(card.finish_display or card.finish, 'neutral') }}
+{%- endmacro %}
+
+{% macro inspector(view) -%}
+{%- set card = view.card %}
+<dialog id="inventory-{{ card.id }}" class="inspector" aria-labelledby="inventory-title-{{ card.id }}">
+  <div class="inspector-head">
+    <h2 class="inspector-title" id="inventory-title-{{ card.id }}">{{ ui.keep_hyphens(card.name) }}</h2>
+    <button type="button" class="btn btn-quiet btn-icon" data-close-dialog aria-label="Close inspector">{{ ui.icon('close') }}</button>
+  </div>
+  <div class="inspector-body">
+    <div class="inspector-summary">
+      <span class="card-art">{% if card.image_url %}<img src="{{ card.image_url }}" alt="" loading="lazy">{% else %}<span class="card-art-placeholder">No image</span>{% endif %}</span>
+      <div class="inspector-facts">
+        <p class="inspector-identity">{{ identity(card) }}</p>
+        <p>{{ ui.keep_hyphens(card.set_name) }}</p>
+        <p class="badge-row">{{ finish_badge(card) }}{{ ui.badge('×' ~ card.quantity ~ ' held') }}</p>
+      </div>
+    </div>
+    <div class="inspector-section">
+      <p class="inspector-label">Line value, {{ card.quantity }}&nbsp;{{ 'copy' if card.quantity == 1 else 'copies' }}</p>
+      <p class="inspector-price{% if view.line_gbp is none %} is-unavailable{% endif %}">{% if view.line_gbp is not none %}{{ ui.gbp(view.line_gbp) }}{% else %}No guide price{% endif %}</p>
+      {%- if view.line_gbp is none %}<p class="inspector-why">Scryfall lists no guide price for this exact printing and finish.</p>{% endif %}
+      <dl class="facts">
+        <dt>Guide price, each</dt><dd>{% if view.price.gbp is not none %}{{ ui.gbp(view.price.gbp) }}{% if view.price.eur is not none %} <span class="facts-sub nowrap">({{ view.price.eur|money('€') }})</span>{% endif %}{% else %}<span class="text-3">No guide price</span>{% endif %}</dd>
+        <dt>Since added</dt><dd>{% if view.movement %}{{ ui.delta(view.movement.change_gbp, view.movement.percent) }}{% else %}<span class="facts-sub">Not enough price history</span>{% endif %}</dd>
+        {%- if view.movement %}
+        <dt>Starting guide, for {{ view.movement.quantity }} {{ 'copy' if view.movement.quantity == 1 else 'copies' }}</dt><dd>{{ ui.gbp(view.movement.baseline_gbp) }} <span class="facts-sub nowrap">recorded {{ view.movement.baseline_from|shortdate }}</span></dd>
+        {%- endif %}
+      </dl>
+    </div>
+    <a class="btn btn-primary btn-block" href="{{ url_for('main.card_detail', card_id=card.id) }}">View card details{{ ui.icon('chevron-right') }}</a>
+  </div>
+</dialog>
+{%- endmacro %}
+
 {% block content %}
-<header class="page-heading inventory-heading">
-  <div class="heading-row">
-<div>
-<h1>Collection</h1>
-<p>Your cards, all in one place.</p>
-</div>
-<a class="button-link" href="{{ url_for('main.upload') }}">Import cards</a>
+{%- set has_inventory = inventory_count > 0 %}
+{%- set partial = priced_count < inventory_count %}
+{%- set stale = guide_metadata.stale %}
+<header class="page-header collection-header">
+  <div class="page-header-main">
+    <h1 class="page-title">Collection</h1>
+    {%- if not has_inventory %}
+    <p class="page-lede">Your cards, their exact printings and their guide values.</p>
+    {%- endif %}
+  </div>
+  {%- if has_inventory %}
+  <div class="page-actions">
+    <a class="btn btn-secondary" href="{{ url_for('reconciliation.export_inventory') }}">{{ ui.icon('export') }}Export CSV</a>
+    <a class="btn btn-primary" href="{{ url_for('main.upload') }}">{{ ui.icon('import') }}Import cards</a>
+  </div>
+  {%- endif %}
+</header>
+
+{%- if not has_inventory %}
+{{ ui.empty_state('No cards imported yet', 'Import a collection CSV to see your cards, their guide values and your collection total.', 'import', url_for('main.upload'), 'Import cards', 'import') }}
+{%- else %}
+
+{%- if stale %}{{ ui.stale_banner(guide_metadata.source_updated_at) }}{% endif %}
+<p class="collection-summary">
+  <span class="collection-summary-value">{% if inventory_total is not none %}{{ ui.gbp(inventory_total) }}{% else %}Value unavailable{% endif %}</span>
+  <span class="collection-summary-scope">whole collection</span>
+  <span class="summary-break" aria-hidden="true"></span>
+  {{ ui.sep_list([inventory_quantity ~ (' card' if inventory_quantity == 1 else ' cards'), inventory_count ~ (' line' if inventory_count == 1 else ' lines')], 'collection-summary-counts') }}
+  {%- if partial %}{{ ui.badge('Partial estimate', 'warn', 'warning') }}{% endif %}
+</p>
+
+{#- The controls wrapper only arranges the phone layout (search and layout toggle on one row, sort
+    and Filters on the next); wider screens lay the toolbar and filters out as if it were absent. -#}
+<div class="collection-controls">
+<form class="toolbar toolbar-sticky collection-toolbar" id="collection-tools" method="get" action="{{ url_for('main.inventory') }}" role="search" aria-label="Search and sort your collection">
+  <label class="field collection-search">
+    <span class="visually-hidden">Search your collection by name, set, number or finish</span>
+    <span class="search-field">{{ ui.icon('search') }}<input type="search" name="q" value="{{ search_query }}" placeholder="Search cards" enterkeyhint="search"></span>
+  </label>
+  <label class="field field-compact collection-sort">
+    <span class="visually-hidden">Sort</span>
+    <select name="sort" data-auto-submit>{% for value, label in sort_options %}<option value="{{ value }}" {{ 'selected' if selected_sort == value }}>{{ label }}</option>{% endfor %}</select>
+  </label>
+  {%- if selected_view != 'grid' %}<input type="hidden" name="view" value="{{ selected_view }}">{% endif %}
+  {%- if filters.finish != 'all' %}<input type="hidden" name="finish" value="{{ filters.finish }}">{% endif %}
+  {%- if filters.rarity %}<input type="hidden" name="rarity" value="{{ filters.rarity }}">{% endif %}
+  {%- if filters.priced %}<input type="hidden" name="priced" value="{{ filters.priced }}">{% endif %}
+  <noscript><button class="btn btn-secondary" type="submit">Apply</button></noscript>
+  <nav class="segmented collection-views" aria-label="Layout">
+    {%- for value, label, icon_name in (('grid', 'Grid', 'grid'), ('list', 'List', 'list')) %}
+    <a class="segmented-option" href="{{ collection_url(view=value) }}"{% if selected_view == value %} aria-current="true"{% endif %}>{{ ui.icon(icon_name) }}<span class="segmented-label">{{ label }}</span></a>
+    {%- endfor %}
+  </nav>
+</form>
+
+<details class="filter-panel" id="collection-filters" data-collapse-on-phone open>
+  <summary class="btn btn-secondary filter-toggle">{{ ui.icon('filter') }}<span>Filters</span>{#- Counts only the filters inside this panel; the search box sits outside it. -#}{% if filter_count %}<span class="filter-count" aria-label="{{ filter_count }} active">{{ filter_count }}</span>{% endif %}{{ ui.icon('chevron-down', cls='filter-toggle-chevron') }}</summary>
+  <div class="filter-body">
+    <div class="filter-group" role="group" aria-labelledby="filter-finish">
+      <span class="filter-label" id="filter-finish">Finish</span>
+      <div class="chip-row">
+        {%- for option in facets.finish %}
+        <a class="chip{% if option.value != 'all' and not option.count %} is-zero{% endif %}" href="{{ collection_url(finish=option.value) }}"{% if filters.finish == option.value %} aria-current="true"{% endif %}>{{ option.label }}{% if option.value != 'all' %} <span class="chip-count">{{ option.count }}</span>{% endif %}</a>
+        {%- endfor %}
+      </div>
+    </div>
+    <div class="filter-group" role="group" aria-labelledby="filter-rarity">
+      <span class="filter-label" id="filter-rarity">Rarity</span>
+      <div class="chip-row">
+        {#- Every rarity in the collection stays listed (a count may be 0), so the filters never shift. -#}
+        {%- for option in facets.rarity %}
+        <a class="chip{% if option.value and not option.count %} is-zero{% endif %}" href="{{ collection_url(rarity=option.value) }}"{% if filters.rarity == option.value %} aria-current="true"{% endif %}>{{ option.label }}{% if option.value %} <span class="chip-count">{{ option.count }}</span>{% endif %}</a>
+        {%- endfor %}
+      </div>
+    </div>
+    <div class="filter-group filter-group-end">
+      <label class="filter-set">
+        <span class="filter-label">Set</span>
+        <select name="set" form="collection-tools" data-auto-submit>
+          <option value="">All sets</option>
+          {%- for option in facets.set %}
+          <option value="{{ option.value }}"{% if filters.set == option.value %} selected{% endif %}>{{ option.label }} ({{ option.count }})</option>
+          {%- endfor %}
+        </select>
+      </label>
+      {%- if partial or filters.priced %}
+      <a class="chip{% if not facets.unpriced %} is-zero{% endif %}" href="{{ collection_url(priced='' if filters.priced else 'no') }}"{% if filters.priced %} aria-current="true"{% endif %}>{{ ui.icon('tag') }}Unpriced only <span class="chip-count">{{ facets.unpriced }}</span></a>
+      {%- endif %}
+    </div>
+  </div>
+</details>
 </div>
 
-</header>
-<form class="inventory-controls" method="get" action="{{ url_for('main.inventory') }}">
-  <label>Search <input type="search" name="q" value="{{ search_query }}" placeholder="Name, set, number, or finish">
-</label>
-  <label>Sort <select name="sort">{% for value, label in sort_options %}<option value="{{ value }}" {{ 'selected' if selected_sort == value }}>{{ label }}</option>{% endfor %}</select>
-</label>
-  <button type="submit">Apply</button>{% if search_query or selected_sort != 'name-asc' %}<a href="{{ url_for('main.inventory') }}">Clear</a>{% endif %}
-</form>
-<div class="inventory-results-summary">{{ total_results }} matching cards · Page {{ page }} of {{ total_pages }}</div>
-<div class="collector-grid">
-{% for view in card_views %}
-{% set card = view.card %}
-  <article class="collector-card">
-    <button type="button" class="collector-art pocket-button" data-open-dialog="inventory-{{ card.id }}" aria-label="Inspect {{ card.name }}">{% if card.image_url %}<img src="{{ card.image_url }}" alt="{{ card.name }}" loading="lazy">{% else %}<span class="placeholder">No image</span>{% endif %}</button>
-    <h2>
-<a href="{{ url_for('main.card_detail', card_id=card.id) }}">{{ card.name }}</a>
-</h2>
-    <p>{{ card.set_name }} #{{ card.collector_number }}</p>
-<p>{{ card.finish_display }} · Qty {{ card.quantity }}</p>
-    <strong>{% if view.line_gbp is not none %}≈ £{{ view.line_gbp }}{% else %}Unavailable{% endif %}</strong>
-    <dialog id="inventory-{{ card.id }}" class="inspector" aria-labelledby="inventory-title-{{ card.id }}">
-<div class="inspector-head">
-<h2 id="inventory-title-{{ card.id }}">{{ card.name }}</h2>
-<button type="button" data-close-dialog>Close</button>
+{%- if active_filters %}
+<div class="active-filters">
+  <span class="filter-label">Showing</span>
+  <ul class="chip-row" aria-label="Active search and filters">
+    {%- for item in active_filters %}
+    <li><a class="chip chip-remove" href="{{ item.remove_url }}" aria-label="Remove {% if item.kind != 'Price' %}{{ item.kind|lower }} {% endif %}{{ item.label }}">{#- "Unpriced only" names itself; no control is labelled Price. #}{% if item.kind != 'Price' %}<span class="chip-kind">{{ item.kind }}</span>{% endif %}{{ item.label }}{{ ui.icon('close') }}</a></li>
+    {%- endfor %}
+  </ul>
+  {#- With only a search term there is no filter to clear, so the link names the search. -#}
+  <a class="clear-all" href="{{ clear_url }}">{{ 'Clear search' if active_filters|rejectattr('kind', 'equalto', 'Search')|list|length == 0 else 'Clear all' }}</a>
 </div>
-<div class="inspector-body">{% if card.image_url %}<img src="{{ card.image_url }}" alt="">{% endif %}<div>
-<p>{{ card.set_name }} #{{ card.collector_number }} · {{ card.finish_display }} · Qty {{ card.quantity }}</p>
-<p>Exact printing guide: {% if view.price.gbp is not none %}≈ £{{ view.price.gbp }}{% else %}Unavailable{% endif %}</p>
-<p>Line value: {% if view.line_gbp is not none %}≈ £{{ view.line_gbp }}{% else %}Unavailable{% endif %}</p>
-<a href="{{ url_for('main.card_detail', card_id=card.id) }}">View card details and price history</a>
+{%- endif %}
+
+{%- set filtered = active_filters|length > 0 %}
+{#- The whole-collection counts sit in the summary above, so the results line appears only under a
+    search or filter (matching counts) or when there is more than one page ("Page 1 of 4" on every
+    page, so page 1 and later pages look the same). -#}
+{%- if filtered or total_pages > 1 %}
+<div class="results-line collection-results{% if not filtered %} collection-results-page-only{% endif %}">
+  {%- if filtered %}
+  <p>
+    {%- set matching_value %}{% if matching_total.gbp is not none %}{{ ui.gbp(matching_total.gbp) }} matching value{% else %}Matching value unavailable{% endif %}{% endset %}
+    {#- Cards first, then lines, as in the summary above: "9 matching cards · 6 lines". -#}
+    {{ ui.sep_list(['<strong>'|safe ~ matching_total.quantity ~ (' matching card' if matching_total.quantity == 1 else ' matching cards') ~ '</strong>'|safe, matching_total.line_count ~ (' line' if matching_total.line_count == 1 else ' lines'), matching_value if matching_total.line_count else '']) }}
+  </p>
+  {%- if matching_total.unpriced_count and matching_total.gbp is not none %}
+  <p class="results-note">{{ ui.icon('info') }}{{ matching_total.unpriced_count }} unpriced {{ 'line is' if matching_total.unpriced_count == 1 else 'lines are' }} not counted</p>
+  {%- endif %}
+  {%- endif %}
+  {%- if total_pages > 1 %}<p class="results-page">Page {{ page }} of {{ total_pages }}</p>{% endif %}
 </div>
-</div>
-</dialog>
+{%- endif %}
+
+{%- if not card_views %}
+{#- One plain sentence: Nothing in your collection matches “term” with Foil and etched foil and Mythic. A hyphenated term
+    does not break at its hyphen. -#}
+{%- set searched = active_filters|selectattr('kind', 'equalto', 'Search')|list %}
+{%- set others = active_filters|rejectattr('kind', 'equalto', 'Search')|map(attribute='label')|list %}
+{%- set filter_words %}{% for label in others %}{% if not loop.first %}{{ ' and ' if loop.last else ', ' }}{% endif %}{{ ui.keep_hyphens(label) }}{% endfor %}{% endset %}
+{#- With only a search term there is no filter to clear, so the message and the button name the search. -#}
+{%- set search_only = searched and not others %}
+{#- The heading already says "No cards match", so the sentence opens differently. -#}
+{%- set no_match_text %}Nothing in your collection matches {% if searched %}{{ ui.keep_hyphens(searched[0].label) }}{% if others %} with {{ filter_words }}{% endif %}{% else %}the filters {{ filter_words }}{% endif %}. Try another name, set, number or finish, or {{ 'clear the search' if search_only else 'clear them' }}.{% endset %}
+{{ ui.empty_state('No cards match', no_match_text, 'search', clear_url, 'Clear search' if search_only else 'Clear all') }}
+{%- elif selected_view == 'list' %}
+<div class="card-list collection-list" role="list">
+  <div class="card-list-head" aria-hidden="true"><span></span><span>Card</span><span class="card-list-finish">Finish</span><span class="card-list-qty">Qty</span><span>Each</span><span>Line value</span><span>Since added</span></div>
+  {%- for view in card_views %}
+  {%- set card = view.card %}
+  <article class="card-row" role="listitem">
+    <span class="card-art card-row-thumb">{% if card.image_url %}<img src="{{ card.image_url }}" alt="" loading="lazy">{% endif %}</span>
+    <a class="card-row-main card-row-link" href="{{ url_for('main.card_detail', card_id=card.id) }}">
+      <span class="card-row-name">{{ ui.keep_hyphens(card.name) }}</span>
+      <span class="card-row-meta"><span class="row-identity">{{ identity(card) }}</span></span>
+    </a>
+    <span class="row-inline"><span class="visually-hidden">, </span>{{ finish_badge(card) }}<span class="tile-qty">×{{ card.quantity }}</span></span>
+    <span class="card-row-finish">{{ finish_badge(card) }}</span>
+    <span class="card-row-qty num">×{{ card.quantity }}</span>
+    <span class="card-row-unit num">{% if view.price.gbp is not none %}{{ ui.gbp(view.price.gbp) }}{% else %}<span class="text-3">No guide price</span>{% endif %}</span>
+    {#- row-label names the figure: visible on phones (no column heads there), for screen readers elsewhere. -#}
+    <span class="card-row-value num"><span class="row-label">Line value, {{ card.quantity }}&nbsp;{{ 'copy' if card.quantity == 1 else 'copies' }}</span>{% if view.line_gbp is not none %}<span>{{ ui.gbp(view.line_gbp) }}</span>{% if card.quantity > 1 and view.price.gbp is not none %}<small class="row-each">{{ ui.gbp(view.price.gbp) }} each</small>{% endif %}{% else %}<span class="row-unpriced">No guide price</span>{% endif %}</span>
+    <span class="card-row-delta"><span class="row-label">Since added</span>{% if view.movement %}{{ ui.delta(view.movement.change_gbp, view.movement.percent) }}{% else %}<span class="row-none">Not enough price history</span>{% endif %}</span>
   </article>
-{% else %}<p>{% if inventory_count %}No cards match this search.{% else %}No cards imported yet. <a href="{{ url_for('main.upload') }}">Import a CSV</a>.{% endif %}</p>{% endfor %}
+  {%- endfor %}
 </div>
-{% if total_pages > 1 %}<nav class="pagination" aria-label="Collection pages">{% if page > 1 %}<a href="{{ url_for('main.inventory', q=search_query, sort=selected_sort, page=page-1) }}">Previous</a>{% endif %}<span>Page {{ page }} of {{ total_pages }}</span>{% if page < total_pages %}<a href="{{ url_for('main.inventory', q=search_query, sort=selected_sort, page=page+1) }}">Next</a>{% endif %}</nav>{% endif %}
-<section class="collection-summary">
-<h2>Collection guide value</h2>  <div class="inventory-value-summary">
-<span>Collection guide value</span>
-<strong>{% if inventory_total is not none %}≈ £{{ inventory_total }}{% else %}Unavailable{% endif %}</strong>
-<small>{% if priced_count < inventory_count %}Partial estimate · {% endif %}{{ priced_count }} of {{ inventory_count }} inventory lines priced</small>
+{%- else %}
+<div class="card-grid collection-grid">
+{%- for view in card_views %}
+{%- set card = view.card %}
+  <article class="card-tile">
+    <button type="button" class="card-art" data-open-dialog="inventory-{{ card.id }}" aria-label="Inspect {{ card.name }}">{% if card.image_url %}<img src="{{ card.image_url }}" alt="" loading="lazy">{% else %}<span class="card-art-placeholder">No image</span>{% endif %}</button>
+    <div class="card-tile-body">
+      <a class="card-tile-link" href="{{ url_for('main.card_detail', card_id=card.id) }}">
+        <h2 class="card-tile-name">{{ ui.keep_hyphens(card.name) }}</h2>
+        <p class="card-tile-meta">{{ identity(card) }}</p>
+      </a>
+      <div class="tile-holding">
+        {{ finish_badge(card) }}
+        <span class="tile-qty" aria-label="Quantity {{ card.quantity }}">×{{ card.quantity }}</span>
+      </div>
+      {%- if view.line_gbp is not none %}
+      <p class="card-tile-price"><span>{{ ui.gbp(view.line_gbp) }}</span>{% if card.quantity > 1 %}<span class="card-tile-sub">{{ ui.gbp(view.price.gbp) }} each</span>{% endif %}</p>
+      {%- else %}
+      <p class="card-tile-price is-unavailable">No guide price</p>
+      {%- endif %}
+      {{ since_added(view.movement, card) }}
+    </div>
+    {{ inspector(view) }}
+  </article>
+{%- endfor %}
 </div>
-  <p class="price-note">Exact printing and finish, multiplied by quantity{% if rate_info %} · ECB rate {{ rate_info.rate_date }}{% endif %}. {% if guide_metadata and guide_metadata.source_updated_at %}Guide updated {{ guide_metadata.source_updated_at }}{% if guide_metadata.stale %} · Stale{% endif %}.{% endif %}</p>
-  {% if guide_metadata is defined %}<form method="post" action="{{ url_for('main.refresh_guides') }}">
-<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-<input type="hidden" name="return_to" value="{{ request.full_path }}">
-<button type="submit">Refresh guides</button>
-</form>{% endif %}</section>
+{%- endif %}
+
+{{ ui.pagination(page, total_pages, 'main.inventory', query_params, 'Collection pages') }}
+
+<footer class="collection-foot" aria-label="About these values">
+  <div class="collection-foot-text">
+    <p class="collection-foot-title">Collection guide value: whole collection</p>
+    <p>{{ priced_count }} of {{ inventory_count }} inventory lines priced.{% if partial %} Lines without a guide price are left out of every total.{% endif %} Exact printing and finish, multiplied by quantity. Guide values are estimates, not sale prices.</p>
+    {{ ui.trust_line(guide_metadata, rate_info) }}
+  </div>
+  {%- if not stale %}{{ ui.refresh_guides_form(request.full_path if request.query_string else request.path) }}{% endif %}
+</footer>
+{%- endif %}
 {% endblock %}

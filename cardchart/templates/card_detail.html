@@ -1,52 +1,134 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{% import "_history_chart.html" as charts with context %}
+{% block title %}{{ card.name }} · CardChart{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='chart.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='collection.css') }}">{% endblock %}
 {% block content %}
-<section class="detail">
-  {% if card.image_url %}<img src="{{ card.image_url }}" alt="{{ card.name }}">{% endif %}
-  <div>
-<h1>{{ card.name }}</h1>
-<p>{{ card.set_name }} ({{ card.set_code }}) #{{ card.collector_number }}</p>
-<p>{{ card.rarity }} · {{ card.finish_display }} · Quantity {{ card.quantity }}</p>
-  <h2>Current Scryfall guide</h2>
-<p>{% if view.price.gbp is not none %}≈ £{{ view.price.gbp }}{% if view.price.eur is not none %} (&euro;{{ view.price.eur }}){% endif %}
-{% else %}Unavailable{% endif %}</p>
-<p class="price-note">Exact printing and finish{% if rate_info %} · ECB rate {{ rate_info.rate_date }}{% endif %}
-{% if guide_metadata and guide_metadata.source_updated_at %} · Guide updated {{ guide_metadata.source_updated_at }}{% if guide_metadata.stale %} · Stale{% endif %}
-{% endif %}.</p>
-  <form method="post" action="{{ url_for('main.refresh_guides') }}">
-<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-<input type="hidden" name="return_to" value="{{ request.path }}">
-<button type="submit">Refresh guides</button>
-</form>
-  <p>
-<a href="{{ card.scryfall_uri }}">View on Scryfall</a>
-</p>
+{%- set priced = view.price.gbp is not none %}
+{%- set stale = guide_metadata.stale %}
+<a class="back-link" href="{{ url_for('main.inventory') }}">{{ ui.icon('chevron-left') }}Collection</a>
+<div class="card-detail">
+  <div class="card-detail-art">
+    <span class="card-art">{% if card.image_url %}<img src="{{ card.image_url }}" alt="{{ card.name }}">{% else %}<span class="card-art-placeholder">No image</span>{% endif %}</span>
+  </div>
+
+  <header class="card-detail-head">
+    <h1 class="page-title card-detail-title">{{ ui.keep_hyphens(card.name) }}</h1>
+    <p class="card-detail-identity">{{ ui.sep_list([ui.keep_hyphens(card.set_name) ~ ' <span class="text-3">('|safe ~ card.set_code|upper ~ ')</span>'|safe, '#' ~ card.collector_number, card.rarity|capitalize], wrap=(0,)) }}</p>
+    <div class="badge-row card-detail-badges">{{ ui.badge(card.finish_display or card.finish, 'neutral') }}{{ ui.badge('×' ~ card.quantity ~ ' held') }}</div>
+  </header>
+
+  <section class="card-detail-value" aria-labelledby="guide-title">
+    {%- if stale %}{{ ui.stale_banner(guide_metadata.source_updated_at, request.path) }}{% endif %}
+    <div class="card-detail-summary">
+    <div class="hero-value hero-value-sm">
+      <h2 class="hero-value-label" id="guide-title">Guide price, each</h2>
+      {%- if priced %}
+      <p class="hero-value-amount">{{ ui.gbp(view.price.gbp) }}</p>
+      <p class="hero-value-meta">{% if view.price.eur is not none %}<span>{{ view.price.eur|money('€') }} Scryfall source price</span>{% endif %}</p>
+      {%- else %}
+      <p class="hero-value-amount is-unavailable">No guide price</p>
+      <p class="card-detail-why">{% if view.price.eur is not none and rate_info is none %}Scryfall lists {{ view.price.eur|money('€') }}, but the ECB exchange rate is unavailable, so no GBP value is shown.{% else %}Scryfall lists no guide price for this exact printing and finish. This happens for some special finishes, new printings and cards imported without a Scryfall match.{% endif %}</p>
+      {%- endif %}
+    </div>
+
+    <dl class="facts card-detail-facts">
+      <dt>Line value <span class="facts-sub"><span class="nowrap">{{ card.quantity }}&nbsp;{{ 'copy' if card.quantity == 1 else 'copies' }}</span></span></dt>
+      <dd>{% if view.line_gbp is not none %}{{ ui.gbp(view.line_gbp) }}{% else %}<span class="is-unavailable">No guide price</span>{% endif %}</dd>
+      <dt>Since added{% if movement %} <span class="facts-sub">from <span class="nowrap">{{ movement.baseline_from|shortdate }}</span>{% if movement.quantity < card.quantity %}, <span class="nowrap">{{ movement.quantity }} of {{ card.quantity }} copies</span>{% endif %}</span>{% endif %}</dt>
+      <dd>{% if movement %}{{ ui.delta(movement.change_gbp, movement.percent) }}{% else %}<span class="is-unavailable">Not enough price history</span><span class="facts-note">{% if not priced %}Needs a current guide price{% else %}No starting guide price recorded{% endif %}</span>{% endif %}</dd>
+    </dl>
+    </div>
+
+    {{ ui.trust_line(guide_metadata, rate_info, note='Exact printing and finish') }}
+
+    <div class="action-row card-detail-actions">
+      {%- if card.scryfall_uri %}<a class="btn btn-secondary" href="{{ card.scryfall_uri }}" target="_blank" rel="noopener noreferrer">View on Scryfall{{ ui.icon('external-link') }}<span class="visually-hidden"> (opens in a new tab)</span></a>{% endif %}
+      {%- if card.cardmarket_url %}<a class="btn btn-secondary" href="{{ card.cardmarket_url }}" target="_blank" rel="noopener noreferrer" data-cardmarket-link>View on Cardmarket{{ ui.icon('external-link') }}<span class="visually-hidden"> (opens in a new tab)</span></a>{% endif %}
+      {%- if not stale %}{{ ui.refresh_guides_form(request.path) }}{% endif %}
+    </div>
+  </section>
+
+  <div class="card-detail-sections">
+    {%- set priced_history = card_history|selectattr('gbp', 'ne', none)|list %}
+    {%- if priced_history|length > 1 %}
+    {{ charts.chart(card_history, card_history_rows, title='Guide price history', value_label='Guide price, each', subject='card', sub='This card’s guide price for one copy at each recorded refresh.') }}
+    {%- else %}
+    {{ charts.chart(priced_history, [], title='Guide price history', value_label='Guide price, each', subject='card') }}
+    {%- endif %}
+
+    <section class="section" aria-labelledby="holdings-title">
+      <div class="section-head">
+        <h2 class="section-title" id="holdings-title">Holdings</h2>
+        <p class="section-sub">Each row is a group of copies added at the same time. It keeps the guide price recorded when it was added, so new copies never count as growth. Sold or removed copies leave the oldest row first.</p>
+      </div>
+      {%- if lots %}
+      <div class="table-wrap stack-table-wrap">
+        <table class="data-table stack-table holdings-table">
+          <caption class="visually-hidden">Quantity lots for {{ card.name }}, oldest first</caption>
+          <thead><tr><th scope="col">Added</th><th scope="col" class="num">Copies held</th><th scope="col" class="num">Guide value when added</th><th scope="col" class="num">Guide value now</th><th scope="col" class="num">Change</th></tr></thead>
+          <tbody>
+            {%- for lot in lots %}
+            <tr>
+              <th scope="row" data-label="Added"><time datetime="{{ lot.tracked_at.isoformat() }}">{{ lot.tracked_at|shortdate }}</time></th>
+              <td class="num" data-label="Copies held"><span>{{ lot.remaining_quantity }} of {{ lot.original_quantity }} added</span>{% if lot.remaining_quantity == 0 %}<small>All removed</small>{% elif lot.remaining_quantity < lot.original_quantity %}<small>{{ lot.original_quantity - lot.remaining_quantity }} removed</small>{% endif %}</td>
+              <td class="num" data-label="Guide value when added">{% if lot.baseline_gbp is not none %}<span class="nowrap">{{ ui.gbp(lot.baseline_gbp) }} <span class="text-3">each</span></span>{#- The recorded date shows only when it differs from the Added date. #}{% if lot.baseline_at and lot.baseline_at|shortdate != lot.tracked_at|shortdate %}<small><time datetime="{{ lot.baseline_at }}">{{ lot.baseline_at|shortdate }}</time></small>{% endif %}{% else %}<span class="text-3">Not recorded</span>{% endif %}</td>
+              <td class="num" data-label="Guide value now">{% if priced %}<span class="nowrap">{{ ui.gbp(view.price.gbp) }} <span class="text-3">each</span></span>{% else %}<span class="text-3">No guide price</span>{% endif %}</td>
+              <td class="num" data-label="Change">{% if lot.change_gbp is not none %}{{ ui.delta(lot.change_gbp, lot.percent) }}{% if lot.remaining_quantity > 1 %}<small>for {{ lot.remaining_quantity }} copies</small>{% endif %}{% else %}<span class="text-3">{% if lot.remaining_quantity == 0 %}No copies left{% else %}Not enough price history{% endif %}</span>{% endif %}</td>
+            </tr>
+            {%- endfor %}
+          </tbody>
+        </table>
+      </div>
+      {%- else %}
+      <p class="card-detail-none">No lots are recorded for this card yet. Lots start at the next import or guide refresh.</p>
+      {%- endif %}
+    </section>
+
+    <section class="section" aria-labelledby="goals-title">
+      <div class="section-head">
+        <h2 class="section-title" id="goals-title">In your goals</h2>
+      </div>
+      {%- if goal_links %}
+      <ul class="plain-list goal-links">
+        {%- for link in goal_links %}
+        <li><a href="{{ url_for('main.goal_detail', slug=link.goal.slug, focus=link.entry.id, _anchor='card-' ~ link.entry.id) }}">
+          <span class="goal-link-main"><span class="goal-link-name">{{ link.goal.name }}</span><span class="goal-link-meta">{{ ui.sep_list(['Entry ' ~ link.entry.position, link.entry.name], wrap=(1,)) }}</span></span>
+          {%- if link.owned %}{{ ui.badge('Owned', 'up', 'check') }}{% else %}{{ ui.badge('Missing', 'neutral', 'circle-dashed') }}{% endif %}
+          {{ ui.icon('chevron-right', cls='goal-link-chevron') }}
+        </a></li>
+        {%- endfor %}
+      </ul>
+      {%- else %}
+      <p class="card-detail-none">This card does not count towards any goal yet.</p>
+      {%- endif %}
+    </section>
+
+    {%- if prices %}
+    <section class="section" aria-labelledby="archive-title">
+      <details class="details">
+        <summary><span id="archive-title">Archived price checks</span><span class="details-meta">{{ prices|length }} {{ 'record' if prices|length == 1 else 'records' }}</span></summary>
+        <div class="details-body">
+          <p>Scraper price checks have been retired. Saved records remain available. Legacy Cardmarket amounts have uncertain currency and are not included in GBP guide values.</p>
+          <div class="table-wrap stack-table-wrap">
+            <table class="data-table stack-table archive-table">
+              <thead><tr><th scope="col">Checked</th><th scope="col">Source</th><th scope="col" class="num">Price</th><th scope="col">Listing</th></tr></thead>
+              <tbody>
+                {%- for price in prices %}
+                <tr>
+                  <th scope="row" data-label="Checked"><time datetime="{{ price.checked_at.isoformat() }}">{{ price.checked_at|shortdatetime }}</time></th>
+                  <td data-label="Source">{{ source_labels[price.source] }}</td>
+                  <td class="num" data-label="Price">{% if "cardmarket" in price.source|lower and price.price_gbp is not none %}{{ "%.2f"|format(price.price_gbp) }}<small>Legacy raw amount; currency uncertain</small>{% else %}{{ price.price_gbp|money }}{% endif %}</td>
+                  <td class="cell-wide" data-label="Listing"><a class="external-link" href="{{ price.source_url }}" target="_blank" rel="noopener noreferrer">{{ price.title or 'Saved listing' }}{{ ui.icon('external-link') }}<span class="visually-hidden"> (opens in a new tab)</span></a></td>
+                </tr>
+                {%- endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </details>
+    </section>
+    {%- endif %}
+  </div>
 </div>
-</section>
-{% if prices %}
-<details><summary>Archived price checks ({{ prices|length }})</summary>
-<p class="price-note">Scraper price checks have been retired. Saved records remain available. Legacy Cardmarket amounts have uncertain currency and are not included in GBP guide values.</p>
-<div class="table-wrap">
-<table>
-<thead>
-<tr>
-<th>Checked</th>
-<th>Source</th>
-<th>Price</th>
-<th>Listing</th>
-</tr>
-</thead>
-<tbody>{% for price in prices %}<tr>
-<td>{{ price.checked_at.strftime('%Y-%m-%d %H:%M') }}</td>
-<td>{{ price.source }}</td>
-<td>{% if "cardmarket" in price.source|lower %}{{ "%.2f"|format(price.price_gbp) }} (legacy raw amount; currency uncertain){% else %}£{{ "%.2f"|format(price.price_gbp) }}{% endif %}</td>
-<td>
-<a href="{{ price.source_url }}">{{ price.title }}</a>
-</td>
-</tr>{% else %}<tr>
-<td colspan="4">No legacy price checks yet.</td>
-</tr>{% endfor %}</tbody>
-</table>
-</div>
-</details>
-{% endif %}
 {% endblock %}

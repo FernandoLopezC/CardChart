@@ -1,23 +1,54 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{% block title %}Import · CardChart{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='workflows.css') }}"><script defer src="{{ url_for('static', filename='reconciliation.js') }}"></script>{% endblock %}
+{% block page_class %} page-narrow{% endblock %}
 {% block content %}
-<h1>Import collection CSV</h1>
-<p>Combining Collectr, Deckcheck, eBay or buylist exports? <a href="{{ url_for('reconciliation.index') }}">Reconcile exports</a> to review quantities and recognise previously recorded activity.</p>
-<form method="post" enctype="multipart/form-data" class="panel import-form" data-import-form>
-  <label for="csv_file">CSV file</label>
-  <input id="csv_file" name="csv_file" type="file" accept=".csv" required>
-  <button type="submit">Import</button>
-  <div class="import-progress" data-import-progress hidden>
-    <div class="progress-bar" aria-hidden="true"><span></span></div>
-    <p>Importing cards and checking Scryfall. This can take a moment if requests are throttled.</p>
+{#- An upload error has a short summary that links to the file field; the detail appears once, at the
+    field (no toast). upload_missing marks a submit without a file; otherwise upload_error is the reason
+    the file was rejected. missing_headers names required columns the file lacks; they are marked in the
+    header list instead of being repeated in the message. -#}
+{%- set error = upload_error -%}
+{%- set headers = required_headers or [] -%}
+{%- set missing = missing_headers or [] -%}
+<header class="page-header workflow-header">
+  <div class="page-header-main">
+    <h1 class="page-title">Import collection CSV</h1>
+    <p class="page-lede">Add cards from a collection export. Each row is matched to its exact printing and finish on Scryfall.</p>
+  </div>
+</header>
+<div class="workflow-body">
+<form method="post" enctype="multipart/form-data" class="panel form-stack import-form" data-import-form{% if error %} aria-describedby="csv_file-error"{% endif %}>
+  <h2 class="panel-title">Choose your export</h2>
+  {% if error %}<div class="notice notice-error form-error-summary" role="alert">{{ ui.icon('error') }}<div class="notice-body"><p class="notice-title">No cards were imported</p><p>1 problem. <a href="#csv_file">Go to the field</a>.</p></div></div>{% endif %}
+  <ol class="workflow-steps-list">
+    <li><span>Get a CSV file with the columns listed below. <strong>Export CSV</strong> on the Collection page makes one from CardChart.</span></li>
+    <li><span>Choose the file below, then select <strong>Import cards</strong>.</span></li>
+    <li><span>Read the import summary on the Collection page. A card you already have takes the quantity in the file.</span></li>
+  </ol>
+  <div class="field">
+    <label class="field-label" for="csv_file">CSV file <span class="field-flag">Required</span></label>
+    <div class="file-picker{% if error %} is-invalid{% endif %}" data-file-picker>
+      <input class="file-picker-input" id="csv_file" name="csv_file" type="file" accept=".csv" required{% if error %} aria-invalid="true"{% endif %} aria-describedby="{% if error %}csv_file-error {% endif %}csv_file-hint{% if headers %} csv_file-headers{% endif %} csv_file-name">
+      <span class="file-picker-face" aria-hidden="true">{{ ui.icon('file') }}<span class="file-picker-button">Choose file</span></span>
+      <span class="file-picker-name" id="csv_file-name" data-file-name data-empty-text="No file chosen">No file chosen</span>
+    </div>
+    {% if error %}<p class="field-error" id="csv_file-error">{{ ui.icon('error') }}<span>
+      {%- if upload_missing %}{{ error }}
+      {%- elif missing %}This file is missing {{ missing|length }} required {{ 'column' if missing|length == 1 else 'columns' }}, marked in the list below. Choose a corrected file, then select Import cards again.
+      {%- else %}{{ error }}{% if error.rstrip()[-1:] not in ('.', '!', '?') %}.{% endif %} Choose a corrected file, then select Import cards again.{% endif -%}
+    </span></p>{% endif %}
+    <p class="field-hint" id="csv_file-hint">Accepted format: .csv with these column headers{% if headers %}:</p>
+    <ul class="csv-headers" id="csv_file-headers" aria-label="Required column headers">{% for header in headers %}<li{% if header in missing %} class="is-missing"{% endif %}><code>{% if header in missing %}{{ ui.icon('error') }}{% endif %}{{ header }}{% if header in missing %}<span class="visually-hidden"> (missing)</span>{% endif %}</code></li>{% endfor %}</ul>{% else %}.</p>{% endif %}
+  </div>
+  <div class="action-bar workflow-action-bar">
+    <div class="action-bar-actions"><button class="btn btn-primary" type="submit" data-pending-label="Importing…">{{ ui.icon('import') }}<span class="btn-label">Import cards</span></button></div>
+  </div>
+  <div class="import-progress" data-pending-show hidden>
+    <div class="progress is-indeterminate" aria-hidden="true"><span class="progress-fill"></span></div>
+    <p class="field-hint" role="status">Importing cards and checking Scryfall. This can take a moment if requests are throttled.</p>
   </div>
 </form>
-<script>
-  const importForm = document.querySelector("[data-import-form]");
-  const importProgress = document.querySelector("[data-import-progress]");
-
-  importForm.addEventListener("submit", () => {
-    importProgress.hidden = false;
-    importForm.querySelector("button").disabled = true;
-  });
-</script>
+<div class="notice notice-info upload-reconcile">{{ ui.icon('reconcile') }}<div class="notice-body"><p class="notice-title">Combining several trackers?</p><p>Reconcile Collectr, Deckcheck, eBay or buylist exports to review quantities row by row and recognise activity you already recorded.</p><a class="notice-action" href="{{ url_for('reconciliation.index') }}">Open Reconcile{{ ui.icon('chevron-right') }}</a></div></div>
+</div>
 {% endblock %}

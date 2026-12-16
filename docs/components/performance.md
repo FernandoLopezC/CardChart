@@ -22,10 +22,47 @@ historical EUR and applied FX evidence remain attached to the original observati
 
 Overview and Performance share the observed-portfolio chart. It includes quantity
 and coverage changes, with an inspected date/value/coverage readout. Hover/tap and
-arrows/Home/End inspect snapshots; no range slider exists. No observations and one
+arrows/Home/End inspect snapshots; no range slider exists. Client-side range
+buttons (1M, 3M, 6M, All) filter the plotted snapshots; a range needs at least two
+snapshots to be selectable. The y axis uses rounded steps; intermediate date
+ticks fill the plot width. The snapshot table follows the selected range and shows
+the latest 10 rows; `button[data-snapshot-toggle]` ("Show all N snapshots")
+expands it in place. Without scripts every row shows. No observations and one
 observation have explicit states; unavailable observations break the line. Remaining
 holdings movement uses fixed lot baselines and a combined-baseline percentage.
 The mover filter does not alter headline scope or the historical chart.
+
+## Pages and route context
+
+`dashboard_context()` in [routes.py](../../cardchart/routes.py) feeds Home
+(`overview.html`) and Performance (`performance.html`). Templates depend on
+`portfolio`, `performance` (movers sorted by largest absolute change),
+`mover_preview` (top three gainers and fallers), `history`, `history_rows`
+(newest first, with the change from the previous snapshot), `period` (first to
+last snapshot), `top_holdings`, `breakdown` (priced value by set, rarity and
+finish; shares are of the priced total), `goals`, `goal_views`, `rate_info` and
+`guide_metadata`. Goal values never add to the collection value.
+
+Performance leads with the trust line above one stat row: collection guide
+value, period change with its start date, and since-added change (links to
+`#since-title`). On both Home and Performance the trust line sits above the
+stat tiles. The chart, movers with an "N unchanged" count and a two-column
+"Where the value is" follow. When no card is held and no history exists, Home
+shows first-use onboarding and Performance shows its first-use empty state. When
+no card is held but value snapshots exist, both pages show a neutral "No cards
+held right now" empty state above the recorded value chart and snapshot table,
+with a chart sub-line stating that you hold no cards now and snapshots show
+values as recorded at each date.
+
+`/performance` accepts `movers=all|gainers|fallers` (default `all`) and
+`show=all`. Without `show=all` the page lists the first 10 movers and links to
+the full list. Bars use square-root lengths scaled to the rows shown.
+Card detail reuses the chart macro for one card's unit guide history
+(`card_observation_history`) and lists its lots (`card_lots`).
+
+`_history_chart.html` owns the chart markup and `history-chart.js` its
+interaction. Pages with a chart load `chart.css`; Home and Performance also
+load `dashboard.css`.
 
 ## Backup and recovery
 
@@ -43,7 +80,9 @@ data; no production migration or restore was run.
 
 ## Verification and limits
 
-Run `python -m unittest discover -s tests -p test_performance.py`, the import/goal
+Run `python -m unittest discover -s tests -p test_performance.py`,
+`test_collector_routes.py` (dashboard context, period change, snapshot table and
+card detail), `node --test tests/history_chart.test.cjs`, the import/goal
 and reconciliation tests, then the complete [offline suite](../runbooks/verification.md).
 Tests use real services and temporary/in-memory SQLite. They cover weighted lot
 movement, additions, FIFO reductions, repeated writes, missing evidence, zero

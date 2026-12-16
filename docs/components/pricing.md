@@ -12,7 +12,9 @@ goal comparisons or collection Performance.
 
 Scryfall downloads remain available through **Refresh guides**, the existing bulk
 refresh actions and `flask --app cardchart goals refresh-bulk`. CLI downloads do not
-capture goal-price history; Refresh guides does that after a download.
+capture goal-price history; Refresh guides does that after a download. Its
+success toast keeps the ECB rate date on one line (non-breaking spaces in the
+`routes.py` message).
 
 ## Owners
 

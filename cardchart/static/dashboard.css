@@ -1,0 +1,103 @@
+/* Home and Performance layout. Shared components live in styles.css and the
+   value chart's layout lives in chart.css; this file only arranges the pages. */
+
+/* Home hero: the value block on the left; provenance and Refresh guides on the right from 1024px.
+   On phones the side follows the value: trust line, then a full-width Refresh button. */
+.home-hero { gap: var(--s-4) var(--s-8); }
+.home-hero-main { display: grid; gap: var(--s-2); min-width: 0; }
+.home-hero .hero-value-label { font-size: var(--fs-16); line-height: var(--lh-snug); letter-spacing: 0; }
+.home-hero .hero-value-meta { margin-top: var(--s-1); }
+.home-hero-side { display: grid; justify-items: start; gap: var(--s-3); min-width: 0; }
+.hero-value .delta-icon,
+.period-stat .delta-icon { display: inline-flex; }
+.hero-value-delta .delta { gap: 6px; }
+.hero-value-delta-label { color: var(--text-2); }
+@media (min-width: 1024px) {
+  .home-hero { grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; }
+  .home-hero-side { grid-template-rows: auto 1fr; justify-items: end; align-content: space-between; text-align: right; }
+  .home-hero-side .refresh-form { grid-row: 1; }
+  .home-hero-side .trust-line { grid-row: 2; align-self: end; max-width: 30rem; }
+  .home-hero-side .trust-list { justify-content: flex-end; }
+}
+.home-summary { margin-top: var(--s-7); }
+.home-summary + .history-section { margin-top: var(--s-8); }
+
+/* Home summary, movers, goals ---------------------------------------------- */
+.stat-value .text-flat .icon { stroke-width: 2; }
+
+.mover-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-5) var(--s-8); }
+.mover-column-title {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-bottom: var(--s-2);
+  font-size: var(--fs-16);
+}
+.mover-column-title .icon { width: 1.25em; height: 1.25em; }
+.mover-none { padding: var(--s-4) 0; border-top: 1px solid var(--border); color: var(--text-2); font-size: var(--fs-14); }
+.rank-value small { font-weight: var(--fw-regular); }
+
+
+/* Onboarding (no inventory) ------------------------------------------------ */
+.onboarding-section { margin-top: 0; }
+.onboarding { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4); }
+.onboarding-step {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--s-4);
+  padding: var(--s-5);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface-1);
+}
+.onboarding-step .step-marker { width: 32px; height: 32px; color: var(--text-2); font-size: var(--fs-14); font-weight: var(--fw-semibold); }
+.onboarding-step.is-next { border-color: var(--accent-border); }
+.onboarding-step.is-next .step-marker { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.onboarding-body { display: grid; justify-items: start; gap: var(--s-2); }
+.onboarding-title { font-size: var(--fs-18); padding-top: 4px; }
+.onboarding-text { color: var(--text-2); font-size: var(--fs-14); }
+.onboarding-body .btn,
+.onboarding-body .section-link { margin-top: var(--s-2); }
+
+/* Performance: summary tiles, movers and breakdown ------------------------- */
+.performance-summary { display: grid; gap: var(--s-4); }
+.performance-summary .stat-row + * { margin-top: 0; }
+.mover-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); margin: var(--s-4) 0; }
+.mover-filters .chip-row + * { margin-top: 0; }
+.mover-unchanged { color: var(--text-3); font-size: var(--fs-14); }
+.since-guide { margin-top: var(--s-2); }
+.mover-item { row-gap: 6px; }
+.mover-item .mover-bar { grid-column: 3 / -1; margin-bottom: 4px; }
+.mover-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3) var(--s-5);
+  margin-top: var(--s-4);
+}
+.mover-note { display: flex; align-items: flex-start; gap: var(--s-2); max-width: 64ch; color: var(--text-2); font-size: var(--fs-13); }
+.mover-note .icon { width: 1.25em; height: 1.25em; margin-top: 1px; color: var(--text-3); }
+
+/* Breakdown: by set on the left; by rarity and by finish stacked on the right (tablet and up).
+   Below that the three lists stack in one column. */
+.breakdown { display: grid; gap: var(--s-7) var(--s-8); }
+.breakdown-side { display: grid; align-content: start; gap: var(--s-7); }
+@media (min-width: 721px) {
+  .breakdown { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.breakdown-title { margin-bottom: var(--s-4); font-size: var(--fs-16); }
+.breakdown .bar-list { margin: 0; padding: 0; list-style: none; }
+
+@media (max-width: 720px) {
+  .mover-columns { grid-template-columns: 1fr; }
+  .onboarding { grid-template-columns: 1fr; }
+  .onboarding-step { padding: var(--s-4); }
+  .onboarding-body .btn { width: 100%; }
+  .mover-footer .btn { width: 100%; }
+  .home-hero-side { justify-items: stretch; }
+  .home-hero-side .refresh-form,
+  .home-hero-side .refresh-form .btn { width: 100%; }
+  .home-summary { margin-top: var(--s-6); }
+}

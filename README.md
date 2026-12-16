@@ -58,11 +58,11 @@ and are never included in GBP guide totals. Unsupported etched guides remain
 unavailable. Failed downloads retain the last validated cache; historical cache
 generations are retained on disk for recovery.
 
-Goal **Price drops** flags compare the same accepted printing and finish against
+Goal **Price drops** compare the same accepted printing and finish against
 the previous successful guide refresh, with a minimum decrease of £0.01 per copy.
 The inspector shows before/after GBP values and percentage change. Unchanged
-refreshes preserve flags; owned cards and unavailable comparisons are excluded.
-Tracking starts with a valid refresh; a later changed refresh establishes a comparison.
+refreshes keep existing price drops; owned cards and unavailable comparisons are excluded.
+Price drops appear after two guide refreshes with a price change between them.
 GBP movement can include exchange-rate changes. No email or background checks run.
 Scryfall downloads remain available through `flask --app cardchart goals refresh-bulk`;
 use **Refresh guides** in the app to capture goal comparisons after a download.
@@ -108,6 +108,6 @@ Imports of 100 or more rows refresh Scryfall's `default_cards` bulk data cache. 
 
 Collection matching uses the canonical Scryfall printing UUID and finish, never a card name or a different printing of the same Oracle card. A positive-quantity inventory row can satisfy matching checklist entries in more than one goal. Repeated goal synchronization adds only missing links and preserves ownership records that already exist.
 
-Goal and inventory pages derive guide prices from that bulk cache and convert EUR values to approximate GBP using a daily ECB reference rate retrieved through Frankfurter. The goal summary values owned cards using their recorded printing, finish, and quantity, while missing cost uses the cheapest available accepted version for each missing entry. Accepted printing UUIDs keep these totals inside the curated set—for example, the Middle-earth Classic Artist total uses HOC printings and cannot substitute an LTR reprint. Inventory values likewise use each imported card's exact Scryfall printing and finish, multiplied by quantity. Inventory is paginated in groups of 20 and supports search plus sorting by name, set, quantity, or GBP line value. Missing-card images link to the corresponding Cardmarket product page. Prices are informational and may differ from live listings, checkout exchange rates, condition adjustments, and shipping.
+Goal and inventory pages derive guide prices from that bulk cache and convert EUR values to approximate GBP using a daily ECB reference rate retrieved through Frankfurter. The goal summary values owned cards using their recorded printing, finish, and quantity, while missing cost uses the cheapest available accepted version for each missing entry. Accepted printing UUIDs keep these totals inside the curated set—for example, the Middle-earth Classic Artist total uses HOC printings and cannot substitute an LTR reprint. Inventory values likewise use each imported card's exact Scryfall printing and finish, multiplied by quantity. Inventory is paginated in groups of 20 and supports search, filters for finish, rarity, set and unpriced lines, a grid or list view, and sorting by name, set, quantity, GBP line value, price each or most recently added. Filters never change the whole-collection total. Missing-card images link to the corresponding Cardmarket product page. Prices are informational and may differ from live listings, checkout exchange rates, condition adjustments, and shipping.
 
 Each goal page can download its missing entries as a UTF-8 Cardmarket Wants List text file. The export follows Cardmarket's documented `amount card name (version) (expansion)` decklist syntax and requests one standard copy per missing entry. HOC entries export as `(V.1) (The Hobbit: Eternal)` and SOA Japanese Mystical Archive entries as `(V.2) (Secrets of Strixhaven: Mystical Archive)`, preventing a generic name match from substituting another expansion. Paste the downloaded lines into Cardmarket's **Add MtG Decklist** field.

@@ -1,0 +1,638 @@
+/* Workflow pages: import, reconcile (upload, map, review), add goal (choose, review)
+   and the ownership editor. Page layout only: tokens and shared components come
+   from styles.css. Loaded through {% block head %} on those pages.
+   The goal-authoring rules started as styles.css section 15 (Phase 1 interim rules)
+   and the reconciliation rules as reconciliation.css; both now live here. */
+
+/* Page frame ---------------------------------------------------------------- */
+.workflow-header { margin-bottom: var(--s-6); }
+.workflow-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-6); }
+.workflow-body > .workflow-section { margin-top: var(--s-4); }
+/* Reconcile upload page: the body opts out of the narrow page cap; below 1200px each block keeps the
+   narrow width, and from 1200px the card-data section sits beside the form with the history below. */
+.reconcile-body > * { max-width: 760px; }
+@media (min-width: 1200px) {
+  .reconcile-body { grid-template-columns: minmax(0, 760px) minmax(0, 1fr); align-items: start; gap: var(--s-6) var(--s-7); }
+  .reconcile-body > * { max-width: none; }
+  .reconcile-body > .reconcile-form { grid-column: 1; grid-row: 1; }
+  .reconcile-body > .reconcile-card-data { grid-column: 2; grid-row: 1; margin-top: 0; }
+  .reconcile-body > .reconcile-history { grid-column: 1 / -1; grid-row: 2; margin-top: 0; }
+}
+.workflow-subtitle { margin-top: var(--s-2); }
+/* Visually hidden labels inside a scrolling table are absolutely positioned; a positioned wrap keeps
+   them inside the scroll box instead of widening the page. */
+.workflow-body .table-wrap { position: relative; }
+
+/* Form errors: a summary at the top of the form; the message itself sits at its field (.field-error). */
+.form-error-summary { margin: 0; }
+/* Controls inside a disclosure keep the standard control text size (the disclosure body text is smaller). */
+.details-body :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea) { font-size: var(--fs-16); }
+.file-picker.is-invalid { border-style: solid; border-color: var(--danger); }
+
+/* File being processed, shown under the page title. */
+.workflow-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--s-2);
+  margin-top: var(--s-1);
+  color: var(--text-2);
+  font-size: var(--fs-14);
+}
+.workflow-file > .icon { width: 18px; height: 18px; color: var(--text-3); }
+.workflow-file-name { min-width: 0; color: var(--text); font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+/* Indented under the file name with a margin (not padding), so the clipped separator list stays hidden. */
+.workflow-file-meta { flex: 1 1 calc(100% - 26px); margin-left: 26px; }
+
+/* Stepper: inline on desktop; equal columns with labels under the markers on phone. */
+.workflow-stepper { flex-wrap: wrap; margin-bottom: var(--s-3); }
+.workflow-header > .workflow-stepper { flex-basis: 100%; margin-bottom: var(--s-1); }
+.step-label { line-height: var(--lh-snug); }
+
+/* Numbered instructions. */
+.workflow-steps-list { display: grid; gap: var(--s-2); color: var(--text-2); counter-reset: workflow-step; }
+.workflow-steps-list > li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: var(--s-3);
+  counter-increment: workflow-step;
+}
+.workflow-steps-list > li::before {
+  content: counter(workflow-step);
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--surface-3);
+  color: var(--text);
+  font-size: var(--fs-13);
+  font-weight: var(--fw-semibold);
+}
+.workflow-steps-list strong { color: var(--text); }
+
+/* File picker: the native input covers the styled box, so click, keyboard and
+   screen readers use the real control. reconciliation.js shows the chosen name. */
+.file-picker {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+  min-height: 72px;
+  padding: var(--s-3) var(--s-4);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  transition: border-color var(--dur) var(--ease);
+}
+.file-picker:hover { border-color: var(--border-hover); }
+.file-picker:has(.file-picker-input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.file-picker.has-file { border-style: solid; border-color: var(--accent-border); }
+.file-picker-input {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.file-picker-face { display: inline-flex; flex: none; align-items: center; gap: var(--s-3); }
+.file-picker-face > .icon { width: 24px; height: 24px; color: var(--accent); }
+.file-picker-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 var(--s-4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm);
+  background: var(--surface-3);
+  color: var(--text);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-semibold);
+}
+.file-picker:hover .file-picker-button { background: var(--surface-hover); }
+.file-picker-name { flex: 1 1 160px; min-width: 0; color: var(--text-2); font-size: var(--fs-14); overflow-wrap: anywhere; }
+.file-picker.has-file .file-picker-name { color: var(--text); font-weight: var(--fw-semibold); }
+
+/* Import ---------------------------------------------------------------------- */
+.import-progress { display: grid; gap: var(--s-2); }
+/* Required headers: a list of chips with no punctuation between them. */
+.csv-headers { display: flex; flex-wrap: wrap; gap: 6px; margin: calc(-1 * var(--s-1)) 0 0; padding: 0; list-style: none; }
+.csv-headers code {
+  display: inline-block;
+  padding: 2px var(--s-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--fs-13);
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+}
+/* A required column the uploaded file lacks: marked in the list instead of repeated in the error. */
+.csv-headers .is-missing code { display: inline-flex; align-items: center; gap: 4px; border-color: var(--danger-border); background: var(--danger-surface); color: var(--danger); }
+.csv-headers .is-missing svg { width: 14px; height: 14px; flex: none; }
+
+/* Reconcile: upload and mapping ------------------------------------------------ */
+.reconcile-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-4) var(--s-5);
+}
+.reconcile-form:has(#kind-snapshot:checked) .reconcile-basis { display: none; }
+.reconcile-basis > .field { margin-bottom: var(--s-2); }
+.reconcile-filename { max-width: 280px; overflow-wrap: anywhere; }
+.history-summary { display: none; }
+/* Table-layout widths only; stacked tables (phones) take the card width. */
+@media (min-width: 721px) {
+  .reconcile-table { min-width: 680px; }
+  .applied-table { min-width: 0; }
+  .applied-table .num { width: 5.5rem; }
+}
+/* A six-column file fits the narrow page at 1024 and wider; a long identifier is cut to one line. */
+.sample-table { min-width: 560px; }
+.sample-table th,
+.sample-table td { min-width: 4.5rem; max-width: 280px; overflow-wrap: break-word; }
+.sample-id { display: block; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Phones: text with spaces (a card name) keeps a two-line minimum width and a cut identifier gives up width. */
+@media (max-width: 720px) {
+  .sample-table td.sample-text { min-width: 9.5rem; }
+  .sample-id { max-width: 6.5rem; }
+}
+/* Shown whenever the table overflows its wrap (reconciliation.js measures it); without scripts on phones only. */
+.table-scroll-hint { display: none; align-items: center; gap: 6px; margin-bottom: var(--s-2); color: var(--text-2); font-size: var(--fs-14); }
+.table-scroll-hint.is-measured:not([hidden]) { display: flex; }
+.table-scroll-hint > .icon { width: 1.1em; height: 1.1em; color: var(--text-3); }
+
+/* Reconcile: row review --------------------------------------------------------- */
+/* The review table needs about 1080px. Below 1180px it uses the stacked layout at every width, with
+   the same label and value columns as the shared stacked-row rule in styles.css, so no column is
+   clipped and nothing scrolls sideways. */
+@media (max-width: 1180px) {
+  .review-wrap { overflow: visible; border: 0; background: none; }
+  .review-table { min-width: 0; }
+  .review-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .review-table,
+  .review-table caption,
+  .review-table tbody { display: block; }
+  /* The shared stacked-caption rule (styles.css) at every stacked width: a plain label above the
+     cards, with no rule or indent. */
+  .review-table caption { padding: 0 0 var(--s-2); border-bottom: 0; }
+  .review-table tbody tr {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: var(--s-2);
+    padding: var(--s-1) var(--s-4);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    background: var(--surface-1);
+  }
+  .review-table tbody tr:hover td { background: none; }
+  .review-table td {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: baseline;
+    gap: 2px var(--s-3);
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    padding: 6px 0;
+    border-bottom: 0;
+    text-align: left;
+    white-space: normal;
+  }
+  .review-table td::before { content: attr(data-label); color: var(--text-3); font-size: var(--fs-13); font-weight: var(--fw-regular); overflow-wrap: anywhere; }
+  .review-table td > * { grid-column: 2; justify-self: start; }
+  .review-table td.stack-cell-full { grid-template-columns: minmax(0, 1fr); }
+  .review-table td.stack-cell-full > * { grid-column: 1; justify-self: stretch; }
+  .review-table td:not([data-label]) { display: block; }
+  .review-table td:not([data-label])::before { content: none; }
+  .review-table .num { text-align: left; }
+  .review-table .review-card,
+  .review-table .review-note,
+  .review-table .review-printing { width: auto; min-width: 0; }
+  .review-table .review-card { order: -1; padding-bottom: var(--s-1); }
+  .review-table select { width: 100%; min-width: 0; max-width: 100%; }
+  html:not(.js) .review-table select { width: 100%; max-width: 100%; }
+  .review-table .review-apply { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); padding-bottom: var(--s-1); }
+  .review-table .review-apply .badge { margin-top: 0; }
+  .review-table .reconcile-check { justify-content: flex-start; margin: 0; padding-right: var(--s-2); }
+  .review-table .reconcile-check-text { display: inline; }
+  .review-table tr.row-blocked { background: var(--warn-surface); box-shadow: inset 3px 0 0 var(--warn); }
+  .review-table tr.row-blocked td { background: transparent; box-shadow: none; }
+}
+/* Tablet and small laptop (721-1180px): each row stays one card, laid out as a compact grid.
+   Card and Apply share the first line, the four counts sit side by side with their labels above,
+   and the printing select and review note share the last line. */
+@media (min-width: 721px) and (max-width: 1180px) {
+  .review-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-areas:
+      "card card card apply"
+      "line current quantity proposed"
+      "printing printing note note";
+    align-items: start;
+    gap: var(--s-1) var(--s-4);
+    padding: var(--s-3) var(--s-4);
+  }
+  .review-table td { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 2px; padding: 0; }
+  .review-table td > * { grid-column: 1; }
+  .review-table .review-card { grid-area: card; padding-bottom: 0; }
+  .review-table .review-apply { grid-area: apply; justify-content: flex-end; justify-items: end; padding-bottom: 0; }
+  .review-table .review-line { grid-area: line; }
+  .review-table .review-current { grid-area: current; }
+  .review-table .review-quantity { grid-area: quantity; }
+  .review-table .review-proposed { grid-area: proposed; }
+  .review-table .review-printing { grid-area: printing; }
+  .review-table .review-note { grid-area: note; }
+  .review-table td[colspan] { grid-column: 1 / -1; }
+}
+@media (min-width: 1181px) {
+  .review-table { min-width: 1080px; }
+  /* Every count column and its header share one alignment (left, like the quantity input). */
+  .review-table :is(th, td).num { text-align: left; }
+  .review-table td { vertical-align: middle; }
+  /* The apply check box is a block-level flex box, so it centres on the row like the other cells
+     (as an inline box it sat on the cell's first text line). */
+  .review-table td.review-apply > .reconcile-check { display: flex; width: max-content; }
+  /* No percentage widths here: a 100% cell makes the auto table wider than its wrap. The minimums
+     (with the fixed columns) fit the 1099px wrap at 1181px; from about 1280px the printing column reaches
+     its preferred width and the select shows the full label. Long card names may wrap to two lines. */
+  .data-table.review-table :is(th, td) { padding-right: var(--s-3); padding-left: var(--s-3); }
+  .review-table td input[type="number"] { width: 80px; }
+  .review-table .review-card { min-width: 11rem; }
+  .review-table .review-note { min-width: 10rem; }
+  /* The select shows the full label as a tooltip when the column is narrower than the label. */
+  .review-table .review-printing { width: 29rem; min-width: 17rem; }
+  .review-table select { width: 100%; min-width: 220px; }
+  html:not(.js) .review-table select { width: auto; max-width: none; }
+}
+.review-identity { color: var(--text-2); }
+/* The chosen inventory printing in full under its select (see reconcile_review.html). */
+.printing-facts { margin: var(--s-1) 0 0; color: var(--text-2); font-size: var(--fs-14); }
+.printing-facts[hidden] { display: none; }
+.review-table input[type="number"] { width: 88px; }
+.review-table .details { margin-top: var(--s-2); }
+.review-card-inner { display: flex; align-items: flex-start; gap: var(--s-3); }
+.review-thumb {
+  flex: none;
+  width: 48px;
+  height: auto;
+  aspect-ratio: 63 / 88;
+  border-radius: var(--r-art);
+  background: var(--surface-3);
+  object-fit: cover;
+}
+.review-card-text { display: grid; gap: 2px; min-width: 0; }
+.review-card-text strong { color: var(--text); }
+.reconcile-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-3);
+  min-width: var(--tap);
+  min-height: var(--tap);
+  margin: calc(-1 * var(--s-3)) 0;
+  cursor: pointer;
+}
+.reconcile-check-text { display: none; color: var(--text); font-weight: var(--fw-semibold); }
+.review-table .badge { margin-top: var(--s-1); }
+.review-proposed { color: var(--text); font-weight: var(--fw-semibold); white-space: nowrap; }
+.review-note-warn { display: flex; align-items: flex-start; gap: 6px; color: var(--text); }
+.review-note-warn > .icon { width: 16px; height: 16px; margin-top: 1px; color: var(--warn); }
+.row-blocked td { background: var(--warn-surface); }
+.row-blocked td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
+.row-duplicate td { color: var(--text-3); }
+.row-duplicate .review-card-text strong { color: var(--text-2); }
+.row-duplicate input:disabled { cursor: not-allowed; }
+
+.reconcile-confirmation { display: grid; gap: var(--s-3); margin-top: var(--s-5); }
+.reconcile-guidance { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: var(--s-2) var(--s-6); }
+/* Inside a form panel the sticky footer sits flush with the panel content. */
+.panel .workflow-action-bar { margin-top: var(--s-2); }
+.reconcile-secondary-actions { justify-content: space-between; margin-top: var(--s-5); }
+.apply-effect { margin: 0; color: var(--text-2); font-size: var(--fs-14); }
+/* The apply status has two lines (count and hint), so it wraps at word breaks when a line is wider than
+   the bar (enlarged text on a phone) instead of keeping the shared one-line status and widening the page. */
+.apply-bar .apply-summary { white-space: normal; }
+.apply-summary strong { font-weight: var(--fw-semibold); }
+/* Second status line, shown while rows are selected but the confirmation is not ticked. */
+.apply-hint { display: block; color: var(--text-2); font-size: var(--fs-14); }
+.apply-hint[hidden] { display: none; }
+.reconcile-actions { justify-content: flex-end; }
+.reconcile-actions > .btn-quiet:first-child { margin-right: auto; }
+.workflow-body > .reconcile-actions { margin-top: 0; }
+
+/* Stacked tables use the one shared stacked-row rule in styles.css (fixed label column, left-aligned
+   values, td.stack-cell-full for a label above a full-width control, full-width cells without a label).
+   Workflow tables add only the title and action styles. */
+@media (max-width: 720px) {
+  .stack-table .stack-table-title { padding-bottom: var(--s-1); color: var(--text); font-weight: var(--fw-semibold); }
+  .stack-table .stack-table-action a { display: inline-flex; align-items: center; min-height: var(--tap); font-weight: var(--fw-semibold); }
+  .reconcile-check { justify-content: flex-start; margin: 0; padding-right: var(--s-2); }
+  .reconcile-check-text { display: inline; }
+  /* History: each upload is a compact summary: file name, then date · source · type, then status and action. */
+  .history-table tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s-3); }
+  .history-table td { display: block; width: auto; padding: 0; }
+  .history-table td[data-label]::before { content: none; }
+  .history-table :is(.history-date, .history-source, .history-type) { display: none; }
+  .history-table .reconcile-filename { flex: 1 1 100%; max-width: none; color: var(--text); font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+  .history-table .history-summary { display: block; flex: 1 1 100%; color: var(--text-2); font-size: var(--fs-14); }
+  .history-table .history-status { flex: 1 1 auto; padding-top: var(--s-1); }
+  .history-table .history-action { flex: 0 1 auto; margin-left: auto; }
+  .table-scroll-hint:not([hidden]) { display: flex; }
+}
+
+/* Add goal: choose cards -------------------------------------------------------- */
+.bulk-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-4);
+  margin-bottom: var(--s-5);
+  padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-1);
+}
+.bulk-status-text { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); min-height: var(--control-h); }
+.bulk-status-title { font-size: var(--fs-16); }
+.bulk-status-text > p { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); color: var(--text-2); font-size: var(--fs-14); }
+
+.builder-layout {
+  display: grid;
+  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--s-5);
+}
+.builder-controls .form-stack + .form-stack { margin-top: var(--s-6); padding-top: var(--s-5); border-top: 1px solid var(--border); }
+.builder-disclosures { margin-top: var(--s-1); }
+.builder-layout > * { min-width: 0; }
+.builder-preview { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--s-4); min-height: 560px; }
+#preview-results { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); min-width: 0; }
+#preview-results > * { margin: 0; }
+.preview-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s-1) var(--s-3); }
+.preview-heading-hint { color: var(--text-2); font-size: var(--fs-14); }
+.goal-authoring-form:not([data-preview-state="results"]) .preview-heading-hint { display: none; }
+
+.preview-state {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--s-2);
+  min-height: 360px;
+  padding: var(--s-7);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--r-md);
+  color: var(--text-2);
+  text-align: center;
+}
+.preview-state strong { color: var(--text); font-size: var(--fs-18); }
+.preview-state p { max-width: 40ch; text-wrap: balance; }
+.preview-state-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: var(--s-1);
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--accent);
+}
+.preview-state-icon .icon { width: 24px; height: 24px; }
+.preview-spinner {
+  width: 32px;
+  height: 32px;
+  margin-bottom: var(--s-2);
+  border: 3px solid var(--border-strong);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+.treatment-heading { display: grid; gap: 2px; }
+.treatment-title { font-size: var(--fs-16); }
+.treatment-hint { color: var(--text-2); font-size: var(--fs-14); }
+.treatment-filters { margin-top: calc(-1 * var(--s-1)); }
+.treatment-filters + * { margin-top: 0; }
+.preview-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.preview-toolbar > span { color: var(--text-2); font-size: var(--fs-14); }
+.preview-toolbar-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+
+/* Gallery tiles built by goal_authoring.js: the whole tile is the checkbox label. */
+.preview-card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--s-3); }
+.preview-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  cursor: pointer;
+  transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+.preview-card:hover { border-color: var(--border-hover); }
+.preview-card.selected { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.preview-card:has(.preview-card-check:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* The check box and its state pill sit at the top of the tile body, under the art, so the card
+   name on the art stays visible. The check box overlays the pill's left padding. */
+.preview-card-state-row { position: relative; display: flex; margin-bottom: 2px; }
+.preview-card .preview-card-check { position: absolute; z-index: 2; top: 50%; left: 0; margin: 0; transform: translateY(-50%); }
+.preview-card-state {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 12px 0 40px;
+  border-radius: var(--r-pill);
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  color: var(--text-2);
+  font-size: var(--fs-13);
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+}
+.preview-card.selected .preview-card-state { background: var(--accent-surface); box-shadow: inset 0 0 0 1px var(--accent-border); color: var(--accent-strong); }
+.preview-card-art { display: block; aspect-ratio: 63 / 88; background: var(--surface-3); transition: opacity var(--dur) var(--ease); }
+.preview-card:not(.selected) .preview-card-art { opacity: 0.5; }
+.preview-card-art img { width: 100%; height: 100%; object-fit: cover; }
+.preview-card-placeholder { display: grid; place-items: center; height: 100%; color: var(--text-2); font-size: var(--fs-13); }
+.preview-card-body { display: grid; align-content: start; gap: 4px; padding: var(--s-2) var(--s-3) var(--s-3); }
+/* Tiles in one grid row share row tracks (subgrid, as on goal and Collection tiles): the state pill,
+   name, identity and treatment badges line up even when one name wraps. Rows are spaced by a margin
+   because the row gap would also open between the parts of each tile. */
+@supports (grid-template-rows: subgrid) {
+  .preview-card-grid { row-gap: 0; margin-bottom: calc(-1 * var(--s-3)); }
+  .preview-card { display: grid; grid-row: span 5; grid-template-columns: minmax(0, 1fr); grid-template-rows: subgrid; row-gap: 0; margin-bottom: var(--s-3); }
+  .preview-card > .preview-card-body { grid-row: 2 / span 4; grid-template-rows: subgrid; row-gap: 4px; }
+  .preview-card-body > * { align-self: start; }
+}
+.preview-card-name { color: var(--text); font-size: var(--fs-14); line-height: var(--lh-snug); }
+.preview-card-meta { color: var(--text-2); font-size: var(--fs-13); }
+.treatment-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.treatment-badges:empty { display: none; }
+
+/* Selected count and the primary action stay in view while the gallery scrolls (.action-bar from styles.css). */
+.goal-action-bar .action-bar-status strong { font-weight: var(--fw-semibold); }
+.goal-form-error { margin-bottom: var(--s-5); }
+
+/* Add goal: review --------------------------------------------------------------- */
+.review-facts { color: var(--text-2); font-size: var(--fs-14); }
+.review-cards-head { margin-top: var(--s-8); }
+.candidate-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--s-4); margin-bottom: var(--s-6); }
+.candidate-card {
+  display: grid;
+  align-content: start;
+  gap: var(--s-3);
+  min-width: 0;
+  padding: var(--s-4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface-1);
+}
+.candidate-head { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: start; gap: var(--s-3); }
+.candidate-thumb { width: 64px; height: auto; aspect-ratio: 63 / 88; border-radius: var(--r-art); background: var(--surface-3); object-fit: cover; }
+.candidate-thumb-empty { display: grid; place-items: center; color: var(--text-3); }
+.candidate-head-text { display: grid; gap: 2px; min-width: 0; }
+.candidate-name { font-size: var(--fs-18); }
+.candidate-metadata { color: var(--text-2); font-size: var(--fs-14); }
+.candidate-card-body { display: grid; gap: var(--s-3); }
+.candidate-card:has(.candidate-select input:not(:checked)) .candidate-card-body { opacity: 0.55; }
+.version-list { display: grid; gap: var(--s-2); margin: 0; padding: 0; border: 0; }
+/* A code example in help text (a Scryfall filter) may break anywhere, so with enlarged text it never
+   widens the builder column past the screen. */
+.builder-controls .field-hint code { overflow-wrap: anywhere; }
+/* A group of fields with one shared label (legend) and help line, such as a number range. */
+.field-group { display: grid; gap: 6px; min-width: 0; padding: 0; border: 0; }
+.field-group > legend { margin-bottom: 6px; padding: 0; }
+/* The pair sits side by side (two equal columns) wherever each field keeps 7rem; with enlarged text it stacks. */
+.field-group > .field-row { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); gap: var(--s-3); margin-top: var(--s-2); }
+.version-list > legend { margin-bottom: var(--s-2); padding: 0; color: var(--text-2); font-size: var(--fs-14); }
+.candidate-version { display: grid; gap: var(--s-2); padding: var(--s-3); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); }
+.candidate-version .choice-row { background: var(--surface-1); }
+.version-meta { color: var(--text-2); font-size: var(--fs-13); overflow-wrap: anywhere; }
+.candidate-ids .details-body,
+.candidate-edit .details-body { padding-top: var(--s-2); }
+.review-facts .dot-facts { flex: 1 1 12rem; }
+.candidate-id-list { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--s-1) var(--s-3); font-size: var(--fs-13); }
+.candidate-id-list dt { color: var(--text-2); }
+.candidate-id-list dd { margin: 0; color: var(--text-2); font-family: var(--font-mono); font-size: var(--fs-12); overflow-wrap: anywhere; }
+
+.activation-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  border-color: var(--accent-border);
+}
+.activation-panel > div { display: grid; gap: var(--s-1); max-width: 68ch; }
+.activation-panel.panel > * + * { margin-top: 0; }
+.discard-draft-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-4);
+  margin-top: var(--s-9);
+  padding-top: var(--s-5);
+  border-top: 1px solid var(--border);
+}
+.discard-draft-text { color: var(--text-2); font-size: var(--fs-14); }
+.discard-draft-button,
+.discard-draft-button:hover { color: var(--danger); }
+.discard-draft-button:hover { background: var(--danger-surface); }
+
+/* Ownership editor --------------------------------------------------------------- */
+.save-bar { display: grid; gap: var(--s-3); margin-top: var(--s-2); padding-top: var(--s-4); border-top: 1px solid var(--border); }
+.save-bar .form-actions { margin-top: 0; }
+/* Ownership editor: group legends are field labels of the same level, so they share the label size. */
+.ownership-form .choice-group > legend { color: var(--text-2); font-size: var(--fs-14); }
+/* Ownership editor: the copy fields and the deletion warning follow the chosen status, without scripts. */
+.copy-unused-note { display: none; align-items: center; gap: var(--s-2); margin: 0; color: var(--text-2); font-size: var(--fs-14); }
+.copy-unused-note svg { flex: none; width: 16px; height: 16px; }
+.ownership-form .save-consequence { display: none; }
+.ownership-form:has(input[name="status"][value="missing"]:checked) .save-consequence { display: flex; }
+.ownership-form:has(input[name="status"][value="missing"]:checked) .copy-unused-note { display: flex; }
+/* Only the controls are dimmed (collector.js also disables them); labels and hints keep their contrast. */
+.ownership-form:has(input[name="status"][value="missing"]:checked) .ownership-copy :is(input, select, textarea, .choice-option) { opacity: 0.5; }
+.record-list > li > a { justify-content: space-between; gap: var(--s-3); text-decoration: none; }
+.record-list > li > a .icon { width: 18px; height: 18px; color: var(--text-3); }
+
+/* Responsive ---------------------------------------------------------------------- */
+@media (max-width: 980px) {
+  .builder-layout { grid-template-columns: minmax(0, 1fr); }
+  .builder-preview { min-height: 0; }
+}
+
+@media (max-width: 720px) {
+  /* Columns keep a gap between labels; the connector is sized in rem from the marker, so it keeps
+     its spacing from both circles when text is enlarged. */
+  /* Labels grow with enlarged text up to 3.6vw + 0.25rem (about 21px at 360 and 22px at 390 with 200% text),
+     so four one-word labels still fit their columns with a visible gap; normal text stays 13px. Labels wrap
+     between words only. */
+  .workflow-stepper {
+    --step-gap: var(--s-3);
+    --step-marker: 1.625rem;
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    align-items: start;
+    gap: 0 var(--step-gap);
+  }
+  .workflow-stepper .step {
+    position: relative;
+    flex-direction: column;
+    gap: var(--s-1);
+    font-size: min(var(--fs-13), 3.6vw + 0.25rem);
+    text-align: center;
+    white-space: normal;
+  }
+  .workflow-stepper .step + .step::before {
+    position: absolute;
+    top: calc(var(--step-marker) / 2);
+    right: calc(50% + var(--step-marker) / 2 + 6px);
+    width: max(0px, calc(100% + var(--step-gap) - var(--step-marker) - 12px));
+    margin: 0;
+  }
+  .workflow-body .form-actions > .btn { flex: 1 1 auto; }
+  .reconcile-fields { grid-template-columns: 1fr; }
+  .file-picker-name { flex-basis: 100%; }
+  .reconcile-actions,
+  .reconcile-secondary-actions { flex-direction: column-reverse; align-items: stretch; }
+  .reconcile-actions > .btn,
+  .reconcile-secondary-actions > .btn { width: 100%; }
+  .reconcile-actions > .btn-quiet:first-child { margin-right: 0; }
+
+  /* The same padding as the panels below it (shared phone panel padding). */
+  .bulk-status { padding: var(--s-4); }
+  /* Two tiles per row; with enlarged text a tile keeps a rem-based minimum and the grid drops to one column. */
+  .preview-card-grid { grid-template-columns: repeat(auto-fit, minmax(max(8rem, calc((100% - var(--s-3)) / 2)), 1fr)); }
+  /* The two selection buttons (Select visible, Deselect visible) share a row as equal halves, or stack
+     as two equal full-width buttons when text is enlarged. */
+  .preview-toolbar-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); width: 100%; }
+  .preview-toolbar-actions > .btn { min-width: 0; }
+  /* The view toggle takes its own row above them. */
+  .preview-toolbar-actions > #toggle-selected-only { grid-column: 1 / -1; }
+  .preview-card-state { min-height: 36px; padding: 0 10px 0 36px; }
+  .preview-state { min-height: 220px; padding: var(--s-5); }
+  .bulk-status > form { width: 100%; }
+  .bulk-status > form .btn { width: 100%; }
+  .candidate-grid { grid-template-columns: 1fr; }
+  .activation-panel > .btn,
+  .discard-draft-form > .btn { width: 100%; }
+}
+
+/* An empty required date input shows its "dd/mm/yyyy" hint in the placeholder colour (Chromium and
+   WebKit). An empty optional date input is valid, so CSS cannot tell it apart from a filled one. */
+input[type="date"]:required:invalid::-webkit-datetime-edit { color: #6f7a76; }

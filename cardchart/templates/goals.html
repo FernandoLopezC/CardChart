@@ -1,22 +1,23 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{% block title %}Goals · CardChart{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='goals.css') }}">{% endblock %}
 {% block content %}
-<header class="page-heading">
-<div class="heading-row">
-<div>
-<h1>Goals</h1>
-<p>Your curated collections.</p>
-</div>
-<a class="button-link" href="{{ url_for('main.new_goal') }}">Add goal</a>
-</div>
+<header class="page-header goals-header">
+  <div class="page-header-main">
+    <h1 class="page-title">Goals</h1>
+    <p class="page-lede">Curated checklists. See what you own, what is still missing and the estimated cost to complete.</p>
+  </div>
+  <div class="page-actions"><a class="btn btn-primary" href="{{ url_for('main.new_goal') }}">{{ ui.icon('plus') }}Add goal</a></div>
 </header>
-<div class="goal-covers">{% for goal in goals %}<article class="goal-cover">
-<a href="{{ url_for('main.goal_detail', slug=goal.slug) }}">{% if goal.image_url %}<img src="{{ goal.image_url }}" alt="" loading="lazy" data-goal-cover>
-<span class="goal-cover-placeholder" hidden>Cover unavailable</span>{% else %}<span class="goal-cover-placeholder">{{ goal.name }}</span>{% endif %}<h2>{{ goal.name }}</h2>
-</a>
-<p>{{ goal.owned_count }} of {{ goal.total_count }} owned · {{ goal.percentage }}%</p>
-<div class="progress" role="progressbar" aria-label="{{ goal.name }} progress" aria-valuenow="{{ goal.percentage }}" aria-valuemin="0" aria-valuemax="100">
-<span style="width:{{ goal.percentage }}%">
-</span>
+{%- if goal_views %}
+{%- set goal_card_heading = 2 %}
+<div class="goal-grid goals-library">
+  {%- for goal_view in goal_views %}
+  {% include "_goal_card.html" %}
+  {%- endfor %}
 </div>
-</article>{% else %}<p>No goals initialized. Add your first curated goal.</p>{% endfor %}</div>
+{%- else %}
+{{ ui.empty_state('No goals yet', 'A goal tracks a curated checklist, such as a set treatment, and shows what you own and what is still missing.', 'goals', url_for('main.new_goal'), 'Add goal', 'plus') }}
+{%- endif %}
 {% endblock %}
