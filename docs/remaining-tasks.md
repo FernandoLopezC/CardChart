@@ -65,6 +65,14 @@ Completed implementation is reflected in the product documentation and code rath
 - **Downstream effects:** Goals guide; tile copy in `goal_detail.html`.
 - **Risks or constraints:** Keep the "≈" label and "Unavailable" for unpriced cards. Do not change the missing-cost total or version selection on save.
 
+## Reject a cleared printing on a checked reconciliation row
+
+- **Status:** Pre-existing defect found by code review of the UI redesign (at `9df4cbc`); not introduced by it and not fixed.
+- **Evidence:** [apply_review](../cardchart/reconciliation.py#L300-L325) reads `form.get(f"card_{index}") or row["card_id"]`. When the user clears an automatically matched printing ("Choose a printing…") and leaves the row checked, the page shows "Review required" but the server applies the original match.
+- **Required work:** Treat an explicitly blank selection on a matched row as an error ("Choose a printing from the inventory list.") instead of falling back to the previewed match. Add a `test_reconciliation.py` case that the batch is rejected and no count changes.
+- **Upstream dependencies:** None.
+- **Downstream effects:** Reconciliation guide; `reconciliation.js` already disables nothing here, so no script change is expected.
+- **Risks or constraints:** A row for a new printing from saved Scryfall data legitimately has a blank selection; keep that path working.
 
 ## Decide the open UI behaviour questions from the redesign review
 
@@ -77,7 +85,7 @@ Completed implementation is reflected in the product documentation and code rath
 
 ## Audit 2026-12-24: defects and limits
 
-- **Status:** Observed at commit `40b0dc8` by a whole-repository audit. Each row was reproduced against the real code with isolated data, except where marked "estimate" or "read". The local branch `t3/audit-fixes-20261224` (tip `f873c93`) fixes the other audit defects with tests: goal ownership link after Missing then Owned, repeat upload of a hand-matched sale, the same snapshot file under a later date, import identity and row validation, saved-cache use when a refresh fails, finish capitals, price-drop flags after a goal is added, period change from the first priced snapshot, the debug host, and the form token on every POST route. Merge that branch first; the rows below are what it leaves open. Row numbers are kept from the audit report.
+- **Status:** Observed at commit `40b0dc8` by a whole-repository audit. Each row was reproduced against the real code with isolated data, except where marked "estimate" or "read". The local branch `t3/audit-fixes-20261224` (tip `f873c93`) fixes the other audit defects with tests: goal ownership link after Missing then Owned, repeat upload of a hand-matched sale, the same snapshot file under a later date, import identity and row validation, saved-cache use when a refresh fails, finish capitals, price-drop flags after a goal is added, period change from the first priced snapshot, the debug host, and the form token on every POST route. Merge that branch first: it also removes the two sections above that it completes (the form token and the cleared printing). The rows below are what it leaves open. Row numbers are kept from the audit report.
 - **Upstream dependencies:** Rows marked "owner" need the owner's decision first, because they change an identity, ownership, valuation or fallback rule.
 - **Downstream effects:** Update the owning component guide and add a regression test with each fix.
 - **Risks or constraints:** No migration code and no new fallback without an explicit request. Reproduce the defect in a failing test before changing code.
