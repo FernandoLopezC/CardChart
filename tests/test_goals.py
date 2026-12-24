@@ -710,6 +710,21 @@ class GoalTests(unittest.TestCase):
             self.assertIn(b"\xe2\x89\x88 \xc2\xa320.40", response.data)
             self.assertIn(b"Exact printing and finish", response.data)
 
+    def test_reimporting_both_finishes_of_one_printing_keeps_two_lines(self):
+        metadata = {"id": PRINTING_ID, "set": "tst", "collector_number": "1", "lang": "en"}
+        rows = (
+            f"{PRINTING_ID},Test Card,TST,Test Set,1,rare,nonfoil,Non-foil,3\n"
+            f"{PRINTING_ID},Test Card,TST,Test Set,1,rare,foil,Foil,2\n"
+        )
+        with self.app.app_context(), patch(
+            "cardchart.importer.load_scryfall_bulk_lookup",
+            return_value=ScryfallBulkLookup([metadata]),
+        ):
+            for _ in range(2):
+                import_cards(FileStorage(stream=io.BytesIO((CSV_HEADER + rows).encode())))
+            stored = sorted((card.scryfall_id, card.finish, card.quantity) for card in Card.query.all())
+        self.assertEqual(stored, [(PRINTING_ID, "nonfoil", 3), (f"{PRINTING_ID}:foil", "foil", 2)])
+
     def test_imported_finishes_use_canonical_bulk_prices_without_changing_ids(self):
         metadata = {
             "id": PRINTING_ID,
