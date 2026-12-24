@@ -25,8 +25,8 @@ Preconditions:
 
 - **Upload.** `verify post upload --file csv_file=@sample --follow --grep "Verify Sample"`. Expect a redirect to `/inventory` and the message `Imported 3 cards. 3 matched Scryfall card data. 1 goal entry updated.`
 - **Stored rows.** `verify sql "SELECT name, finish, quantity FROM card ORDER BY name"`. Expect three rows: the goal card nonfoil 1, `Verify Sample A` nonfoil 3, `Verify Sample B` foil 1.
-- **Goal match.** `verify sql "SELECT gc.name, p.finish, p.quantity FROM goal_card_printing p JOIN goal_card gc ON gc.id = p.goal_card_id"`. Expect one row for the first goal card. `verify get goals/middle-earth-classic-artists --grep "Owned 1"` shows the Owned filter count.
-- **Values.** `verify get --grep 'class="gbp"'`. Home shows a collection value of the form `≈ £34.00` and `3 of 3 lines priced`.
+- **Goal match.** `verify sql "SELECT gc.name, p.finish, p.quantity FROM goal_card_printing p JOIN goal_card gc ON gc.id = p.goal_card_id"`. Expect one row for the first goal card. `verify get goals/middle-earth-classic-artists --grep "chip-count"` prints the filter line `All Missing 39 Owned 1 Price drops`.
+- **Values.** `verify get --grep "lines priced"`. Home shows `3 of 3 lines priced` and a collection value of `≈ £34.00`.
 - **History.** `verify sql "SELECT COUNT(*) FROM guide_observation"` prints `1`; `verify sql "SELECT original_quantity, remaining_quantity FROM quantity_lot"` prints one lot per card.
 - **Repeat.** Upload the sample again. Quantities stay the same and no second observation is added.
 - **Error page.** Write a CSV without the `Quantity` header and upload it with `--file csv_file=<path>`. Expect HTTP 200 on `/upload`, no redirect, and `--grep "Quantity"` shows the missing column marked.

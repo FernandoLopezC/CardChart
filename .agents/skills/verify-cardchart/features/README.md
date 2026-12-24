@@ -21,6 +21,7 @@ Read this index, then use the matching feature file as the recipe. `verify` mean
   folder; either omit the slash or set `MSYS_NO_PATHCONV=1`, which is also
   needed for values such as `return_to=/performance`.
 - Look up row IDs with `verify sql`; do not assume them.
+- `--grep` matches lines of the raw HTML, then prints them without tags. Match one word or a class name, not text that spans tags.
 - Forms that need a session token say so. Pass `--tokens-from <page that shows the form>`.
 - One run holds one database. A journey that changes stock changes it for the
   journeys after it; start a new run for a clean baseline.
