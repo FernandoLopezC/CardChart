@@ -227,6 +227,15 @@ class ReconciliationTests(unittest.TestCase):
         self.apply(batch, card_0=str(self.card_id))
         self.assertEqual(self.stock(), 3)
 
+    def test_cleared_printing_on_a_matched_row_is_rejected(self):
+        batch = self.upload([self.sale()])
+        self.map(batch)
+        page = self.apply(batch, card_0="")
+        self.assertIn("Choose a printing from the inventory list.", page.text)
+        self.assertEqual(self.stock(), 5)
+        with self.app.app_context():
+            self.assertEqual(ReconciliationEntry.query.count(), 0)
+
     def test_review_is_rejected_if_inventory_or_preview_changed(self):
         batch = self.upload([self.sale()])
         self.map(batch)

@@ -65,15 +65,6 @@ Completed implementation is reflected in the product documentation and code rath
 - **Downstream effects:** Goals guide; tile copy in `goal_detail.html`.
 - **Risks or constraints:** Keep the "≈" label and "Unavailable" for unpriced cards. Do not change the missing-cost total or version selection on save.
 
-## Reject a cleared printing on a checked reconciliation row
-
-- **Status:** Pre-existing defect found by code review of the UI redesign (at `9df4cbc`); not introduced by it and not fixed.
-- **Evidence:** [apply_review](../cardchart/reconciliation.py#L300-L325) reads `form.get(f"card_{index}") or row["card_id"]`. When the user clears an automatically matched printing ("Choose a printing…") and leaves the row checked, the page shows "Review required" but the server applies the original match.
-- **Required work:** Treat an explicitly blank selection on a matched row as an error ("Choose a printing from the inventory list.") instead of falling back to the previewed match. Add a `test_reconciliation.py` case that the batch is rejected and no count changes.
-- **Upstream dependencies:** None.
-- **Downstream effects:** Reconciliation guide; `reconciliation.js` already disables nothing here, so no script change is expected.
-- **Risks or constraints:** A row for a new printing from saved Scryfall data legitimately has a blank selection; keep that path working.
-
 ## Decide the open UI behaviour questions from the redesign review
 
 - **Status:** Parked for the owner. None blocks the redesign. Source: council Rounds 2, 3 and 4 and the code review, recorded in [delivery evidence](../artifacts/portfolio-ui-redesign/README.md).
