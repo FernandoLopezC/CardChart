@@ -128,10 +128,10 @@ workflow reference. Do not duplicate the schema or checklist data here.
 | --- | --- |
 | Membership, versions, purchase defaults | [Reviewed manifests](../../cardchart/goals/); [parser and typed definitions](../../cardchart/goal_definitions.py#L22-L350) validate shape and identities |
 | Loading and runtime lookup | [load_goal_manifests](../../cardchart/goal_definitions.py#L81-L97), [registry access](../../cardchart/goal_definitions.py#L396-L438) |
-| Preview, draft, review, activation | [goal_authoring.py](../../cardchart/goal_authoring.py#L57-L229); [UI routes](../../cardchart/routes.py#L665-L918), [CLI](../../cardchart/goal_cli.py#L24-L187) |
-| Checklist upsert / existing inventory reconciliation | [synchronize_goals](../../cardchart/goal_definitions.py#L441-L477) calls [reconcile_goal_collection](../../cardchart/ownership.py#L18-L67) |
+| Preview, draft, review, activation | [goal_authoring.py](../../cardchart/goal_authoring.py#L57-L227); [UI routes](../../cardchart/routes.py#L665-L918), [CLI](../../cardchart/goal_cli.py#L24-L187) |
+| Checklist upsert / existing inventory reconciliation | [synchronize_goals](../../cardchart/goal_definitions.py#L452-L488) calls [reconcile_goal_collection](../../cardchart/ownership.py#L18-L67) |
 | New CSV ownership matches | [importer.match_goal_printings / goal_card_accepts_printing](../../cardchart/importer.py#L113-L142); coordinate changes with [inventory](inventory.md) |
-| Ownership identity and progress | [models.py](../../cardchart/models.py#L51-L136): goal slug, per-goal stable key, printing UUID/finish/language, positive quantity |
+| Ownership identity and progress | [models.py](../../cardchart/models.py#L51-L147): goal slug, per-goal stable key, printing UUID/finish/language, positive quantity |
 | Checklist, edits and export | [goal routes](../../cardchart/routes.py#L921-L1302); [goal_detail.html](../../cardchart/templates/goal_detail.html), [edit_goal_card.html](../../cardchart/templates/edit_goal_card.html) |
 | Library and goal cards | [goals / goal_views](../../cardchart/routes.py#L290-L320), [goals.html](../../cardchart/templates/goals.html), [_goal_card.html](../../cardchart/templates/_goal_card.html), `goals.css` |
 | Authoring browser interactions | [goal_authoring.js](../../cardchart/static/goal_authoring.js), [new_goal.html](../../cardchart/templates/new_goal.html), [review_goal.html](../../cardchart/templates/review_goal.html) |
@@ -184,6 +184,13 @@ stored and visible for review, but do not count toward progress or owned value.
 Valuation uses accepted positive records only, including every accepted quantity.
 An accepted record without a usable guide still makes its owned-card value unavailable.
 The previous accepted-ID fallback for non-versioned goals remains unchanged.
+
+Observed limits at `40b0dc8` (see
+[remaining tasks](../remaining-tasks.md#audit-2026-12-24-defects-and-limits)):
+quick save that recreates a record after Missing does not link inventory, so a
+later reconciliation cannot lower its quantity; a Missing card is linked again by
+the next synchronization while inventory holds an accepted printing; entries
+removed from a manifest stay in the goal's totals.
 
 The Wants List route exports all missing entries, independent of filters/pages,
 using reviewed version/expansion mappings; it returns 404 when a mapping is absent.

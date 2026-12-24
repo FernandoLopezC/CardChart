@@ -69,6 +69,13 @@ from its content hash and skipped, so re-uploading a pre-sale snapshot cannot re
 stock after a disposal. Different files do not establish snapshot staleness, and
 the app cannot infer whether a snapshot already includes sales.
 
+Observed limits at `40b0dc8` (see
+[remaining tasks](../remaining-tasks.md#audit-2026-12-24-defects-and-limits)):
+the snapshot repeat check needs the same date as well as the same file, and the
+upload form defaults the date to today; a disposal row matched by hand is not
+checked against the ledger until a printing is chosen, so a repeat upload shows
+it as new.
+
 Disposals either subtract from current quantity (`unreflected`) or record history
 without changing count (`already_reflected`). The event ledger is scoped by source
 and buylist vendor/account, transaction reference, and line ID or printing identity.
