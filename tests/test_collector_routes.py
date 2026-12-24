@@ -82,6 +82,17 @@ class CollectorRouteTests(unittest.TestCase):
         self.assertIn(b"Guide refresh failed", response.data)
         self.assertNotIn(b"Guide prices updated", response.data)
 
+    def test_guide_refresh_return_to_stays_on_this_site(self):
+        self.client.get("/reconcile")
+        with self.client.session_transaction() as session:
+            token = session["reconciliation_csrf"]
+        with patch("cardchart.routes.load_bulk_lookup", side_effect=requests.Timeout("timeout")):
+            for destination in ("/\t/evil.example", "/inventory\r\nX: y", "//evil.example", "https://evil.example"):
+                response = self.client.post("/guides/refresh", data={"csrf_token": token, "return_to": destination})
+                self.assertEqual((response.status_code, response.location), (302, "/"), destination)
+            response = self.client.post("/guides/refresh", data={"csrf_token": token, "return_to": "/inventory?q=a b"})
+            self.assertEqual(response.location, "/inventory?q=a%20b")
+
     def test_guide_refresh_uses_bulk_pipeline_and_distinguishes_unchanged(self):
         self.client.get("/reconcile")
         with self.client.session_transaction() as session:

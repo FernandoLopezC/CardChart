@@ -325,7 +325,11 @@ def refresh_guides():
     from .reconciliation_routes import protect_form
     protect_form()
     destination = request.form.get("return_to", "")
-    if not destination.startswith("/") or destination.startswith("//") or "\\" in destination:
+    # Control characters are dropped by URL parsing, so "/<tab>/host" would become "//host".
+    if (
+        not destination.startswith("/") or destination.startswith("//") or "\\" in destination
+        or any(ord(character) < 32 or ord(character) == 127 for character in destination)
+    ):
         destination = url_for("main.index")
     previous = load_bulk_metadata()
     try:
