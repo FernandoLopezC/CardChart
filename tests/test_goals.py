@@ -48,6 +48,11 @@ class BulkLookup:
 
 
 class GoalTests(unittest.TestCase):
+    def token(self, client):
+        client.get("/reconcile")
+        with client.session_transaction() as session:
+            return session["reconciliation_csrf"]
+
     def setUp(self):
         self.app = create_app(
             {
@@ -324,7 +329,7 @@ class GoalTests(unittest.TestCase):
 
             response = client.post(
                 f"/goals/{goal.slug}/cards/{card.id}/quick-update",
-                data={"version": "special", "status": "owned", "filter": "all", "page": "2"},
+                data={"csrf_token": self.token(client), "version": "special", "status": "owned", "filter": "all", "page": "2"},
             )
 
             self.assertEqual(response.status_code, 302)
@@ -337,7 +342,7 @@ class GoalTests(unittest.TestCase):
 
             client.post(
                 f"/goals/{goal.slug}/cards/{card.id}/quick-update",
-                data={"version": "special", "status": "missing"},
+                data={"csrf_token": self.token(client), "version": "special", "status": "missing"},
             )
             self.assertFalse(card.is_owned)
             self.assertEqual(GoalCardPrinting.query.filter_by(goal_card_id=card.id).count(), 0)
@@ -382,7 +387,7 @@ class GoalTests(unittest.TestCase):
             for _ in range(2):
                 response = client.post(
                     f"/goals/{goal.slug}/cards/{card.id}/quick-update",
-                    data={"version": version.key, "status": "owned"},
+                    data={"csrf_token": self.token(client), "version": version.key, "status": "owned"},
                 )
                 self.assertEqual(response.status_code, 302)
                 db.session.refresh(selected)

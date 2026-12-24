@@ -45,11 +45,13 @@
     {% endif %}
   </div>
   <form method="post" action="{{ url_for('main.refresh_goal_bulk') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button class="btn {% if bulk_available %}btn-secondary{% else %}btn-primary{% endif %}" type="submit" data-pending-label="Downloading…">{{ ui.icon('refresh') }}<span class="btn-label">{% if bulk_available %}Refresh card data{% else %}Download card data{% endif %}</span></button>
   </form>
 </section>
 
 <form id="goal-authoring-form" class="goal-authoring-form" method="post" data-preview-url="{{ url_for('main.preview_goal_cards') }}"{% if form_error %} aria-describedby="goal-form-error"{% endif %}>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   {% if form_error %}<div class="notice notice-error form-error-summary goal-form-error" id="goal-form-error" role="alert">{{ ui.icon('error') }}<div class="notice-body"><p class="notice-title">The goal draft was not created</p><p>{% if first_error_field %}{{ problem_count }} {{ 'problem' if problem_count == 1 else 'problems' }}. <a href="#{{ field_ids[first_error_field] }}">Go to the {{ 'field' if problem_count == 1 else 'first field' }}</a>.{% else %}{{ form_error.message }}{% endif %}</p></div></div>{% endif %}
   <div class="builder-layout">
     <section class="panel builder-controls" aria-labelledby="details-title">

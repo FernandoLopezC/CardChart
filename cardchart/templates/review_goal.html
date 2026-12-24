@@ -19,6 +19,7 @@
 </header>
 
 <form class="goal-review-form" method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <section class="panel form-stack review-summary" aria-labelledby="review-details-title">
     <h2 class="panel-title" id="review-details-title">Goal details</h2>
     <div class="field-row">
@@ -122,6 +123,7 @@
 </form>
 
 <form class="discard-draft-form" method="post" action="{{ url_for('main.discard_goal_draft', draft_id=draft_id) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <p class="discard-draft-text">Not what you wanted? Discarding deletes this inactive draft. No goal is created.</p>
   <button class="btn btn-quiet discard-draft-button" type="submit">{{ ui.icon('trash') }}Discard draft</button>
 </form>

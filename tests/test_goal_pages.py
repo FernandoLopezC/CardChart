@@ -16,7 +16,7 @@ from cardchart.scryfall_bulk import CACHE_JSON, CACHE_META
 
 HOC = "middle-earth-classic-artists"
 SOA = "japanese-mystical-archive"
-QUICK_FIELDS = {"filter", "page", "view", "version", "status"}
+QUICK_FIELDS = {"csrf_token", "filter", "page", "view", "version", "status"}
 
 
 class GoalPageTests(unittest.TestCase):
@@ -37,6 +37,12 @@ class GoalPageTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200, path)
         return BeautifulSoup(response.data, "html.parser")
 
+    def token(self, client=None):
+        client = client or self.client
+        client.get("/reconcile")
+        with client.session_transaction() as session:
+            return session["reconciliation_csrf"]
+
     def card_ids(self, slug):
         with self.app.app_context():
             return [card.id for card in CollectionGoal.query.filter_by(slug=slug).one().cards]
@@ -48,7 +54,7 @@ class GoalPageTests(unittest.TestCase):
             with self.app.app_context():
                 card = CollectionGoal.query.filter_by(slug=slug).one().cards[position]
                 version = goal_entry_versions(slug, card.stable_key)[0].key
-            response = self.client.post(f"/goals/{slug}/cards/{ids[position]}/quick-update", data={"status": "owned", "version": version})
+            response = self.client.post(f"/goals/{slug}/cards/{ids[position]}/quick-update", data={"csrf_token": self.token(), "status": "owned", "version": version})
             self.assertEqual(response.status_code, 302)
 
     def test_quick_save_confirmation_names_the_card_and_the_saved_status(self):
@@ -57,9 +63,9 @@ class GoalPageTests(unittest.TestCase):
             card = CollectionGoal.query.filter_by(slug=HOC).one().cards[0]
             name, version = card.name, goal_entry_versions(HOC, card.stable_key)[0]
         path = f"/goals/{HOC}/cards/{card_id}/quick-update"
-        owned = BeautifulSoup(self.client.post(path, data={"status": "owned", "version": version.key}, follow_redirects=True).data, "html.parser")
+        owned = BeautifulSoup(self.client.post(path, data={"csrf_token": self.token(), "status": "owned", "version": version.key}, follow_redirects=True).data, "html.parser")
         self.assertEqual(owned.select_one("[data-toast-region] .notice-body").get_text(" ", strip=True), f"{name} saved as Owned ({version.label}).")
-        missing = BeautifulSoup(self.client.post(path, data={"status": "missing"}, follow_redirects=True).data, "html.parser")
+        missing = BeautifulSoup(self.client.post(path, data={"csrf_token": self.token(), "status": "missing"}, follow_redirects=True).data, "html.parser")
         self.assertEqual(missing.select_one("[data-toast-region] .notice-body").get_text(" ", strip=True), f"{name} marked Missing.")
         self.assertNotIn("Collection updated", missing.get_text())
 
@@ -213,7 +219,7 @@ class GoalPageTests(unittest.TestCase):
         self.assertEqual(len([a for a in dialog.select("a") if "Cardmarket" in a.get_text()]), 1)
 
         version = fields["version"].select_one("option[selected]")["value"]
-        response = self.client.post(form["action"], data={"filter": "missing", "page": "1", "view": "binder", "version": version, "status": "owned"})
+        response = self.client.post(form["action"], data={"csrf_token": fields["csrf_token"]["value"], "filter": "missing", "page": "1", "view": "binder", "version": version, "status": "owned"})
         self.assertEqual(response.status_code, 302)
         self.assertIn("view=binder", response.location)
         self.assertIn("filter=missing", response.location)

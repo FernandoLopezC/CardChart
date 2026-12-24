@@ -1,4 +1,5 @@
 import gzip
+import io
 import json
 import tempfile
 import unittest
@@ -14,10 +15,11 @@ from flask import template_rendered
 
 from cardchart import create_app
 from cardchart.goal_definitions import goal_entry_versions
+from cardchart.importer import REQUIRED_HEADERS
 from cardchart.performance import record_observation
 from cardchart.models import Card, CollectionGoal, GoalCard, GoalCardPrinting, GuideObservation, GuideObservationValue, PriceSnapshot, QuantityLot, db
 from cardchart.pricing import load_scryfall_price_index, price_for_printing
-from cardchart.scryfall_bulk import CACHE_JSON, CACHE_META, bulk_cards_path
+from cardchart.scryfall_bulk import CACHE_JSON, CACHE_META, ScryfallBulkLookup, bulk_cards_path
 
 
 class CollectorRouteTests(unittest.TestCase):
@@ -71,6 +73,44 @@ class CollectorRouteTests(unittest.TestCase):
                 self.assertEqual(value.get_text(strip=True), "≈ £17.00")
                 self.assertNotIn("99999", content)
                 self.assertIn("No collection value snapshots yet", content)
+
+    def test_every_state_changing_form_route_requires_the_session_token(self):
+        printing = "11111111-1111-4111-8111-111111111111"
+        with self.app.app_context():
+            goal = CollectionGoal.query.filter_by(slug="japanese-mystical-archive").one()
+            card = goal.cards[0]
+            card_id = card.id
+            db.session.add(GoalCardPrinting(goal_card=card, scryfall_id=printing, set_code="tst", collector_number="1", finish="nonfoil", language="en", quantity=1))
+            db.session.commit()
+        quick_update = f"/goals/japanese-mystical-archive/cards/{card_id}/quick-update"
+        csv = (",".join(REQUIRED_HEADERS) + f"\n{printing},Test Card,tst,Test,1,rare,nonfoil,Non-foil,1\n").encode()
+        upload = lambda **fields: {**fields, "csv_file": (io.BytesIO(csv), "cards.csv")}
+        self.client.get("/reconcile")  # A token exists in the session, but none is submitted.
+        for path, data in (
+            ("/goals/new", {"slug": "no-token"}),
+            ("/goals/new/refresh-bulk", {}),
+            ("/goals/new/draft/review", {}),
+            ("/goals/new/draft/discard", {}),
+            (quick_update, {"status": "missing"}),
+            ("/upload", upload()),
+            ("/upload", upload(csrf_token="wrong")),
+        ):
+            with self.subTest(path=path), patch("cardchart.routes.load_bulk_lookup") as bulk:
+                self.assertEqual(self.client.post(path, data=data).status_code, 400)
+                bulk.assert_not_called()
+        with self.app.app_context():
+            self.assertEqual(GoalCardPrinting.query.filter_by(goal_card_id=card_id).count(), 1)
+            self.assertEqual(Card.query.count(), 0)
+
+        # The same upload imports once it carries the token the page renders.
+        page = BeautifulSoup(self.client.get("/upload").data, "html.parser")
+        token = page.select_one('input[name="csrf_token"]')["value"]
+        lookup = ScryfallBulkLookup([{"id": printing, "name": "Test Card", "set": "tst", "collector_number": "1", "lang": "en"}])
+        with patch("cardchart.importer.load_bulk_lookup", return_value=lookup):
+            response = self.client.post("/upload", data=upload(csrf_token=token))
+        self.assertEqual(response.status_code, 302)
+        with self.app.app_context():
+            self.assertEqual(Card.query.count(), 1)
 
     def test_guide_refresh_requires_csrf_and_reports_failure(self):
         self.assertEqual(self.client.post("/guides/refresh").status_code, 400)

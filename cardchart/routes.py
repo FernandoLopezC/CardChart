@@ -60,9 +60,11 @@ from .pricing import (
     price_for_version,
     guide_metadata,
 )
+from .reconciliation_routes import protect_form
 from .scryfall_bulk import bulk_cache_available, load_bulk_lookup, load_bulk_metadata
 
 bp = Blueprint("main", __name__)
+bp.before_request(protect_form)
 GOAL_PAGE_SIZE = 20
 GOAL_FILTERS = {"all", "missing", "owned", "drops"}
 INVENTORY_PAGE_SIZE = 20
@@ -322,8 +324,6 @@ def goal_views(goals):
 
 @bp.route("/guides/refresh", methods=["POST"])
 def refresh_guides():
-    from .reconciliation_routes import protect_form
-    protect_form()
     destination = request.form.get("return_to", "")
     # Control characters are dropped by URL parsing, so "/<tab>/host" would become "//host".
     if (
@@ -1162,8 +1162,6 @@ def edit_goal_card(slug, goal_card_id):
 
 @bp.route("/goals/<slug>/cards/<int:goal_card_id>", methods=["POST"])
 def update_goal_card(slug, goal_card_id):
-    from .reconciliation_routes import protect_form
-    protect_form()
     goal_card = goal_card_for_slug(slug, goal_card_id)
     if request.form.get("status") == "missing":
         for printing in goal_card.printings:

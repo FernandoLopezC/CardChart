@@ -186,7 +186,7 @@ class WorkflowPageTests(unittest.TestCase):
         self.assert_structure(page)
         self.assertEqual(page.steps, [])
         self.assertNotIn("Step 1 of", html)
-        self.assertEqual(self.form_names(page), {"csv_file"})
+        self.assertEqual(self.form_names(page), {"csrf_token", "csv_file"})
         form = page.forms[0]["attrs"]
         self.assertEqual(form.get("enctype"), "multipart/form-data")
         self.assertIn('accept=".csv"', html)
@@ -194,7 +194,7 @@ class WorkflowPageTests(unittest.TestCase):
         self.assertIn("Accepted format: .csv", html)
 
     def test_upload_error_is_shown_at_the_file_field(self):
-        response = self.client.post("/upload", data={"csv_file": (io.BytesIO(b"Name,Qty\nTest,1\n"), "wrong.csv")})
+        response = self.client.post("/upload", data={"csrf_token": self.csrf, "csv_file": (io.BytesIO(b"Name,Qty\nTest,1\n"), "wrong.csv")})
         self.assertEqual(response.status_code, 200)
         page = parse(response.text)
         self.assert_structure(page)
@@ -214,7 +214,7 @@ class WorkflowPageTests(unittest.TestCase):
         self.assertNotRegex(response.text, r"</code></li>\s*[,.]")
 
     def test_upload_without_a_file_shows_one_summary_and_one_field_error(self):
-        response = self.client.post("/upload", data={})
+        response = self.client.post("/upload", data={"csrf_token": self.csrf})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.text.count('1 problem. <a href="#csv_file">Go to the field</a>.'), 1)
         self.assertEqual(response.text.count('class="field-error" id="csv_file-error"'), 1)
@@ -360,10 +360,10 @@ class WorkflowPageTests(unittest.TestCase):
             html, page = self.page("/goals/new")
         self.assert_structure(page, "Choose cards", ["Choose cards", "Review", "Activate"])
         names = next(form["names"] for form in page.forms if form["attrs"].get("id") == "goal-authoring-form")
-        self.assertEqual(self.form_names(page, "/goals/new/refresh-bulk"), set())
+        self.assertEqual(self.form_names(page, "/goals/new/refresh-bulk"), {"csrf_token"})
         self.assertEqual(
             names,
-            {"title", "slug", "description", "set_code", "language", "collector_from", "collector_to",
+            {"csrf_token", "title", "slug", "description", "set_code", "language", "collector_from", "collector_to",
              "metadata_filters", "cardmarket_expansion", "cardmarket_version", "selected_entry_keys"},
         )
         self.assertIn("Short name for the web address", html)
@@ -394,6 +394,7 @@ class WorkflowPageTests(unittest.TestCase):
         first, second, third = self.goal_patches()
         with first, second, third:
             response = self.client.post("/goals/new", data={
+                "csrf_token": self.csrf,
                 "slug": "range-goal", "title": "Range Goal", "description": "A goal.", "set_code": "tst",
                 "language": "en", "collector_from": "50", "collector_to": "1",
             })
@@ -419,6 +420,7 @@ class WorkflowPageTests(unittest.TestCase):
         first, second, third = self.goal_patches()
         with first, second, third:
             response = self.client.post("/goals/new", data={
+                "csrf_token": self.csrf,
                 "slug": "page-goal", "title": "Page Goal", "description": "A goal for page tests.",
                 "set_code": "tst", "language": "en", "cardmarket_expansion": "Test Expansion",
                 "cardmarket_version": "V.1",
@@ -431,9 +433,11 @@ class WorkflowPageTests(unittest.TestCase):
         self.assertGreaterEqual(draft_entries, 1)
         self.assertTrue({"title", "description", "include_entry_0", "entry_name_0", "treatment_0",
                          "include_version_0_0", "version_label_0_0", "wants_default_0"} <= names)
-        self.assertTrue(all(re.fullmatch(r"title|description|include_entry_\d+|entry_name_\d+|treatment_\d+|include_version_\d+_\d+|version_label_\d+_\d+|wants_default_\d+", name) for name in names), names)
+        self.assertTrue(all(re.fullmatch(r"csrf_token|title|description|include_entry_\d+|entry_name_\d+|treatment_\d+|include_version_\d+_\d+|version_label_\d+_\d+|wants_default_\d+", name) for name in names), names)
         self.assertIn("Validate and create goal", html)
         self.assertIn("Discard draft", html)
+        self.assertEqual(self.form_names(page, "/discard"), {"csrf_token"})
+        self.assertIn("csrf_token", names)
         # A version title repeats the collector number only when it differs from the card's number.
         soup = BeautifulSoup(html, "html.parser")
         for card in soup.select(".candidate-card"):
