@@ -11,9 +11,28 @@ changes spanning components; do not load every document for every task.
 | --- | --- |
 | Membership, authoring, ownership, progress, Wants List export | [Goals](docs/components/goals.md) |
 | CSV ingestion, inventory identity, Scryfall cache | [Inventory and ingestion](docs/components/inventory.md) |
-| Guide values, FX, legacy price snapshots | [Pricing](docs/components/pricing.md) |
+| Dated snapshots, disposals, the stock ledger | [Reconciliation](docs/components/reconciliation.md) |
+| Guide values, FX, goal price drops, legacy price snapshots | [Pricing](docs/components/pricing.md) |
+| Quantity lots, value history, Home and Performance pages | [Performance](docs/components/performance.md) |
+| Shared styles, macros, display filters, page layout | [Design](DESIGN.md), then the owning guide |
 | Startup, schema, configuration, cross-component work | [Architecture](docs/ARCHITECTURE.md) |
 | Checks and documentation-only work | [Verification](docs/runbooks/verification.md) |
+| Proof in the running app | [verify-cardchart skill](.agents/skills/verify-cardchart/SKILL.md) |
+
+## Facts that prevent damage
+
+- `instance/` is ignored by Git and can hold the owner's real collection
+  database. `flask --app cardchart ...` and `python -m cardchart.wsgi` open it,
+  and startup writes to it. Tests and demonstrations use an in-memory or scratch
+  database and set `app.instance_path` to a scratch folder, as `tests/` does.
+- `python` may not be on `PATH`. Use the interpreter that has `requirements.txt`
+  installed. Checks: `python -m unittest discover -s tests` and
+  `node --test tests/*.test.cjs`.
+- Refresh actions and imports can call Scryfall and Frankfurter. Tests patch
+  `requests.get`; do not run a live download unless the owner asks.
+- Goal activation writes a manifest into `cardchart/goals/` (tracked source).
+- The app is one process with process-local caches and no sign-in. See
+  [the system map](docs/ARCHITECTURE.md#runtime-state-and-caches).
 
 ## Workflow and constraints
 
