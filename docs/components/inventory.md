@@ -135,14 +135,11 @@ the top of this guide; no procedure reads an older generation back.
 Do not treat cache contents as membership authority. Format support is observed in
 code/tests; the live upstream contract was not reverified in this pass.
 
-Observed limits at `40b0dc8` (evidence and required work in
+Limits left open by the 2026-12-24 audit, after the fixes on
+`t3/audit-fixes-20261224` (see
 [remaining tasks](../remaining-tasks.md#audit-2026-12-24-defects-and-limits)):
-duplicate rows for one printing and finish keep the last quantity; a row whose
-ID is absent from the bulk file is matched by set and collector number and takes
-that printing's ID; finish text is compared case-sensitively; an import of 100
-rows or more does not read the existing cache when its refresh fails; a second
-import of a file with both finishes of one printing fails until the fix on
-`t3/audit-fixes-20261224` is merged.
+duplicate rows for one printing and finish keep the last quantity (the owner has
+not chosen between replacing and adding).
 
 ## Verification, limits and updates
 

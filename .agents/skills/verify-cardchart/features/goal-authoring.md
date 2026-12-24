@@ -24,10 +24,10 @@ Preconditions:
 
 - **Preview.** `verify get "goals/new/preview?set_code=vfy&language=en"`. The saved JSON has two entries, `vfy-1` and `vfy-2`, each with `version_count` 2.
 - **Preview error.** `verify get "goals/new/preview?set_code=vfy&language=en&collector_from=x"`. Expect HTTP 400 and JSON with `"fields": ["collector_from"]`.
-- **Draft.** `verify post goals/new slug=verify-goal title="Verify goal" description="Scratch goal" set_code=vfy language=en`. Expect HTTP 302 to `/goals/new/<draft id>/review`. The draft file is under the run's `data/goal-drafts/`.
+- **Draft.** `verify post goals/new slug=verify-goal title="Verify goal" description="Scratch goal" set_code=vfy language=en --tokens-from reconcile`. Expect HTTP 302 to `/goals/new/<draft id>/review`. The draft file is under the run's `data/goal-drafts/`.
 - **Review page.** `verify get goals/new/<draft id>/review --grep "Verify Sample"` lists both cards.
-- **Discard.** `verify post goals/new/<draft id>/discard --follow`. Expect the message `Goal draft discarded.` and a later `get` of the review page returns HTTP 404.
-- **Slug conflict.** `verify post goals/new slug=middle-earth-classic-artists title=x description=x set_code=vfy language=en`. Expect HTTP 200 on the form with `already exists`.
+- **Discard.** `verify post goals/new/<draft id>/discard --follow --tokens-from reconcile`. Expect the message `Goal draft discarded.` and a later `get` of the review page returns HTTP 404.
+- **Slug conflict.** `verify post goals/new slug=middle-earth-classic-artists title=x description=x set_code=vfy language=en --tokens-from reconcile`. Expect HTTP 200 on the form with `already exists`.
 
 ## Gotchas
 

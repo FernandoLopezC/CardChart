@@ -23,7 +23,7 @@ Preconditions:
 
 - A fresh run: `verify sql "SELECT COUNT(*) FROM card"` prints `0`.
 
-- **Upload.** `verify post upload --file csv_file=@sample --follow --grep "Verify Sample"`. Expect a redirect to `/inventory` and the message `Imported 3 cards. 3 matched Scryfall card data. 1 goal entry updated.`
+- **Upload.** `verify post upload --file csv_file=@sample --follow --grep "Verify Sample" --tokens-from reconcile`. Expect a redirect to `/inventory` and the message `Imported 3 cards. 3 matched Scryfall card data. 1 goal entry updated.`
 - **Stored rows.** `verify sql "SELECT name, finish, quantity FROM card ORDER BY name"`. Expect three rows: the goal card nonfoil 1, `Verify Sample A` nonfoil 3, `Verify Sample B` foil 1.
 - **Goal match.** `verify sql "SELECT gc.name, p.finish, p.quantity FROM goal_card_printing p JOIN goal_card gc ON gc.id = p.goal_card_id"`. Expect one row for the first goal card. `verify get goals/middle-earth-classic-artists --grep "chip-count"` prints the filter line `All Missing 39 Owned 1 Price drops`.
 - **Values.** `verify get --grep "lines priced"`. Home shows `3 of 3 lines priced` and a collection value of `≈ £34.00`.

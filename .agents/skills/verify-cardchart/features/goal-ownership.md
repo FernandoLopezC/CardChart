@@ -23,11 +23,11 @@ Preconditions:
 
 - Pick a goal card: `verify sql "SELECT gc.id, gc.name FROM goal_card gc JOIN collection_goal g ON g.id = gc.goal_id WHERE g.slug = 'middle-earth-classic-artists' ORDER BY gc.position LIMIT 3"`. Below, `<id>` is one of those IDs and `G` is `goals/middle-earth-classic-artists`.
 
-- **Quick save Owned.** `verify post G/cards/<id>/quick-update status=owned version=nonfoil filter=all page=1 view=cards --follow`. Expect a redirect to `/goals/<slug>?filter=all&page=1&view=cards#card-<id>` and the message `<name> saved as Owned (Non-foil).`
+- **Quick save Owned.** `verify post G/cards/<id>/quick-update status=owned version=nonfoil filter=all page=1 view=cards --follow --tokens-from reconcile`. Expect a redirect to `/goals/<slug>?filter=all&page=1&view=cards#card-<id>` and the message `<name> saved as Owned (Non-foil).`
 - **Stored record.** `verify sql "SELECT goal_card_id, finish, quantity, card_id FROM goal_card_printing"` shows one row for `<id>` with quantity 1.
 - **Detailed editor.** `verify post G/cards/<id> status=owned version=foil quantity=2 notes=verify --tokens-from G/cards/<id>/edit --follow`. Expect the message `<name> saved as Owned (Foil).` and a second stored row with finish `foil`, quantity 2, notes `verify`.
 - **Token check.** `verify post G/cards/<id> status=missing` (no `--tokens-from`). Expect HTTP 400 and unchanged rows.
-- **Quick save Missing.** `verify post G/cards/<id>/quick-update status=missing --follow`. Expect `<name> marked Missing.` and no rows left for `<id>`.
+- **Quick save Missing.** `verify post G/cards/<id>/quick-update status=missing --follow --tokens-from reconcile`. Expect `<name> marked Missing.` and no rows left for `<id>`.
 - **Export.** `verify get G/exports/cardmarket-wants.txt`. The saved file has one line per missing card in the form `1x <name> (V.1) (The Hobbit: Eternal)`; an owned card is absent.
 
 ## Gotchas

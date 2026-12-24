@@ -185,12 +185,11 @@ Valuation uses accepted positive records only, including every accepted quantity
 An accepted record without a usable guide still makes its owned-card value unavailable.
 The previous accepted-ID fallback for non-versioned goals remains unchanged.
 
-Observed limits at `40b0dc8` (see
+Limits left open by the 2026-12-24 audit, after the fixes on
+`t3/audit-fixes-20261224` (see
 [remaining tasks](../remaining-tasks.md#audit-2026-12-24-defects-and-limits)):
-quick save that recreates a record after Missing does not link inventory, so a
-later reconciliation cannot lower its quantity; a Missing card is linked again by
-the next synchronization while inventory holds an accepted printing; entries
-removed from a manifest stay in the goal's totals.
+a Missing card is linked again by the next synchronization while inventory holds
+an accepted printing; entries removed from a manifest stay in the goal's totals.
 
 The Wants List route exports all missing entries, independent of filters/pages,
 using reviewed version/expansion mappings; it returns 404 when a mapping is absent.

@@ -64,11 +64,12 @@ Card detail reuses the chart macro for one card's unit guide history
 interaction. Pages with a chart load `chart.css`; Home and Performance also
 load `dashboard.css`.
 
-Observed limits at `40b0dc8` (see
+Limits left open by the 2026-12-24 audit, after the fixes on
+`t3/audit-fixes-20261224` (see
 [remaining tasks](../remaining-tasks.md#audit-2026-12-24-defects-and-limits)):
 `observation_history` loads every value row of every observation on each Home
-and Performance request; an unpriced first observation makes the period change
-unavailable; lots that disagree with a card's quantity stop every later capture.
+and Performance request; lots that disagree with a card's quantity stop every
+later import and capture.
 
 ## Backup and recovery
 
