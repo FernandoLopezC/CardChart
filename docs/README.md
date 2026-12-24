@@ -17,6 +17,7 @@ The guides describe logical ownership; they do not require source folders to mat
 | Author a manifest / look up its schema | [Goal manifest authoring](goal-manifests.md) |
 | Find architectural provenance | [Decision register](decisions/README.md) |
 | Verify a change and choose checks | [Verification runbook](runbooks/verification.md) |
+| Prove behaviour in the running app with scratch data | [verify-cardchart skill](../.agents/skills/verify-cardchart/SKILL.md) and its [feature map](../.agents/skills/verify-cardchart/features/README.md) |
 | Continue incomplete work | [Remaining tasks](remaining-tasks.md) |
 | Pick up the UI, pricing and Performance implementation | [Dated implementation handover](implementation-handover.md), then the active work queue |
 
@@ -58,11 +59,31 @@ marketplaces, or live Scryfall snapshot were inspected. Historical subset verifi
 reported in product direction was not repeated. Source citations use relative file
 links and inspected line ranges; recheck them when code moves.
 
+### Recheck, 2026-12-24
+
+Rechecked against commit `40b0dc84590340d3c628dc0ef2ccec8d27d298ed` on
+`origin/main`. Every input named above as untracked is now tracked, so a checkout
+of that commit reproduces this map. All Python modules, templates and page
+scripts were read during a whole-repository audit; CSS was not. Changes made by
+this recheck: the architecture map gained a data-flow diagram, a route table and
+the per-process caches; AGENTS.md routes to all five component guides; stale line
+ranges were corrected; draft records 0006 and 0007 were added; audit results were
+added to [remaining tasks](remaining-tasks.md#audit-2026-12-24-defects-and-limits);
+a [verification skill](../.agents/skills/verify-cardchart/SKILL.md) was added.
+Nothing was moved, deleted or superseded. The live Scryfall and Frankfurter
+response shapes, a real browser and the real collection database were not
+inspected. Human owners of components and decisions remain unidentified.
+
+The component guides open with dated UI-update sections that describe page
+layout in detail. They are current but long; the contract sections start at
+"Purpose and boundary" in each guide. Splitting layout notes from contracts is a
+possible later consolidation, not done here.
+
 ## Adoption phases
 
 1. **Completed preparation:** small entry point, component routing, sourced system
-   map, two retrospective decision records, verification commands and three change
-   walkthroughs. Application files and runtime structure are unchanged.
+   map, retrospective decision records (seven by 2026-12-24), verification commands
+   and change walkthroughs. Application files and runtime structure are unchanged.
 2. **Human validation:** assign owners, review retrospective rationale and the
    discrepancies in the backlog, and include the pre-existing untracked runtime
    inputs in the appropriate delivery. Resolve behavior changes as separate work.
