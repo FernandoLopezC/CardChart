@@ -92,6 +92,11 @@ def bulk_cards():
 
 
 class GoalManifestTests(unittest.TestCase):
+    def token(self, client):
+        client.get("/reconcile")
+        with client.session_transaction() as session:
+            return session["reconciliation_csrf"]
+
     def test_manifest_declares_versions_and_cardmarket_default(self):
         definition = parse_goal_manifest(manifest_data())
         entry = definition.entries[0]
@@ -313,6 +318,7 @@ class GoalManifestTests(unittest.TestCase):
                     candidate_response = client.post(
                         "/goals/new",
                         data={
+                            "csrf_token": self.token(client),
                             "slug": "ui-goal",
                             "title": "UI Goal",
                             "description": "Created through the UI.",
@@ -349,6 +355,7 @@ class GoalManifestTests(unittest.TestCase):
                     activation = client.post(
                         review_url,
                         data={
+                            "csrf_token": self.token(client),
                             "title": "UI Goal",
                             "description": "Created through the UI.",
                             "include_entry_0": "yes",
@@ -375,6 +382,7 @@ class GoalManifestTests(unittest.TestCase):
                 conflict = client.post(
                     "/goals/new",
                     data={
+                        "csrf_token": self.token(client),
                         "slug": "ui-goal",
                         "title": "Duplicate UI Goal",
                         "description": "Must remain inactive.",

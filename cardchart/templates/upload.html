@@ -19,6 +19,7 @@
 </header>
 <div class="workflow-body">
 <form method="post" enctype="multipart/form-data" class="panel form-stack import-form" data-import-form{% if error %} aria-describedby="csv_file-error"{% endif %}>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <h2 class="panel-title">Choose your export</h2>
   {% if error %}<div class="notice notice-error form-error-summary" role="alert">{{ ui.icon('error') }}<div class="notice-body"><p class="notice-title">No cards were imported</p><p>1 problem. <a href="#csv_file">Go to the field</a>.</p></div></div>{% endif %}
   <ol class="workflow-steps-list">

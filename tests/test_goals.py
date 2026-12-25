@@ -48,6 +48,11 @@ class BulkLookup:
 
 
 class GoalTests(unittest.TestCase):
+    def token(self, client):
+        client.get("/reconcile")
+        with client.session_transaction() as session:
+            return session["reconciliation_csrf"]
+
     def setUp(self):
         self.app = create_app(
             {
@@ -324,7 +329,7 @@ class GoalTests(unittest.TestCase):
 
             response = client.post(
                 f"/goals/{goal.slug}/cards/{card.id}/quick-update",
-                data={"version": "special", "status": "owned", "filter": "all", "page": "2"},
+                data={"csrf_token": self.token(client), "version": "special", "status": "owned", "filter": "all", "page": "2"},
             )
 
             self.assertEqual(response.status_code, 302)
@@ -337,7 +342,7 @@ class GoalTests(unittest.TestCase):
 
             client.post(
                 f"/goals/{goal.slug}/cards/{card.id}/quick-update",
-                data={"version": "special", "status": "missing"},
+                data={"csrf_token": self.token(client), "version": "special", "status": "missing"},
             )
             self.assertFalse(card.is_owned)
             self.assertEqual(GoalCardPrinting.query.filter_by(goal_card_id=card.id).count(), 0)
@@ -382,7 +387,7 @@ class GoalTests(unittest.TestCase):
             for _ in range(2):
                 response = client.post(
                     f"/goals/{goal.slug}/cards/{card.id}/quick-update",
-                    data={"version": version.key, "status": "owned"},
+                    data={"csrf_token": self.token(client), "version": version.key, "status": "owned"},
                 )
                 self.assertEqual(response.status_code, 302)
                 db.session.refresh(selected)
@@ -709,6 +714,21 @@ class GoalTests(unittest.TestCase):
             self.assertIn(b"\xe2\x89\x88 \xc2\xa310.20", response.data)
             self.assertIn(b"\xe2\x89\x88 \xc2\xa320.40", response.data)
             self.assertIn(b"Exact printing and finish", response.data)
+
+    def test_reimporting_both_finishes_of_one_printing_keeps_two_lines(self):
+        metadata = {"id": PRINTING_ID, "set": "tst", "collector_number": "1", "lang": "en"}
+        rows = (
+            f"{PRINTING_ID},Test Card,TST,Test Set,1,rare,nonfoil,Non-foil,3\n"
+            f"{PRINTING_ID},Test Card,TST,Test Set,1,rare,foil,Foil,2\n"
+        )
+        with self.app.app_context(), patch(
+            "cardchart.importer.load_scryfall_bulk_lookup",
+            return_value=ScryfallBulkLookup([metadata]),
+        ):
+            for _ in range(2):
+                import_cards(FileStorage(stream=io.BytesIO((CSV_HEADER + rows).encode())))
+            stored = sorted((card.scryfall_id, card.finish, card.quantity) for card in Card.query.all())
+        self.assertEqual(stored, [(PRINTING_ID, "nonfoil", 3), (f"{PRINTING_ID}:foil", "foil", 2)])
 
     def test_imported_finishes_use_canonical_bulk_prices_without_changing_ids(self):
         metadata = {

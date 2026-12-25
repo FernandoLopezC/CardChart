@@ -93,7 +93,7 @@ class OwnershipEditorTests(unittest.TestCase):
         self.assertEqual(GoalCardPrinting.query.count(), 1)
         index = {self.version.scryfall_id: {"prices": {"eur": "10"}}}
         self.assertEqual(goal_price_summary([self.entry], index, {"rate": "1"})["owned"]["gbp"], "30.00")
-        self.client.post(self.path + "/quick-update", data={"status": "owned", "version": self.version.key})
+        self.client.post(self.path + "/quick-update", data={"csrf_token": self.token, "status": "owned", "version": self.version.key})
         self.assertEqual(GoalCardPrinting.query.count(), 1)
         self.assertEqual(printing.quantity, 3)
         printing.scryfall_id = printing.scryfall_id.upper()

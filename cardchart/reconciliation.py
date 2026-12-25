@@ -312,6 +312,9 @@ def apply_review(batch, form):
                 continue
             if row["error"] or not row["eligible"]:
                 raise ReconciliationError(f"Row {row['line']}: {row['message']}")
+            if row["card_id"] and form.get(f"card_{row['index']}") == "":
+                # A matched printing was cleared on the page: never apply the hidden original match.
+                raise ReconciliationError("Choose a printing from the inventory list.")
             chosen_id = form.get(f"card_{row['index']}") or row["card_id"]
             card = None
             if chosen_id:

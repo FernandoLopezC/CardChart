@@ -150,7 +150,12 @@ def find_card_for_row(scryfall_id, row, result):
     if card is not None:
         if card.finish == finish:
             return card, scryfall_id
-        return result.cards_by_scryfall_id.get(finish_id), finish_id
+        card = result.cards_by_scryfall_id.get(finish_id)
+        if card is None:
+            # The other finish may already be stored from an earlier import.
+            with db.session.no_autoflush:
+                card = Card.query.filter_by(scryfall_id=finish_id).first()
+        return card, finish_id
 
     with db.session.no_autoflush:
         card = Card.query.filter_by(scryfall_id=scryfall_id).first()
