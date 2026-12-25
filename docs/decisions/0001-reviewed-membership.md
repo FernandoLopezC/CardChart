@@ -24,7 +24,7 @@ Startup performs structural validation without a network or bulk-cache requireme
 ## Evidence and consequences
 
 - [Manifest loader/parser](../../cardchart/goal_definitions.py#L81-L177) and
-  [synchronization](../../cardchart/goal_definitions.py#L441-L477) establish authority
+  [synchronization](../../cardchart/goal_definitions.py#L452-L488) establish authority
   and stable-key projection; removed DB entries are not automatically deleted.
 - [Activation](../../cardchart/goal_authoring.py#L148-L185) establishes conflict checks,
   bulk validation, file creation, registry registration and synchronization.

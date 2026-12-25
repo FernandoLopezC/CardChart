@@ -81,6 +81,11 @@ scheduler, paid data source, schema migration or guessed history is added.
 [ADR-0005](../decisions/0005-goal-price-drops.md) records the decision and preservation
 boundary; [ADR-0004](../decisions/0004-guide-performance.md) still owns inventory history.
 
+Limits left open by the 2026-12-24 audit, after the fixes on
+`t3/audit-fixes-20261224` (see
+[remaining tasks](../remaining-tasks.md#audit-2026-12-24-defects-and-limits)):
+a failed rate fetch is retried on every page load.
+
 ## Verification
 
 Run `python -m unittest discover -s tests -p test_goal_price_drops.py`,

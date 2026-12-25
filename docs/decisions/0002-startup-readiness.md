@@ -25,7 +25,7 @@ and adds missing inventory matches while preserving existing ownership records.
 
 - [Startup tests](../../tests/test_startup.py#L14-L85) exercise an absent SQLite DB
   and a DB with a pre-existing unrelated table/row, checking preservation and goals.
-- [Synchronization](../../cardchart/goal_definitions.py#L441-L477),
+- [Synchronization](../../cardchart/goal_definitions.py#L452-L488),
   [reconciliation](../../cardchart/ownership.py#L18-L67) and
   [goal tests](../../tests/test_goals.py#L119-L241) establish upserts and preservation.
 

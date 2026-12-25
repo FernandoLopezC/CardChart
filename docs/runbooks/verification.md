@@ -59,6 +59,23 @@ python -m compileall -q cardchart
 git diff --check
 ```
 
+At `40b0dc8` (2026-12-24) the suites define 158 Python and 52 Node.js tests. On
+the local branch `t3/audit-fixes-20261224`, which adds three regression tests,
+161 Python and 52 Node.js tests passed. `python` may not be on `PATH`; use the
+interpreter that has `requirements.txt` installed.
+
+## Running-app checks
+
+Unit and route tests do not start a server. To show behaviour in the running app,
+use the [verify-cardchart skill](../../.agents/skills/verify-cardchart/SKILL.md).
+It launches the real app on a scratch database with seeded guide data and no
+outbound network, submits the same form requests a browser sends, reads the
+database read-only and keeps the saved pages as evidence. It was run end to end
+on 2026-12-24 (launch, doctor, the import journey, cleanup). It does not run page
+scripts; a layout or script change still needs a real browser. Never verify
+against `flask --app cardchart run`: that opens the repository's `instance/`
+folder, which can hold a real collection.
+
 Focused suites use `python -m unittest discover -s tests -p test_goals.py`, replacing
 the pattern with `test_goal_manifests.py`, `test_scryfall_bulk.py`, `test_pricing.py`,
 `test_startup.py`, `test_reconciliation.py`, `test_performance.py`,

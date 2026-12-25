@@ -85,7 +85,7 @@ conversion; inventory route helpers own search, sort, pagination and inventory t
 | Upload and rollback boundary | [routes.upload](../../cardchart/routes.py#L1308-L1339), [upload.html](../../cardchart/templates/upload.html) |
 | CSV contract, identity, upsert and enrichment | [importer.py](../../cardchart/importer.py#L14-L276); `REQUIRED_HEADERS` is the executable header authority; [README](../../README.md#csv-format) is the user format |
 | Persisted inventory and legacy snapshots | [Card / PriceSnapshot](../../cardchart/models.py#L9-L48); `Card.scryfall_id` is unique |
-| Scryfall download, format, lookup and set catalog | [scryfall_bulk.py](../../cardchart/scryfall_bulk.py#L17-L181); consumers are importer and goal UI/CLI; pricing has its own streaming projection reader |
+| Scryfall download, format, lookup and set catalog | [scryfall_bulk.py](../../cardchart/scryfall_bulk.py#L22-L258); consumers are importer and goal UI/CLI; pricing has its own streaming projection reader |
 | Existing-inventory UUID normalization | [ownership.canonical_inventory_scryfall_id](../../cardchart/ownership.py#L6-L15), consumed by goal reconciliation |
 | Search, filters, sort, pagination, guide total | [inventory and its helpers](../../cardchart/routes.py#L359-L656), [index.html](../../cardchart/templates/index.html), `collection.css` |
 | Card detail: history, lots, goal links | [card_detail](../../cardchart/routes.py#L1342-L1387), [card_detail.html](../../cardchart/templates/card_detail.html) |
@@ -129,10 +129,17 @@ do not fold this ledger behavior into ordinary importer upserts.
 
 Bulk cache and metadata live in ignored `instance/scryfall/`. Refresh fetches the
 `default_cards` item and its `jsonl_download_uri`; readers detect gzip JSON Lines or
-an existing plain JSON array. The lookup cache is keyed by file mtime; downloads
-write data then metadata directly, with no atomic swap or verified recovery protocol.
+an existing plain JSON array. The lookup cache is keyed by file mtime. Downloads
+are validated and then published through the metadata pointer, as described at
+the top of this guide; no procedure reads an older generation back.
 Do not treat cache contents as membership authority. Format support is observed in
 code/tests; the live upstream contract was not reverified in this pass.
+
+Limits left open by the 2026-12-24 audit, after the fixes on
+`t3/audit-fixes-20261224` (see
+[remaining tasks](../remaining-tasks.md#audit-2026-12-24-defects-and-limits)):
+duplicate rows for one printing and finish keep the last quantity (the owner has
+not chosen between replacing and adding).
 
 ## Verification, limits and updates
 
