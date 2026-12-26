@@ -56,15 +56,6 @@ Completed implementation is reflected in the product documentation and code rath
 - **Downstream effects:** Reconciliation guide and `workflows.css`.
 - **Risks or constraints:** Keep field names, CSRF checks and the review-before-apply rule unchanged.
 
-## Show a "from" price on missing goal cards
-
-- **Status:** Optional presentation improvement; not started.
-- **Evidence:** [goal_card_view](../cardchart/routes.py#L1013-L1056) selects the first listed version unless an owned printing matches, so a missing card's tile, binder pocket and inspector show the first version's guide price. [goal_price_summary](../cardchart/routes.py#L1059-L1085) values a missing card at its cheapest accepted version through `cheapest_price_for_versions` in [pricing.py](../cardchart/pricing.py#L238-L246). A tile price can therefore exceed that card's share of the missing cost.
-- **Required work:** Add the cheapest priced version (or `None`) to the goal card view for missing cards. Show "from ≈ £X" on the tile and keep the inspector's selected-version price. Add a `test_goal_pages.py` case with two priced versions where the first is not the cheapest.
-- **Upstream dependencies:** None; reuse `cheapest_price_for_versions`.
-- **Downstream effects:** Goals guide; tile copy in `goal_detail.html`.
-- **Risks or constraints:** Keep the "≈" label and "Unavailable" for unpriced cards. Do not change the missing-cost total or version selection on save.
-
 ## Decide the open UI behaviour questions from the redesign review
 
 - **Status:** Parked for the owner. None blocks the redesign. Source: council Rounds 2, 3 and 4 and the code review, recorded in [delivery evidence](../artifacts/portfolio-ui-redesign/README.md).
