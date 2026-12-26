@@ -317,26 +317,34 @@
   /* With scripts on (the filters start closed) and room at the text size in use: search and
      Filters share the first row, sort and the layout toggle the second, so the sort select has the
      width for its longest label. Both rows take the layout toggle's height (44px targets, 2px
-     padding, 1px border). Filters takes the width of its content (with or without the count badge).
+     padding, 1px border). Filters and the layout toggle share one width, so their left edges align: the
+     width of the Filters content, wider with the count badge. Below 390px the badge replaces the filter
+     icon, so the sort select keeps the width for its longest label.
      The Filters disclosure follows the form, so it moves up into the first row's free end; its empty
      box lets taps through to the controls, and its bottom margin keeps the second row clear, so the
      open filters still use the full width below. Enlarged text keeps one control per row. em is the
      controls' font size. */
-  .collection-controls { --row-h: calc(var(--tap) + 6px); --filters-w: 7.5rem; display: block; container-type: inline-size; }
-  .collection-controls:has(.filter-count) { --filters-w: 9.5rem; }
+  .collection-controls { --row-h: calc(var(--tap) + 6px); --filters-w: 7.25rem; display: block; container-type: inline-size; }
+  .collection-controls:has(.filter-count) { --filters-w: 9rem; }
   @container (min-width: 20em) {
     .js .collection-toolbar > .collection-search { flex: 0 0 calc(100% - var(--filters-w) - var(--s-2)); height: var(--row-h); align-content: stretch; }
     .js .collection-search > .search-field { display: grid; }
-    .js .collection-toolbar > .collection-sort { order: 1; flex: 1 1 60%; }
-    .js .collection-toolbar > .collection-views { order: 2; }
+    .js .collection-toolbar > .collection-sort { order: 1; flex: 0 0 calc(100% - var(--filters-w) - var(--s-2)); }
+    .js .collection-toolbar > .collection-views { order: 2; flex: 0 0 var(--filters-w); }
+    .js .collection-views > .segmented-option { flex: 1 1 0; }
     .js .collection-controls > .filter-panel { margin-top: calc(-2 * var(--row-h) - var(--s-2)); pointer-events: none; }
     .js .collection-controls > .filter-panel > :is(.filter-toggle, .filter-body) { pointer-events: auto; }
     .js .collection-controls > .filter-panel > .filter-toggle {
       display: flex;
+      gap: 5px;
       width: var(--filters-w);
       height: var(--row-h);
       margin: 0 0 calc(var(--row-h) + var(--s-2)) auto;
     }
+  }
+  @container (min-width: 20em) and (max-width: 22.25em) {
+    .js .collection-controls:has(.filter-count) > * { --filters-w: 7.25rem; }
+    .js .filter-toggle:has(.filter-count) > .icon-filter { display: none; }
   }
 
   .collection-results { margin: var(--s-4) 0; padding-top: var(--s-3); }

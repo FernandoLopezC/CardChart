@@ -154,8 +154,9 @@ Shared rules in the implementation:
   action bars stay above it at 200% text at 390px.
 - Collection at 720px and below: no top "Page N of M" row (the bottom pager
   stays). With scripts, controls take two rows: search with the Filters button
-  (sized to its content, wider with a count badge), then the sort select with
-  Grid/List. Both rows take the toggle's height. Controls fall back to one per
+  (sized to its content, wider with a count badge; below 390px the badge replaces
+  the filter icon), then the sort select with Grid/List, which takes the width of
+  the Filters button. Both rows take the toggle's height. Controls fall back to one per
   row when text does not fit (container query). When "Clear all" or "Clear search" wraps to its own line, it starts
   at the chips' left edge.
 - Goal detail: below 481px Export and Refresh share one row at equal height;
