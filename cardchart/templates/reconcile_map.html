@@ -21,7 +21,7 @@
 </header>
 
 <div class="workflow-body">
-<div class="notice notice-info reconcile-notice">{{ ui.icon('info') }}<div class="notice-body">{% if batch.kind == 'disposal' %}<p class="notice-title">Map order numbers so a sale is never counted twice.</p><p>If you upload this file again, sales already recorded are skipped. Map the order or invoice number and, if the file has one, the line or item number. A card name alone never matches a card.</p>{% else %}<p class="notice-title">Uploading the same snapshot again is safe.</p><p>Rows already recorded from this file are skipped, whatever date you give it. A card name alone never matches a card; map the Scryfall ID, or the set code and collector number.</p>{% endif %}</div></div>
+<div class="notice notice-info reconcile-notice">{{ ui.icon('info') }}<div class="notice-body">{% if batch.kind == 'disposal' %}<p class="notice-title">Map order numbers so a sale is never counted twice.</p><p>If you upload this file again, sales already recorded are skipped, and a sale that may be a repeat waits for your confirmation. Map the order or invoice number and, if the file has one, the line or item number. A card name alone never matches a card.</p>{% else %}<p class="notice-title">Uploading the same snapshot again is safe.</p><p>Rows already recorded from this file are skipped, whatever date you give it. A card name alone never matches a card; map the Scryfall ID, or the set code and collector number.</p>{% endif %}</div></div>
 
 {#- After a failed mapping the route passes error = {message, field}; the message is shown at its field
     (aria-invalid, aria-describedby) and in a summary at the top of the form. -#}

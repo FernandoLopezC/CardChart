@@ -475,9 +475,11 @@ class ReconciliationTests(unittest.TestCase):
         self.apply(first, rows=(0, 1), card_1=str(lot_id))
         later = self.upload([known, self.hand_sale(), self.sale(amount=1, ID="33333333-3333-4333-8333-333333333333", Line="", Finish="foil")])
         page = self.map(later)
+        # Row 0 is an exact repeat. Rows 1 and 2 are new under a reference with recorded sales; the
+        # ledger cannot tell that from a repeat, so both need the tick, also the automatic match.
         self.assertNotIn('name="different_0"', page.text)
         self.assertIn('name="different_1"', page.text)
-        self.assertNotIn('name="different_2"', page.text)
+        self.assertIn('name="different_2"', page.text)
         self.assert_held_back(self.apply(later, rows=(1,), card_1=str(new_id)), 3)
         self.assertEqual(self.stock(new_id), 4)
         self.apply(later, rows=(1,), card_1=str(new_id), different_1="yes")
@@ -512,16 +514,61 @@ class ReconciliationTests(unittest.TestCase):
         self.assert_held_back(self.apply(second, card_0=str(other_id)), 2)
         self.assertEqual(self.stock(other_id), 4)
 
-    def test_automatic_match_without_a_line_reference_needs_no_tick(self):
+    def test_automatic_match_is_held_back_when_the_reference_has_sales(self):
+        # A later export can carry a printing ID for a sale that was matched by hand to another printing.
         other_id = self.other()
         first = self.upload([self.hand_sale()])
         self.map(first)
         self.apply(first, card_0=str(self.card_id))
         second = self.upload([self.sale(amount=1, ID=OTHER_ID, Line="", Finish="foil")])
-        self.assertNotIn("different_", self.map(second).text)
+        page = self.map(second)
+        self.assertIn('name="different_0"', page.text)
+        self.assertIn("If it is a different item, tick &#34;This is a different item&#34;", page.text)
         # The page always posts the select, with the matched printing in it.
-        self.assertIn("Reconciliation saved", self.apply(second, card_0=str(other_id)).text)
+        self.assert_held_back(self.apply(second, card_0=str(other_id)), 2)
+        self.assertEqual(self.stock(other_id), 4)
+        self.assertIn("Reconciliation saved", self.apply(second, card_0=str(other_id), different_0="yes").text)
         self.assertEqual(self.stock(other_id), 3)
+
+    def test_printing_id_typed_in_the_review_of_a_repeat_is_held_back(self):
+        other_id = self.other()
+        first = self.upload([self.hand_sale()])
+        self.map(first)
+        self.apply(first, card_0=str(self.card_id))
+        cache = Path(self.directory.name) / "scryfall"
+        cache.mkdir(exist_ok=True)
+        (cache / "scryfall-default-cards.json").write_text(json.dumps([{"id": OTHER_ID, "name": "Sol Ring", "set": "hoc", "collector_number": "14", "lang": "en", "finishes": ["foil"], "games": ["paper"]}]), encoding="utf-8")
+        again = self.upload([self.hand_sale()])
+        self.map(again)
+        page = self.client.post(f"/reconcile/{again}/review", data={"csrf_token": self.csrf, "action": "match", "printing_0": OTHER_ID, "printing_finish_0": "foil"}, follow_redirects=True)
+        self.assertIn('name="different_0"', page.text)
+        self.assert_held_back(self.apply(again, card_0=str(other_id)), 2)
+        self.assertEqual((self.stock(), self.stock(other_id)), (3, 4))
+
+    def test_changed_line_mapping_is_held_back_when_another_printing_is_chosen(self):
+        other_id = self.other()
+        rows = [self.sale(ID="")]
+        for first_mapping, second_mapping in (({"line_id": ""}, {}), ({}, {"line_id": ""})):
+            with self.subTest(first=first_mapping):
+                scope = dict(source="buylist", source_account=str(bool(first_mapping)))
+                first = self.upload(rows, **scope)
+                self.map(first, **first_mapping)
+                self.apply(first, card_0=str(self.card_id))
+                before = (self.stock(), self.stock(other_id))
+                again = self.upload(rows, **scope)
+                self.assertIn('name="different_0"', self.map(again, **second_mapping).text)
+                self.assert_held_back(self.apply(again, card_0=str(other_id)), 2)
+                self.assertEqual((self.stock(), self.stock(other_id)), before)
+
+    def test_rows_with_line_references_under_one_order_need_no_tick(self):
+        other_id = self.other()
+        first = self.upload([self.sale()])
+        self.map(first)
+        self.apply(first)
+        later = self.upload([self.sale(), self.sale(amount=1, ID=OTHER_ID, Finish="foil", Line="item-2")])
+        self.assertNotIn("different_", self.map(later).text)
+        self.assertIn("Reconciliation saved", self.apply(later, rows=(1,)).text)
+        self.assertEqual((self.stock(), self.stock(other_id)), (3, 3))
 
     def test_changed_automatic_match_is_held_back_when_the_reference_has_sales(self):
         other_id = self.other()
@@ -530,7 +577,7 @@ class ReconciliationTests(unittest.TestCase):
         self.apply(first)
         again = self.upload([self.sale(Line="")])
         self.map(again)
-        self.assert_held_back(self.apply(again, card_0=str(other_id)), 2, "Keep the matched printing or leave the row unticked")
+        self.assert_held_back(self.apply(again, card_0=str(other_id)), 2)
         self.assertEqual((self.stock(), self.stock(other_id)), (3, 4))
 
     def test_only_sales_of_the_same_source_and_reference_hold_a_row_back(self):

@@ -36,7 +36,7 @@ Preconditions:
 - **Apply.** `verify post reconcile/<batch>/review apply_0=yes confirmed=yes --tokens-from reconcile/<batch>/review --follow --grep "Reconciliation saved"`. `--tokens-from` copies both the session token and the review's `preview_token`.
 - **Stored effect.** `verify sql "SELECT name, quantity FROM card WHERE name = 'Verify Sample A'"` prints `1`. `verify sql "SELECT kind, reference, before_quantity, after_quantity FROM reconciliation_entry"` prints `disposal | order-1 | 3 | 1`.
 - **Repeat.** Upload and map the same file again, then `verify get reconcile/<new batch>/review --grep "Already recorded"`. Applying it gives the message `Select at least one new row to apply. Already recorded rows are skipped.` and stock stays 1.
-- **Hand-matched repeat.** With a sale file that has no ID and no line column, apply the first upload with `card_0=<card id>`. Upload and map it again: the review shows `different_0` ("This is a different item") and the recorded sale. Applying with another `card_0` and without `different_0=yes` gives `already has recorded sales` and changes nothing; with it the row applies.
+- **Repeat under a recorded reference.** With a sale file that has no ID and no line column, apply the first upload with `card_0=<card id>`. Upload and map it again: the review shows `different_0` ("This is a different item") and the recorded sale. Applying with another `card_0` and without `different_0=yes` gives `already has recorded sales` and changes nothing; with it the row applies. A row that matches automatically is held back the same way.
 - **Export.** `verify get reconcile/inventory.csv`. The saved file lists positive-quantity lines in the import column format.
 
 ## Gotchas

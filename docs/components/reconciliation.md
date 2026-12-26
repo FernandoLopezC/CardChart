@@ -85,25 +85,27 @@ whether line IDs are mapped for a prior reference, or submitting duplicate event
 IDs is blocked for review. Multiple distinct sales for one printing apply
 cumulatively; a disposal cannot reduce stock below zero.
 
-A sale without a line reference is keyed by its printing, so a hand-matched repeat
-looks new when another printing is chosen. Such a row is held back
-(`earlier_reference_sales`): when the printing comes from the review's select and is not
-the automatic match, and the ledger already holds a sale without a line reference for
-the same source, account and transaction reference, the row applies only with
-**This is a different item** (`different_<index>`). The review lists the recorded
-sales. The server reads the ledger again on apply, and one refused row stops the whole
-apply. Already-reflected disposals follow the same rule. A file's own rows never hold
-each other back. If the user changes an automatic match, the page shows no tick; the
-error says to keep the matched printing or leave the row unticked. Titles and card
-names are never compared. Limits, all without a message:
+A sale without a line reference is keyed by its printing, so a repeat looks new when
+it lands on another printing. The ledger does not record how a sale was matched or
+which source row it came from. So a sale row that is not an exact repeat is held back
+(`earlier_reference_sales`) when the ledger already holds a sale for the same source,
+account and transaction reference, unless both that sale and the row have a line
+reference. The row applies only with **This is a different item**
+(`different_<index>`). This covers a hand-matched row, an automatic match, a printing
+ID typed in the review, and a line-ID mapping that changed between uploads. The
+review lists the recorded sales. The server reads the ledger again on apply, and one
+refused row stops the whole apply. Already-reflected disposals follow the same rule.
+A file's own rows never hold each other back, and rows with line references under one
+order need no tick. Titles and card names are never compared. Limits:
 
-- A row that matches automatically is not compared with earlier hand-matched sales.
-  This includes a row whose printing ID was typed in the review and saved with
-  **Update printing matches**.
-- A repeat with a changed line-ID mapping, a different typed reference, or another
-  source or account is not recognised when another printing is chosen.
+- A wrong tick on a real repeat deducts the sale twice. The tick is the user's
+  confirmation.
+- A reference written differently (letter case included), or another source or
+  account, is a different transaction.
 - A different item with the same reference and printing as a recorded sale, and no line
   reference, is skipped as a repeat, also with the tick. Map line references for it.
+- An order without line references that is applied in parts needs the tick on each
+  later row, also when the row matches automatically.
 
 Historical disposals for an absent cached printing share one zero-stock inventory
 row, even when several distinct transactions are recorded together.

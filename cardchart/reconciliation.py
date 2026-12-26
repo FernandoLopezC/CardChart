@@ -191,10 +191,12 @@ def snapshot_refusal(batch, identity):
 
 
 def earlier_reference_sales(batch, row):
-    """Recorded sales that a hand-matched row without a line reference may repeat."""
-    return ReconciliationEntry.query.filter_by(
-        source_scope=source_scope(batch), kind="disposal", reference=row["reference"], line_id="",
-    )
+    """Recorded sales under this row's transaction reference that the row may repeat.
+
+    The ledger does not record how a sale was matched, so every sale counts unless both it and
+    the row have a line reference: two line references are two sales, and equal ones are an exact repeat."""
+    sales = ReconciliationEntry.query.filter_by(source_scope=source_scope(batch), kind="disposal", reference=row["reference"])
+    return sales.filter_by(line_id="") if row["line_id"] else sales
 
 
 def check_reference_mapping(batch, row, identity):
@@ -272,15 +274,6 @@ def prepare_preview(batch):
             message = "Excluded sale status. Previously processed refunds/cancellations need a separately reviewed stock correction."
         elif not message and identity is None:
             message = "No unique exact match. Choose an existing printing, or refresh the local Scryfall cache and remap. Names and lot titles are never matched automatically."
-            if batch.kind == "disposal" and not row["line_id"]:
-                row["earlier_sales"] = [
-                    {"name": card.name, "set_code": card.set_code, "collector_number": card.collector_number, "finish": card.finish,
-                     "quantity": entry.quantity, "recorded": entry.created_at.isoformat()}
-                    for entry in earlier_reference_sales(batch, row).order_by(ReconciliationEntry.id)
-                    for card in [cards_by_id[entry.card_id]]
-                ]
-                if row["earlier_sales"]:
-                    message = f"Reference {row['reference']} already has recorded sales. If this row is one of them, leave Apply unticked. If it is a different item, choose its printing and tick \"This is a different item\"."
         if identity:
             try:
                 check_reference_mapping(batch, row, identity)
@@ -300,6 +293,16 @@ def prepare_preview(batch):
             if not row["error"] and row["eligible"]:
                 amount = row["quantity"]
                 row["proposed_quantity"] = amount if batch.kind == "snapshot" else row["current_quantity"] - (amount if batch.basis == "unreflected" else 0)
+        if batch.kind == "disposal" and row["eligible"] and not row["error"] and not row.get("duplicate"):
+            row["earlier_sales"] = [
+                {"name": card.name, "set_code": card.set_code, "collector_number": card.collector_number, "finish": card.finish,
+                 "quantity": entry.quantity, "recorded": entry.created_at.isoformat()}
+                for entry in earlier_reference_sales(batch, row).order_by(ReconciliationEntry.id)
+                for card in [cards_by_id[entry.card_id]]
+            ]
+            if row["earlier_sales"]:
+                message = (f"Reference {row['reference']} already has recorded sales. If this row is one of them, leave Apply unticked. "
+                           f"If it is a different item, {'tick' if identity else 'choose its printing and tick'} \"This is a different item\".")
         row["message"] = message
         row["blocked"] = bool(row["error"] or not row["eligible"] or identity is None)
         rows.append(row)
@@ -391,12 +394,9 @@ def apply_review(batch, form):
                 continue
             if refusal := snapshot_refusal(batch, identity):
                 raise ReconciliationError(f"Row {row['line']}: {refusal}")
-            hand_chosen = card is not None and card.id != row["card_id"]
-            if (batch.kind == "disposal" and hand_chosen and not row["line_id"] and form.get(f"different_{row['index']}") != "yes"
-                    and earlier_reference_sales(batch, row).first()):
-                action = ("Keep the matched printing or leave the row unticked." if row["card_id"] or row["metadata"]
-                          else 'If it is a different item, tick "This is a different item". Otherwise leave Apply unticked.')
-                raise ReconciliationError(f"Row {row['line']}: reference {row['reference']} already has recorded sales, so this row may be a repeat. {action}")
+            if batch.kind == "disposal" and form.get(f"different_{row['index']}") != "yes" and earlier_reference_sales(batch, row).first():
+                raise ReconciliationError(f"Row {row['line']}: reference {row['reference']} already has recorded sales, so this row may be a repeat. "
+                                          'If it is a different item, tick "This is a different item". Otherwise leave Apply unticked.')
             if event_key in seen_events:
                 raise ReconciliationError("Two selected rows share a transaction reference. Map unique line/item references, or select one row.")
             seen_events.add(event_key)

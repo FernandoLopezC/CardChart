@@ -37,7 +37,7 @@
   <fieldset class="choice-group">
     <legend>What does this file record? <span class="field-flag">Required</span></legend>
     <label class="choice-row"><input type="radio" id="kind-snapshot" name="kind" value="snapshot"{% if kind != 'disposal' %} checked{% endif %}><span class="choice-text"><span class="choice-title">Snapshot: current counts</span><span class="choice-hint">A full list of what you own on the date below. Each selected card's count is replaced by the file's total; cards missing from the file are left alone.</span></span></label>
-    <label class="choice-row"><input type="radio" id="kind-disposal" name="kind" value="disposal"{% if kind == 'disposal' %} checked{% endif %}><span class="choice-text"><span class="choice-title">Disposal: sold or removed cards</span><span class="choice-hint">Completed sales or removals, such as eBay orders or a buylist statement. If you upload the same file again, transactions already recorded are skipped.</span></span></label>
+    <label class="choice-row"><input type="radio" id="kind-disposal" name="kind" value="disposal"{% if kind == 'disposal' %} checked{% endif %}><span class="choice-text"><span class="choice-title">Disposal: sold or removed cards</span><span class="choice-hint">Completed sales or removals, such as eBay orders or a buylist statement. If you upload the same file again, transactions already recorded are skipped, and a sale that may be a repeat waits for your confirmation.</span></span></label>
   </fieldset>
 
   <fieldset class="choice-group reconcile-basis"{% if err_field == 'basis-unreflected' %} aria-describedby="form-error-field"{% endif %}>

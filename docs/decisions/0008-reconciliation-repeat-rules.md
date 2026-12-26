@@ -12,15 +12,20 @@ The audit of 2026-12-24 found two ways to get a wrong stock count from a repeat:
 - The snapshot key includes the entered date. The same file under a later date set
   the count back and restored sold stock.
 - A sale without a line reference is keyed by its printing. A hand-matched sale looked
-  new on a second upload, and choosing another printing deducted it twice.
+  new on a second upload, and choosing another printing deducted it twice. The same
+  happened when a later file or a typed printing ID matched it to another printing.
 
 ## Decision
 
 1. A snapshot file that was already applied to a printing is refused for that
    printing, whatever date is entered. There is no override.
-2. A hand-matched sale without a line reference is held back when its transaction
-   reference already has recorded sales without a line reference. It applies only
-   when the user confirms "This is a different item".
+2. A sale row that is not an exact repeat is held back when its transaction reference
+   already has recorded sales, unless both the recorded sale and the row have a line
+   reference. It applies only when the user confirms "This is a different item".
+   The owner's wording was: "If the reference already has hand-matched sales, the row
+   lists them and stays blocked until you tick 'this is a different item'." The ledger
+   does not record how a sale was matched, so every recorded sale counts. The rule
+   therefore also holds back an automatic match.
 3. No table for source-row fingerprints for now. Titles and card names are not compared.
 
 Stored ledger keys and the schema are unchanged.
@@ -39,11 +44,11 @@ Stored ledger keys and the schema are unchanged.
 
 ## Consequences
 
-- A user who adds a second statement part under one reference must confirm each
-  hand-matched row.
+- A user who adds a second statement part under one reference, or applies an order
+  without line references in parts, must confirm each later row.
 - A wrong first snapshot apply, or a tracker that returns to a byte-identical export,
   needs CSV import.
-- Some repeats stay unrecognised, for example a row that now matches automatically.
+- Some repeats stay unrecognised, for example a reference written differently.
   The [reconciliation guide](../components/reconciliation.md) lists the limits.
 
 ## Evidence and open questions
