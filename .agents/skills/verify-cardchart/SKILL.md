@@ -54,6 +54,11 @@ Each launch takes a free port and its own folder, so two runs can exist side by
 side. Commands act on the last launched run; pass `--run-dir <folder>` to choose
 another.
 
+When more than one agent or terminal may launch a run, pass `--run-dir` on every
+command, `stop` included, and give `browse.cjs` your own READY URL. A plain
+command acts on whichever run was launched last, which can be another agent's:
+it can write to that run or stop it.
+
 ## Doctor
 
 ```sh
