@@ -1400,7 +1400,10 @@ a.card-art:focus-visible { outline-offset: 3px; }
 /* Collection tiles: keyboard focus on the art rings the whole tile, as the binder pockets do. The
    ring sits 6px out so the tile text keeps clear of it, and ends 8px out, inside the 16px phone
    gutter. */
-.card-tile { border-radius: var(--r-md); }
+.card-tile { border-radius: var(--r-md); scroll-margin-bottom: var(--s-3); }
+@media (max-width: 899px) {
+  .card-tile { scroll-margin-bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom) + var(--s-3)); }
+}
 .card-tile:has(> button.card-art:focus-visible) { outline: 2px solid var(--focus); outline-offset: 6px; }
 .card-tile > button.card-art:focus-visible { outline: none; }
 .card-art-placeholder {

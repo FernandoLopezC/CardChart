@@ -186,6 +186,11 @@
       const details = target && target.closest ? target.closest('details:not([open])') : null;
       if (details) details.open = true;
     }, true);
+    // Keyboard focus on tile art rings the whole tile, so bring the whole tile into view: the browser
+    // scrolls only to the art, and the bottom navigation can cover the ring's lower edge.
+    document.addEventListener('focusin', event => {
+      if (event.target.matches('.card-tile > button.card-art:focus-visible')) event.target.parentElement.scrollIntoView({block: 'nearest'});
+    });
   }
 
   // Disclosures marked data-collapse-on-phone start closed on phone widths and open elsewhere.

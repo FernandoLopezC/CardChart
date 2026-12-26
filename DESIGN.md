@@ -135,7 +135,7 @@ Shared rules in the implementation:
   search-field icon are 1.125rem, so they scale with text. At enlarged text the
   search insets shrink (to 8px; right padding 4px) so placeholders fit. Keyboard
   focus rings the whole Collection tile (6px offset) and the whole binder pocket
-  (2px offset). At narrow container widths the snapshot-table summary is a
+  (2px offset), and scrolls a tile clear of the bottom navigation. At narrow container widths the snapshot-table summary is a
   two-column grid: the label wraps, the chevron keeps its own column, and the
   count goes below.
 - Sticky action bars (`.action-bar`) are opaque. The status never wraps inside

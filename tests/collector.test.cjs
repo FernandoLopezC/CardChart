@@ -327,3 +327,15 @@ test('after a quick-save the message moves into the page below the saved card', 
  assert.deepEqual({...saved.region.scrolled}, {block:'nearest'});
  for (const hash of ['', '#checklist']) assert.equal(run(hash).card.next, undefined, 'elsewhere it stays at the top of the page');
 });
+
+test('keyboard focus on tile art scrolls the whole tile, and its focus ring, into view', () => {
+ const listeners = {};
+ const document = {querySelectorAll: () => [], addEventListener: (k, f) => { listeners[k] = f; }};
+ runInNewContext(readFileSync('cardchart/static/collector.js','utf8'), {document});
+ const tile = {scrollIntoView(options) { this.scrolled = options; }};
+ const focus = keyboard => listeners.focusin({target: {matches: s => s === '.card-tile > button.card-art:focus-visible' && keyboard, parentElement: tile}});
+ focus(false);
+ assert.equal(tile.scrolled, undefined, 'a pointer press moves nothing');
+ focus(true);
+ assert.deepEqual({...tile.scrolled}, {block:'nearest'});
+});
