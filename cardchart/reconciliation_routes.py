@@ -36,7 +36,7 @@ def protect_form():
     if request.method == "POST":
         submitted = request.form.get("csrf_token", "")
         expected = session.get("reconciliation_csrf", "")
-        if not expected or not secrets.compare_digest(expected, submitted):
+        if not expected or not secrets.compare_digest(expected.encode(), submitted.encode()):
             abort(400, "This form expired. Reload the page and try again.")
 
 

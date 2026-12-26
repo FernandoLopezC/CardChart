@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{% block title %}{{ title }} · CardChart{% endblock %}
+{% block page_class %} page-narrow{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div class="page-header-main">
+    <h1 class="page-title">{{ title }}</h1>
+    <p class="page-subtitle">{{ message }}</p>
+  </div>
+</header>
+<div class="form-actions">
+  {% if back_url %}<a class="btn btn-primary" href="{{ back_url }}">Go back and try again</a>{% endif %}
+  <a class="btn btn-secondary" href="{{ url_for('main.index') }}">{{ ui.icon('home') }}Home</a>
+</div>
+{% endblock %}

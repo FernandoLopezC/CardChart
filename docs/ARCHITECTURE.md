@@ -99,7 +99,8 @@ snapshot counts. Goal/inventory reads build guide values independently of scrape
 Route helpers in `routes.py` build presentation context (Home and Performance
 `dashboard_context`, Collection filters, card detail); `create_app` registers the
 Jinja display filters `money`, `signed_money`, `signed_percent`, `shortdate`,
-`shortdatetime` and `trend`.
+`shortdatetime` and `trend`. Its handler for refused (400) and unknown (404) requests
+renders `error.html` inside the site layout; a 400 page links back only to a same-site path.
 See component guides for source evidence, failure paths and checks.
 
 ## Shared data and operational boundary
