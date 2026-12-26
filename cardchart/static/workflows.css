@@ -278,6 +278,7 @@
   html:not(.js) .review-table select { width: auto; max-width: none; }
 }
 .review-identity { color: var(--text-2); }
+.stack-table-title .review-identity { display: block; font-weight: 400; }
 /* The chosen inventory printing in full under its select (see reconcile_review.html). */
 .printing-facts { margin: var(--s-1) 0 0; color: var(--text-2); font-size: var(--fs-14); }
 .printing-facts[hidden] { display: none; }

@@ -103,7 +103,7 @@ class ReconciliationTests(unittest.TestCase):
         self.assertIn("select every row you want to record", disposal.text)
         self.assertNotIn("enter the combined total", disposal.text)
         self.assertIn("each need their own line reference", disposal.text)
-        self.assertIn("unless that sale and the row both have a line reference", disposal.text)
+        self.assertIn("unless that sale and the row both have a line reference from the same column", disposal.text)
         snapshot = self.map(self.upload([self.sale()], source="collectr", kind="snapshot"))
         self.assertIn("select one of them and enter the combined total", snapshot.text)
         self.assertNotIn("select every row you want to record", snapshot.text)
@@ -134,6 +134,13 @@ class ReconciliationTests(unittest.TestCase):
             entry = ReconciliationEntry.query.one()
             self.assertEqual((entry.before_quantity, entry.after_quantity), (5, 3))
             self.assertEqual(db.session.get(ReconciliationBatch, batch).raw_json, "{}")
+
+    def test_saved_page_names_the_printing_of_each_result(self):
+        batch = self.upload([self.sale()])
+        self.map(batch)
+        page = self.apply(batch)
+        self.assertIn("Reconciliation saved", page.text)
+        self.assertRegex(page.text, r'Test Card<small class="review-identity break-anywhere">.*HOC</span><span class="sep-item">#13</span><span class="sep-item">Non-foil</span>')
 
     def test_goal_card_marked_owned_again_follows_a_later_sale_to_zero(self):
         # Missing then Owned on the goal page must keep the inventory link, so a sale still reaches the goal.

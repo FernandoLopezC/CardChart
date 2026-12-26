@@ -10,7 +10,7 @@ from flask import (
     Blueprint, Response, abort, flash, redirect, render_template, request, session, url_for,
 )
 
-from .models import Card, ReconciliationBatch, db
+from .models import Card, ReconciliationBatch, ReconciliationEntry, db
 from .reconciliation import (
     FIELDS, SOURCES, ReconciliationError, apply_review, column_suggestions,
     create_batch, map_batch, prepare_preview, update_matches,
@@ -158,9 +158,16 @@ def review(batch_id):
             db.session.rollback()
             flash(f"This review could not be built: {exc}. Refresh the Scryfall card data or map the columns again.", "error")
             return redirect(url_for("reconciliation.mapping", batch_id=batch.id))
+    results = json.loads(batch.results_json)
+    # The saved results hold card names only. The ledger holds one entry per result, in the same order,
+    # so it names each printing.
+    entries = ReconciliationEntry.query.filter_by(batch_id=batch.id).order_by(ReconciliationEntry.id).all()
+    if len(entries) == len(results):
+        for result, entry in zip(results, entries):
+            result["card"] = db.session.get(Card, entry.card_id)
     return render_template(
         "reconcile_review.html", batch=batch, rows=rows, inventory=inventory,
-        preview_token=batch.preview_token, results=json.loads(batch.results_json),
+        preview_token=batch.preview_token, results=results,
     )
 
 

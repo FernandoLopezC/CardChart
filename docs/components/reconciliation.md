@@ -120,7 +120,8 @@ so it leaves linked goal quantities as they are: a card marked Owned on a sold-o
 line stays Owned. Two new modeled tables are created on startup;
 existing table columns are not altered. Raw CSV rows remain in the batch while it is
 pending and are cleared after successful apply; mapped rows, preview, ledger and
-results remain. Mapping persistence excludes the CSRF token.
+results remain. The saved page reads each result's printing from the batch's
+ledger entries, which are in result order. Mapping persistence excludes the CSRF token.
 
 Upload and column-mapping errors render on the page at the field they concern,
 with a short summary at the top that links to the field (`error` context from `form_error()` with
