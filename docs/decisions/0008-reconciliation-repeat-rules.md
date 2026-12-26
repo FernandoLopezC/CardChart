@@ -4,6 +4,7 @@
 decision. **Recorded and decided:** 2026-12-26. **Owner:** the repository owner, who
 gave the decisions to the coordinating agent in a T3 Code session. Extends
 [ADR-0003](0003-reviewed-reconciliation.md); it does not replace it.
+Decision 3 is superseded by [ADR-0009](0009-reconciliation-source-rows.md).
 
 ## Context
 

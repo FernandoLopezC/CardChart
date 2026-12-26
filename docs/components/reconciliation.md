@@ -23,7 +23,7 @@ for ordinary upsert/import behavior and [goals](goals.md) for goal ownership rul
 | --- | --- |
 | Upload, mapping, review, apply, history, export, local cache refresh | [reconciliation_routes.py](../../cardchart/reconciliation_routes.py); blueprint `reconciliation`, prefix `/reconcile` |
 | CSV validation, identity, preview, duplicate safety, atomic apply | [reconciliation.py](../../cardchart/reconciliation.py): `create_batch`, `map_batch`, `prepare_preview`, `apply_review` |
-| Persisted batch and transaction ledger | [models.py](../../cardchart/models.py): `ReconciliationBatch`, `ReconciliationEntry` |
+| Persisted batch and transaction ledger | [models.py](../../cardchart/models.py): `ReconciliationBatch`, `ReconciliationEntry`, `ReconciliationSourceRow` |
 | Browser quantity preview, selected-row count, Apply gating, file-name display, full printing label as the select's tooltip, chosen-printing facts line | [reconciliation.js](../../cardchart/static/reconciliation.js), also loaded by the import and mapping pages (scroll hint) |
 | Pages and layout | `reconcile.html`, `reconcile_map.html`, `reconcile_review.html`; `workflows.css` (shared with import and goal authoring) |
 | Behavior tests | [test_reconciliation.py](../../tests/test_reconciliation.py), [reconciliation.test.cjs](../../tests/reconciliation.test.cjs), [test_workflow_pages.py](../../tests/test_workflow_pages.py) (each form posts the fields its route reads) |
@@ -84,9 +84,23 @@ whether line IDs are mapped for a prior reference, or submitting duplicate event
 IDs is blocked for review. Multiple distinct sales for one printing apply
 cumulatively; a disposal cannot reduce stock below zero.
 
-A sale without a line reference is keyed by its printing, so a repeat looks new when
-it lands on another printing. The ledger does not record how a sale was matched or
-which source row it came from. So a sale row that is not an exact repeat is held back
+Each applied sale also stores a digest of the uploaded row it came from
+(`source_row_key`): the header and value of every cell, mapped or not, and the
+statement reference typed on the upload form. Capitals and extra spaces are ignored.
+The digest does not depend on the mapping, source, account, date, basis or chosen
+printing. A row with the digest of a recorded sale is a repeat (`source_row_repeats`).
+The review names the date, card and quantity of that sale and offers no Apply tick, no
+printing to choose and no "This is a different item" tick. This rule comes before every
+other row check. Equal rows inside one file are counted: the n-th equal row repeats the
+n-th recorded sale, so the second of two equal rows stays applicable after one was
+applied. Rows that are not selected count too. The server reads the ledger again on
+apply and skips a repeat; with the "different item" tick the apply stops with a message.
+Snapshots store and check no source rows.
+
+The rules below cover every other row, including repeats of sales recorded before source
+rows were stored. A sale without a line reference is keyed by its printing, so a repeat
+looks new when it lands on another printing. The ledger does not record how a sale was
+matched. So a sale row that is not an exact repeat is held back
 (`earlier_reference_sales`) when the ledger already holds a sale for the same source,
 account and transaction reference, unless both that sale and the row have a line
 reference from the same CSV column (the column name stored in each batch's mapping).
@@ -98,10 +112,15 @@ refused row stops the whole apply. Already-reflected disposals follow the same r
 A file's own rows never hold each other back, and rows with line references from one
 column under one order need no tick. Titles and card names are never compared. Limits:
 
-- A wrong tick on a real repeat deducts the sale twice. The tick is the user's
-  confirmation.
-- A transaction or line reference written differently (letter case included), or
-  another source or account, is a different transaction.
+- The source row does not recognise a row that changed in any cell since it was applied
+  (for example a new status or tracking number), a sale recorded before source rows
+  were stored, or a statement reference typed differently on the upload form. The
+  hold-back rule still applies, and a wrong tick there deducts the sale twice.
+- The hold-back rule reads the reference exactly, letter case included, within one source
+  and account. A row outside that and not recognised by its source row applies without a tick.
+- A real new sale whose row equals an applied row in another file (same cells, same
+  statement reference) is refused without an override, also when it comes from another
+  source or buylist vendor. Correct the count with CSV import.
 - A different item with the same reference and printing as a recorded sale, and no line
   reference, cannot be recorded under that reference. Without the tick it is skipped
   as a repeat; with the tick the apply stops with a message. Correct the count with
@@ -117,10 +136,11 @@ results, and linked goal printing quantities in one database transaction. Existi
 manual ownership links and their notes/acquisition metadata are retained while
 linked quantities are synchronized. An already-reflected disposal changes no count,
 so it leaves linked goal quantities as they are: a card marked Owned on a sold-out
-line stays Owned. Two new modeled tables are created on startup;
-existing table columns are not altered. Raw CSV rows remain in the batch while it is
-pending and are cleared after successful apply; mapped rows, preview, ledger and
-results remain. The saved page reads each result's printing from the batch's
+line stays Owned. Startup creates the three modeled tables when they
+are absent; existing table columns are not altered. Raw CSV rows remain in the batch while it is
+pending and are cleared after successful apply; mapped rows, preview, ledger,
+results and the digest of each applied sale row remain. The digest table keeps no raw
+content. The saved page reads each result's printing from the batch's
 ledger entries, which are in result order. Mapping persistence excludes the CSRF token.
 
 Upload and column-mapping errors render on the page at the field they concern,
@@ -187,4 +207,5 @@ is unverified. XLSX/PDF, direct account sync, mixed lots, refund/reversal workfl
 raw upload retention/deletion policy and draft deletion are not implemented or
 decided. See [remaining tasks](../remaining-tasks.md#validate-export-formats-and-retention).
 Boundary provenance is recorded in [ADR-0003](../decisions/0003-reviewed-reconciliation.md);
-the repeat rules are the owner's decision in [ADR-0008](../decisions/0008-reconciliation-repeat-rules.md).
+the repeat rules are in [ADR-0008](../decisions/0008-reconciliation-repeat-rules.md) and
+[ADR-0009](../decisions/0009-reconciliation-source-rows.md).

@@ -108,8 +108,8 @@ See component guides for source evidence, failure paths and checks.
 [models.py](../cardchart/models.py) owns all persisted shapes: `Card` has
 legacy `PriceSnapshot` children; `CollectionGoal` has stable-key `GoalCard` entries;
 `GoalCardPrinting` records ownership with an optional `Card` link.
-`ReconciliationBatch` and `ReconciliationEntry` hold staged files and the
-repeat-safe ledger; `QuantityLot`, `GuideObservation` and `GuideObservationValue`
+`ReconciliationBatch`, `ReconciliationEntry` and `ReconciliationSourceRow` hold staged
+files, the repeat-safe ledger and a digest of each applied sale row; `QuantityLot`, `GuideObservation` and `GuideObservationValue`
 hold Performance history; `GoalPriceObservation` holds goal guide captures. There is no
 inventory allocation ledger: one physical inventory row may satisfy several goals.
 
