@@ -369,6 +369,25 @@ class GoalPriceDropPageTests(unittest.TestCase):
         self.assertEqual(text(listed), "from \u2248 \u00a310.00")
         self.assertEqual(text(page("/goals/one-version").select_one(".card-tile-price")), "\u2248 \u00a320.00")
 
+    def goal_prices(self):
+        """The first card's tile and pocket price text."""
+        found = []
+        for view, selector in (("cards", ".card-tile-price"), ("binder", ".pocket-price")):
+            with patch("cardchart.routes.load_eur_to_gbp_rate", return_value=self.rate):
+                page = BeautifulSoup(self.client.get(f"/goals/{HOC}?view={view}").data, "html.parser")
+            found.append(page.select_one(f"#card-{self.card.id} {selector}").get_text(" ", strip=True))
+        return found
+
+    def test_owned_card_tile_and_pocket_show_the_owned_price_without_from(self):
+        self.refresh(1, "20", "10")
+        response = self.client.post(f"/goals/{HOC}/cards/{self.card.id}/quick-update", data={"csrf_token": self.token, "status": "owned", "version": self.base.key})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.goal_prices(), ["\u2248 \u00a320.00"] * 2)
+
+    def test_missing_card_with_an_unpriced_first_version_shows_from_the_later_price(self):
+        self.refresh(1, None, "10")
+        self.assertEqual(self.goal_prices(), ["from \u2248 \u00a310.00"] * 2)
+
     def test_price_drop_tile_and_inspector_show_amount_and_percent(self):
         self.refresh(2, "10", "20")
         self.refresh(1, "12", "15")

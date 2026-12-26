@@ -123,8 +123,8 @@
   gap: 4px;
   margin-top: auto;
 }
-.pocket-price { color: var(--text); font-size: var(--fs-13); font-weight: var(--fw-semibold); white-space: nowrap; }
-.pocket-price.is-unavailable { color: var(--text-3); font-weight: var(--fw-regular); white-space: normal; }
+.pocket-price { color: var(--text); font-size: var(--fs-13); font-weight: var(--fw-semibold); }
+.pocket-price.is-unavailable { color: var(--text-3); font-weight: var(--fw-regular); }
 /* Filtered states: matches get a solid teal edge. Pockets outside the filter fade as a whole, so
    an owned pocket outside the filter does not look like missing (dimmed) art. */
 .pocket.is-match { border-style: solid; }
