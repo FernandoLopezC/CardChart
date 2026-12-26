@@ -15,6 +15,34 @@ def canonical_inventory_scryfall_id(value):
     return None
 
 
+def inventory_card_for(scryfall_id, finish, *, in_stock_only=True):
+    """Return the inventory line for one exact printing and finish, preferring one in stock."""
+    scryfall_id, finish = (scryfall_id or "").lower(), (finish or "").lower()
+    if not scryfall_id:
+        return None
+    with db.session.no_autoflush:  # the caller may hold an ownership record that is not complete yet
+        cards = [
+            card
+            for card in Card.query.filter(db.func.lower(Card.scryfall_id).like(f"{scryfall_id}%")).order_by(Card.id)
+            if canonical_inventory_scryfall_id(card.scryfall_id) == scryfall_id
+            and (card.finish or "").strip().lower() == finish
+            and (card.quantity > 0 or not in_stock_only)
+        ]
+    return next((card for card in cards if card.quantity > 0), cards[0] if cards else None)
+
+
+def unlinked_goal_ownership():
+    """List owned goal printings with no inventory link whose exact printing is an inventory line."""
+    pairs = []
+    for printing in GoalCardPrinting.query.filter(
+        GoalCardPrinting.card_id.is_(None), GoalCardPrinting.quantity > 0
+    ).order_by(GoalCardPrinting.id):
+        card = inventory_card_for(printing.scryfall_id, printing.finish, in_stock_only=False)
+        if card is not None:
+            pairs.append((printing, card))
+    return pairs
+
+
 def reconcile_goal_collection(goal, definition):
     """Attach exact accepted inventory versions without changing existing ownership."""
     inventory_by_identity = {}

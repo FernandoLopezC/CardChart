@@ -36,8 +36,8 @@ def protect_form():
     if request.method == "POST":
         submitted = request.form.get("csrf_token", "")
         expected = session.get("reconciliation_csrf", "")
-        if not expected or not secrets.compare_digest(expected, submitted):
-            abort(400, "This form expired. Reload the page and try again.")
+        if not expected or not secrets.compare_digest(expected.encode(), submitted.encode()):
+            abort(400, "This form expired. Open the page again and resend the form.")
 
 
 # Upload and mapping errors are shown at the field they concern (and in a summary at the top of

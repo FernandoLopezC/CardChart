@@ -57,6 +57,15 @@ class OwnershipEditorTests(unittest.TestCase):
         self.assertIn(f'name="printing_id" value="{other.id}"', page.text)
         self.assertIn("Other owned versions", page.text)
 
+    def test_card_linked_to_a_sold_out_line_keeps_the_link_and_the_typed_quantity(self):
+        inventory = self.inventory()
+        inventory.quantity = 0
+        db.session.commit()
+        response = self.save(card_id=str(inventory.id), quantity="1", notes="Sold the spare")
+        self.assertIn("saved as Owned", response.text)
+        printing = GoalCardPrinting.query.one()
+        self.assertEqual((printing.card_id, printing.quantity, printing.notes), (inventory.id, 1, "Sold the spare"))
+
     def test_rejects_invalid_inputs_without_mutating_existing_record(self):
         self.save()
         printing = GoalCardPrinting.query.one()

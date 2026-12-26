@@ -3,8 +3,9 @@ import uuid
 from datetime import date, datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
+from urllib.parse import urlsplit
 
-from flask import Flask
+from flask import Flask, render_template, request
 from sqlalchemy import inspect
 
 from .models import db
@@ -131,6 +132,23 @@ def create_app(config=None):
     from .reconciliation_routes import bp as reconciliation_bp
 
     app.register_blueprint(reconciliation_bp)
+
+    @app.errorhandler(400)
+    @app.errorhandler(404)
+    def error_page(error):
+        """Show a refused or unknown request inside the site layout, with a way back."""
+        expired = error.code == 400
+        # Only a same-site path is offered as the way back.
+        try:
+            back = urlsplit(request.referrer or "")
+        except ValueError:
+            back = urlsplit("")
+        plain = back.path.startswith("/") and not back.path.startswith("//") and "\\" not in back.path
+        back_url = back.path + ("?" + back.query if back.query else "") if expired and back.netloc == request.host and plain else None
+        return render_template(
+            "error.html", title="This form expired" if expired and "expired" in (error.description or "") else "Request not accepted" if expired else "Page not found",
+            message=(error.description or "").removeprefix("This form expired. ") if expired else "This address does not match a CardChart page.", back_url=back_url,
+        ), error.code
 
     from .goal_cli import register_goal_commands
 

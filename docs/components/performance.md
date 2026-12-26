@@ -38,8 +38,8 @@ The mover filter does not alter headline scope or the historical chart.
 (`overview.html`) and Performance (`performance.html`). Templates depend on
 `portfolio`, `performance` (movers sorted by largest absolute change),
 `mover_preview` (top three gainers and fallers), `history`, `history_rows`
-(newest first, with the change from the previous snapshot), `period` (first to
-last snapshot), `top_holdings`, `breakdown` (priced value by set, rarity and
+(newest first, with the change from the previous snapshot), `period` (first priced
+to last snapshot), `top_holdings`, `breakdown` (priced value by set, rarity and
 finish; shares are of the priced total), `goals`, `goal_views`, `rate_info` and
 `guide_metadata`. Goal values never add to the collection value.
 

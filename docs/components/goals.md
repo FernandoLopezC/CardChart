@@ -146,7 +146,8 @@ from names or all cards of a set ([ADR-0001](../decisions/0001-reviewed-membersh
 Authoring uses local bulk metadata, groups candidate printings by Oracle ID, and
 preserves submitted selected entry keys, including when a validation error reloads
 the gallery. A fresh form selects all preview entries; a submitted selection is
-restored only for keys still available. Preview writes no draft. CLI scaffolding
+restored only for keys still available. A card removed by hand stays removed when a
+filter changes, until the set changes. Preview writes no draft. CLI scaffolding
 exclusively creates its output and refuses existing candidates, including explicit
 `--output` paths, so regeneration cannot truncate reviewed edits. Activation checks
 bulk metadata and slug/file conflicts, exclusively creates a manifest, updates the
@@ -170,10 +171,15 @@ infer printing matches from names.
 Quick update restricts choices to reviewed versions, zeroes other printing quantities
 when selecting owned, and deletes all ownership links when selecting missing.
 Saving an already selected printing preserves its positive quantity, inventory link,
-notes and acquisition date. New or zero-quantity selections start with one copy.
+notes and acquisition date. New or zero-quantity selections link to the exact inventory line and take its
+quantity; a sold-out line keeps the link with one copy, and with no line they start
+unlinked with one copy. Older unlinked
+records are not changed: `flask --app cardchart goals relink-ownership` lists those
+that match an inventory line and links them only with `--apply`.
 The detailed editor uses accepted version choices and a session CSRF token. It
 validates quantity/date and exact linked inventory UUID, finish, set and collector
-number before changing anything. Linked inventory supplies its quantity; inventory
+number before changing anything. Linked inventory supplies its quantity, unless the
+line is sold out: then the typed quantity is saved and the link is kept. Inventory
 has no independent language field. Each stored ownership record can be selected
 for editing, and duplicate identities are refused without merging records.
 

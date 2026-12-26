@@ -32,8 +32,13 @@ def record_goal_prices(rate_info):
     if latest:
         if datetime.fromisoformat(source.replace("Z", "+00:00")) < datetime.fromisoformat(latest.source_updated_at.replace("Z", "+00:00")):
             raise ValueError("Goal guide source is older than the last recorded refresh.")
-        if (latest.source_updated_at, latest.fx_rate, latest.fx_date, latest.prices_json) == (source, rate_info["rate"], rate_info["rate_date"], encoded):
-            return
+        if (latest.source_updated_at, latest.fx_rate, latest.fx_date) == (source, rate_info["rate"], rate_info["rate_date"]):
+            recorded = json.loads(latest.prices_json)
+            if all(recorded[key] == prices[key] for key in recorded.keys() & prices.keys()):
+                # Same guide data; only the goal printings changed. Amend this capture, so the
+                # earlier capture stays the comparison and the price-drop flags are kept.
+                latest.prices_json = encoded
+                return
     db.session.add(GoalPriceObservation(
         source_updated_at=source, fx_rate=rate_info["rate"],
         fx_date=rate_info["rate_date"], prices_json=encoded,

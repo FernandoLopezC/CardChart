@@ -61,6 +61,8 @@ No page read, import, or background task creates goal-price history. Invalid sou
 or missing current FX cannot establish a comparison. A failed database write rolls
 back both histories and reports failure; published bulk data may already be newer.
 Identical source, FX and prices do not append a snapshot or clear existing flags.
+When only the set of goal printings changed, the refresh amends the latest capture,
+so the flags are kept.
 
 Compare the latest two distinct captures for the same UUID and finish. Flag only
 currently missing cards with a decrease of at least GBP 0.01 per copy. Never compare

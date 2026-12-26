@@ -18,6 +18,8 @@ from .goal_definitions import (
     load_goal_manifests,
     parse_goal_manifest,
 )
+from .models import db
+from .ownership import unlinked_goal_ownership
 from .scryfall_bulk import load_bulk_lookup
 
 
@@ -36,6 +38,35 @@ def refresh_bulk_command():
     """Refresh the local Scryfall default_cards bulk snapshot."""
     lookup = load_bulk_lookup(refresh=True)
     click.echo(f"Scryfall bulk cache is ready with {len(lookup.cards)} cards.")
+
+
+@goals_cli.command("relink-ownership")
+@click.option("--apply", "apply_changes", is_flag=True, help="Save the links. Without it, only list them.")
+@with_appcontext
+def relink_ownership_command(apply_changes):
+    """Link owned goal cards to their matching inventory line (dry run by default).
+
+    A linked goal card takes the inventory quantity and follows later sales and snapshots.
+    Leave a card unlinked when the owned copy is deliberately kept outside the inventory.
+    Like every command, it starts the app first, and start-up saves its own goal synchronization.
+    """
+    pairs = unlinked_goal_ownership()
+    for printing, card in pairs:
+        click.echo(
+            f"{printing.goal_card.goal.slug}: {printing.goal_card.name} · {printing.set_code.upper()} "
+            f"#{printing.collector_number} · {printing.finish}: goal quantity {printing.quantity} "
+            f"-> inventory line {card.id} quantity {card.quantity}"
+            + ("" if card.quantity else " (goal card becomes Missing)")
+        )
+        if apply_changes:
+            printing.card = card
+            printing.quantity = card.quantity
+    if apply_changes:
+        db.session.commit()
+    click.echo(
+        f"{len(pairs)} goal printing(s) {'linked' if apply_changes else 'would be linked'}."
+        + ("" if apply_changes or not pairs else " Run again with --apply to save.")
+    )
 
 
 @goals_cli.command("validate")

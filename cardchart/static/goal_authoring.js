@@ -27,6 +27,8 @@
   const setOptions = Array.from(setSelect.options);
   let entries = [];
   let knownKeys = new Set();
+  // Cards removed by hand in this set; a filter change must not select them again.
+  let removedKeys = new Set();
   let selectedKeys = new Set();
   let submittedKeys = null;
   try {
@@ -153,13 +155,15 @@
         );
       } else if (setChanged || !knownKeys.size) {
         selectedKeys = new Set(nextKeys);
+        removedKeys = new Set();
       } else {
-        selectedKeys = new Set(
-          Array.from(selectedKeys).filter((key) => nextKeys.has(key)),
-        );
-        for (const key of nextKeys) {
-          if (!knownKeys.has(key)) selectedKeys.add(key);
+        for (const key of knownKeys) {
+          if (selectedKeys.has(key)) removedKeys.delete(key);
+          else removedKeys.add(key);
         }
+        selectedKeys = new Set(
+          Array.from(nextKeys).filter((key) => !removedKeys.has(key)),
+        );
       }
       lastSetCode = setSelect.value;
       hasLoadedPreview = true;

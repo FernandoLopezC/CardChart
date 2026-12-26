@@ -72,6 +72,20 @@ class GoalPriceDropTests(unittest.TestCase):
         self.assertEqual(drop["url"], "https://example.test/foil")
         self.assertEqual(GuideObservation.query.order_by(GuideObservation.id.desc()).first().values, [])
 
+    def test_new_goal_printing_in_the_same_guide_data_keeps_the_drop_flags(self):
+        self.source(2)
+        self.refresh()
+        self.source(1, "12", "15")
+        self.refresh()
+        latest = GoalPriceObservation.query.order_by(GoalPriceObservation.id.desc()).first()
+        prices = json.loads(latest.prices_json)
+        prices.pop(next(key for key in prices if not key.startswith((self.base.scryfall_id, self.foil.scryfall_id))))
+        latest.prices_json = json.dumps(prices, sort_keys=True)  # as if one goal printing was added after this capture
+        db.session.commit()
+        self.refresh()
+        self.assertEqual(GoalPriceObservation.query.count(), 2)
+        self.assertEqual(len(self.drops()["cards"][self.card.id]), 1)
+
     def test_unchanged_refresh_keeps_flags_and_page_reads_do_not_record(self):
         self.source(2)
         self.refresh()

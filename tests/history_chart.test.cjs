@@ -128,6 +128,14 @@ test('readout rests on the range, then shows the inspected point with formatted 
   assert.equal(chart.axis.style['--axis-ch'], '6ch');
 });
 
+test('an unpriced first snapshot does not hide the change: it is measured from the first priced snapshot', () => {
+  const chart = mount([point('2026-01-01T07:30:00+00:00', null, {priced_count: 0}), point('2026-01-02T07:30:00+00:00', '10.00'), point('2026-01-11T07:30:00+00:00', '12.50')]);
+  assert.equal(chart.heroParts['[data-period-amount]'].textContent, '+£2.50');
+  assert.equal(chart.heroParts['[data-period-since]'].textContent, '2 Jan 2026');
+  chart.key('End');
+  assert.equal(chart.change.textContent, '+£2.50 (+25.0%) since 2 Jan 2026');
+});
+
 test('falling values use a true minus sign everywhere', () => {
   const chart = mount([point('2026-01-01T00:00:00+00:00', '1234.50'), point('2026-01-05T00:00:00+00:00', '1000.00')]);
   chart.key('End');

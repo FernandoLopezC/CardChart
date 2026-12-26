@@ -42,7 +42,7 @@ from .goal_definitions import (
 from .importer import REQUIRED_HEADERS, import_cards
 from .goal_prices import record_goal_prices, goal_price_drops
 from .models import Card, CollectionGoal, GoalCard, GoalCardPrinting, PriceSnapshot, db
-from .ownership import canonical_inventory_scryfall_id
+from .ownership import canonical_inventory_scryfall_id, inventory_card_for
 from .performance import (
     card_lots,
     card_movement,
@@ -274,10 +274,11 @@ def history_rows(history):
 
 
 def period_change(history):
-    """Recorded change from the first to the last snapshot (the chart's All range)."""
+    """Recorded change from the first priced snapshot to the last snapshot (the chart's All range)."""
     if len(history) < 2:
         return None
-    first, last = history[0], history[-1]
+    last = history[-1]
+    first = next((point for point in history[:-1] if point["gbp"] is not None), history[0])
     if first["gbp"] is None or last["gbp"] is None:
         return {"since": first["observed_at"], "change_gbp": None, "percent": None}
     start, end = Decimal(first["gbp"]), Decimal(last["gbp"])
@@ -1187,7 +1188,8 @@ def update_goal_card(slug, goal_card_id):
                     selected_card.set_code.lower(), selected_card.collector_number
                 ) != (version.scryfall_id, version.finish, version.set_code or goal_card.expected_set_code, version.collector_number):
                     raise ValueError("The imported card must match the selected printing and finish.")
-            quantity = selected_card.quantity if selected_card else int(request.form.get("quantity", ""))
+            # A sold-out line supplies no quantity: the owner says the card is owned, so the typed quantity counts.
+            quantity = selected_card.quantity if selected_card and selected_card.quantity > 0 else int(request.form.get("quantity", ""))
             if quantity < 1:
                 raise ValueError("Quantity must be at least one.")
             acquired_at = request.form.get("acquired_at")
@@ -1261,7 +1263,11 @@ def quick_update_goal_card(slug, goal_card_id):
         printing.collector_number = version.collector_number
         printing.finish = version.finish
         printing.language = version.language
-        printing.quantity = max(printing.quantity or 0, 1)
+        if not printing.quantity:
+            # A newly owned version follows its inventory line, so later sales and snapshots reach the
+            # goal. A sold-out line keeps the link with one copy: the owner says it is owned.
+            printing.card = inventory_card_for(version.scryfall_id, version.finish, in_stock_only=False)
+            printing.quantity = printing.card.quantity if printing.card and printing.card.quantity > 0 else 1
         db.session.add(printing)
     else:
         flash("Choose whether the card is owned or missing.", "error")

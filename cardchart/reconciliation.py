@@ -16,7 +16,7 @@ from .models import (
     Card, CollectionGoal, GoalCardPrinting, ReconciliationBatch, ReconciliationEntry, db,
 )
 from .ownership import canonical_inventory_scryfall_id, reconcile_goal_collection
-from .performance import record_observation, sync_quantity_lots
+from .performance import LotRecordError, record_observation, sync_quantity_lots
 from .scryfall_bulk import load_bulk_lookup
 
 SOURCES = {"collectr": "Collectr", "deckcheck": "Deckcheck", "ebay": "eBay", "buylist": "Buylist"}
@@ -384,7 +384,9 @@ def apply_review(batch, form):
                 created_cards[tuple(identity)] = card
             db.session.expire(card)
             sync_quantity_lots(card, old_quantity)
-            GoalCardPrinting.query.filter_by(card_id=card.id).update({"quantity": target}, synchronize_session=False)
+            if batch.basis != "already_reflected":
+                # A sale that the count already reflects changes no count, so it changes no goal ownership.
+                GoalCardPrinting.query.filter_by(card_id=card.id).update({"quantity": target}, synchronize_session=False)
             db.session.add(ReconciliationEntry(
                 batch_id=batch.id, card_id=card.id, source_scope=source_scope(batch),
                 kind=batch.kind, line_id=row["line_id"], printing_key=digest(identity),
@@ -403,9 +405,15 @@ def apply_review(batch, form):
         record_observation()
         db.session.commit()
         return results
+    except ReconciliationError:
+        db.session.rollback()
+        raise
     except IntegrityError as exc:
         db.session.rollback()
         raise ReconciliationError("A printing or transaction was recorded during this review. Reload before applying again.") from exc
+    except LotRecordError as exc:
+        db.session.rollback()
+        raise ReconciliationError(f"Nothing was applied. A card's lot records disagree with its quantity: {exc}") from exc
     except Exception:
         db.session.rollback()
         raise

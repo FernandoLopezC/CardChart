@@ -55,7 +55,8 @@ Upload itself does not refresh Scryfall; the page offers an explicit refresh act
 
 The approved [Performance service](performance.md) synchronizes FIFO quantity lots
 and captures valid cached guide evidence inside the existing apply transaction.
-Repeated and already-reflected disposals do not consume lots twice. Snapshot counts
+Repeated and already-reflected disposals do not consume lots twice. Lot records that
+disagree with a card's quantity stop the apply with a message and change nothing. Snapshot counts
 remain absolute; missing cards are not inferred as disposals. No network request or
 new commit boundary is introduced by the history hook.
 
@@ -82,7 +83,9 @@ row, even when several distinct transactions are recorded together.
 Applying claims the review token and commits stock changes, ledger entries, saved
 results, and linked goal printing quantities in one database transaction. Existing
 manual ownership links and their notes/acquisition metadata are retained while
-linked quantities are synchronized. Two new modeled tables are created on startup;
+linked quantities are synchronized. An already-reflected disposal changes no count,
+so it leaves linked goal quantities as they are: a card marked Owned on a sold-out
+line stays Owned. Two new modeled tables are created on startup;
 existing table columns are not altered. Raw CSV rows remain in the batch while it is
 pending and are cleared after successful apply; mapped rows, preview, ledger and
 results remain. Mapping persistence excludes the CSRF token.

@@ -511,6 +511,34 @@ class DashboardContextTests(RouteContextCase):
         self.assertIn("2 snapshots", readout.get_text())
         self.assertNotIn("£", readout.get_text())
 
+    def test_period_change_starts_at_the_first_priced_snapshot(self):
+        from cardchart.routes import period_change
+
+        history = [{"observed_at": "a", "gbp": None}, {"observed_at": "b", "gbp": "10.00"}, {"observed_at": "c", "gbp": "12.50"}]
+        self.assertEqual(period_change(history), {"since": "b", "change_gbp": "2.50", "percent": "25.00"})
+        self.assertIsNone(period_change(history[:2])["change_gbp"])
+
+    def test_error_pages_keep_the_site_layout_and_a_way_back(self):
+        missing = self.client.get("/no-such-page")
+        expired = self.client.post("/upload", data={})
+        for response, status, text in ((missing, 404, "Page not found"), (expired, 400, "This form expired")):
+            soup = BeautifulSoup(response.data, "html.parser")
+            self.assertEqual(response.status_code, status)
+            self.assertIn(text, soup.select_one("main h1").get_text() + soup.select_one("main").get_text())
+            self.assertIsNotNone(soup.select_one("nav a[href='/']"), "site navigation is present")
+            self.assertIsNotNone(soup.select_one("main a.btn[href]"), "a way back is offered")
+
+    def test_non_ascii_form_token_is_refused_not_an_error(self):
+        self.client.get("/reconcile")  # the token is compared only when the session holds one
+        self.assertEqual(self.client.post("/upload", data={"csrf_token": "caf\u00e9"}).status_code, 400)
+
+    def test_error_page_offers_only_a_plain_same_site_way_back(self):
+        for referer, expected in (("http://localhost/upload", "/upload"), ("http://localhost/goals/x?view=binder&page=2", "/goals/x?view=binder&page=2"), ("http://localhost//evil.example/x", None), ("http://localhost/\\evil.example", None), ("http://evil.example/upload", None), ("http://[bad", None)):
+            with self.subTest(referer=referer):
+                response = self.client.post("/upload", data={"csrf_token": "caf\u00e9"}, headers={"Referer": referer})
+                self.assertEqual(response.status_code, 400)
+                link = BeautifulSoup(response.data, "html.parser").select_one("main a.btn-primary")
+                self.assertEqual(link["href"] if link else None, expected)
 
 class CollectionPageTests(RouteContextCase):
     """Collection filters, sorts, list view and pagination, and card detail, through the real routes."""
