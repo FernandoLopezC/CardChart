@@ -54,6 +54,11 @@ Each launch takes a free port and its own folder, so two runs can exist side by
 side. Commands act on the last launched run; pass `--run-dir <folder>` to choose
 another.
 
+When more than one agent or terminal may launch a run, pass `--run-dir` on every
+command, `stop` included, and give `browse.cjs` your own READY URL. A plain
+command acts on whichever run was launched last, which can be another agent's:
+it can write to that run or stop it.
+
 ## Doctor
 
 ```sh
@@ -77,10 +82,8 @@ Every `get` and `post` prints the status, redirects, flash messages and matching
 lines, and saves the body in `evidence/`. Cookies persist between commands, so
 session tokens and flash messages behave as in one browser tab.
 
-Every POST form carries the session token once `t3/audit-fixes-20261224` is merged
-(before it, only Reconcile, guide refresh and the detailed ownership editor check
-it). The token is the same on every page of a session, so `--tokens-from reconcile`
-works for any form on either state of the code.
+Every POST form carries the session token. The token is the same on every page
+of a session, so `--tokens-from reconcile` works for any form.
 
 ## Look at the pages in a browser
 
