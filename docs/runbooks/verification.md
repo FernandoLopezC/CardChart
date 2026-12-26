@@ -59,10 +59,8 @@ python -m compileall -q cardchart
 git diff --check
 ```
 
-At `40b0dc8` (2026-12-24) the suites define 158 Python and 52 Node.js tests. On
-the local branch `t3/audit-fixes-20261224`, which adds three regression tests,
-161 Python and 52 Node.js tests passed. `python` may not be on `PATH`; use the
-interpreter that has `requirements.txt` installed.
+At `89189e6` (2026-12-26) 162 Python and 52 Node.js tests passed. `python` may
+not be on `PATH`; use the interpreter that has `requirements.txt` installed.
 
 ## Running-app checks
 
