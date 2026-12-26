@@ -185,6 +185,16 @@ class ReconciliationEntry(db.Model):
     after_quantity = db.Column(db.Integer, nullable=False)
     created_at = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
 
+
+class ReconciliationSourceRow(db.Model):
+    """The digest of the uploaded row that a recorded sale came from (reconciliation.source_row_key)."""
+
+    id = db.Column(db.Integer, primary_key=True)
+    entry_id = db.Column(db.Integer, db.ForeignKey("reconciliation_entry.id"), nullable=False)
+    key = db.Column(db.String(64), nullable=False, index=True)
+    entry = db.relationship("ReconciliationEntry")
+
+
 class QuantityLot(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     card_id = db.Column(db.Integer, db.ForeignKey("card.id"), nullable=False)
