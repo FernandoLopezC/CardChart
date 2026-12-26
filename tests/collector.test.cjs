@@ -299,3 +299,16 @@ test('a field that fails validation inside a closed disclosure opens it', () => 
  assert.equal(details.open, true);
  listeners.invalid.f({target: {closest: () => null}});
 });
+
+test('Save ownership waits for a change in its form and says why', () => {
+ const button = new Element(), dialog = new Element(), close = new Element(), save = new Element(), hint = new Element();
+ hint.hidden = true; save.form = new Element(); save.disabled = false;
+ button.dataset.openDialog = 'one';
+ dialog.querySelector = s => ({'[data-close-dialog]':close,'[data-save-ownership]':save,'[data-save-hint]':hint})[s];
+ runInNewContext(readFileSync('cardchart/static/collector.js','utf8'), {document:{querySelectorAll:s=>s === "[data-open-dialog]" ? [button] : [],getElementById:()=>dialog}});
+ assert.equal(save.disabled, true);
+ assert.equal(hint.hidden, false, 'the reason shows beside the disabled button');
+ save.form.listeners.change();
+ assert.equal(save.disabled, false);
+ assert.equal(hint.hidden, true);
+});

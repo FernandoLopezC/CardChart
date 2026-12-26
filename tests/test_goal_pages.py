@@ -207,6 +207,10 @@ class GoalPageTests(unittest.TestCase):
         self.assertEqual((fields["filter"]["value"], fields["page"]["value"], fields["view"]["value"]), ("missing", "1", "binder"))
         save = dialog.select_one(f'.inspector-foot button[type=submit][form="quick-{ids[2]}"]')
         self.assertEqual(save.get_text(strip=True), "Save ownership")
+        # collector.js disables the button until a change; without scripts it stays enabled and the reason hidden.
+        self.assertTrue(save.has_attr("data-save-ownership"))
+        self.assertFalse(save.has_attr("disabled"))
+        self.assertTrue(dialog.select_one(".inspector-foot [data-save-hint]").has_attr("hidden"))
         note = dialog.select_one(".inspector-foot .inspector-note").get_text(" ", strip=True)
         # Nothing is recorded for this missing card, so the note has no deletion warning.
         self.assertNotIn("Saving as Missing deletes", note)

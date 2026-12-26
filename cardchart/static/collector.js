@@ -107,6 +107,15 @@
         explain(status);
       });
     }
+    // Saving waits for a change in the form, with the reason beside the button. Without scripts the
+    // button stays enabled and the reason hidden.
+    const save = dialog.querySelector('[data-save-ownership]');
+    const saveHint = dialog.querySelector('[data-save-hint]');
+    if (save && saveHint) {
+      const allowSave = allowed => { save.disabled = !allowed; saveHint.hidden = allowed; };
+      allowSave(false);
+      save.form.addEventListener('change', () => allowSave(true));
+    }
     // The header finish badge and identity line describe the selected version; recorded
     // printings stay listed separately under their own heading.
     const finishBadge = dialog.querySelector('[data-finish-badge]');
