@@ -63,8 +63,8 @@ Module dependencies (observed imports): `routes.py` and `reconciliation.py` sit
 on top; `importer.py` uses goals, performance and the bulk reader;
 `performance.py` and `goal_prices.py` use `pricing.py`; `pricing.py` uses the
 goal registry and the bulk cache paths; `models.py` imports nothing from the app.
-`routes.py` imports `protect_form` from `reconciliation_routes.py` inside two
-view functions.
+`routes.py` registers `protect_form` from `reconciliation_routes.py` as its
+`before_request` hook.
 
 ## Routes
 
@@ -72,20 +72,20 @@ view functions.
 | --- | --- | --- | --- |
 | `/`, `/performance`, `/inventory`, `/cards/<id>`, `/goals`, `/goals/<slug>` | GET | Derived price index and FX cache files only | n/a |
 | `/goals/<slug>/exports/cardmarket-wants.txt`, `/reconcile/inventory.csv` | GET | Nothing | n/a |
-| `/upload` | POST | Inventory, goal links, lots, one observation | No |
+| `/upload` | POST | Inventory, goal links, lots, one observation | Yes |
 | `/guides/refresh` | POST | Bulk cache, FX cache, observation, goal-price capture | Yes |
 | `/goals/<slug>/cards/<id>` (detailed editor) | POST | Goal ownership | Yes |
-| `/goals/<slug>/cards/<id>/quick-update` | POST | Goal ownership | No |
-| `/goals/new`, `/goals/new/<draft>/discard` | POST | Draft file under `instance/goal-drafts/` | No |
-| `/goals/new/<draft>/review` | POST | Draft, then a manifest in `cardchart/goals/`, registry, goal rows | No |
-| `/goals/new/refresh-bulk` | POST | Bulk cache | No |
+| `/goals/<slug>/cards/<id>/quick-update` | POST | Goal ownership | Yes |
+| `/goals/new`, `/goals/new/<draft>/discard` | POST | Draft file under `instance/goal-drafts/` | Yes |
+| `/goals/new/<draft>/review` | POST | Draft, then a manifest in `cardchart/goals/`, registry, goal rows | Yes |
+| `/goals/new/refresh-bulk` | POST | Bulk cache | Yes |
 | `/goals/new/preview` | GET | Nothing (JSON) | n/a |
 | `/reconcile` (upload), `/reconcile/<id>/map`, `/reconcile/<id>/review`, `/reconcile/refresh-bulk` | POST | Batch rows; apply writes stock, ledger, goal quantities, lots, observation | Yes (blueprint hook) |
 | `/reconcile/<id>/review` | GET | A new `preview_token` and preview JSON on the batch | n/a |
 
 Source: route decorators in [routes.py](../cardchart/routes.py) and
-[reconciliation_routes.py](../cardchart/reconciliation_routes.py). The missing
-tokens are tracked in [remaining tasks](remaining-tasks.md).
+[reconciliation_routes.py](../cardchart/reconciliation_routes.py). Both
+blueprints check the session token before every POST.
 
 Startup loads structurally validated manifests into the process registry, creates
 absent modeled tables, then upserts goals and reconciles existing inventory.
@@ -125,11 +125,10 @@ Configuration is set in `create_app`: `SQLALCHEMY_DATABASE_URI`,
 The function's `config` mapping overrides defaults; only `SECRET_KEY` is explicitly
 read from the environment. Draft storage also accepts `GOAL_DRAFT_DIRECTORY`
 ([authoring](../cardchart/goal_authoring.py#L57-L67)). The random secret default is
-process-local. There is no authentication or tenant isolation. The reconciliation
-blueprint, guide refresh and the detailed ownership editor check a session CSRF
-token. Other POST forms do not (see [remaining tasks](remaining-tasks.md)); do not
-infer general CSRF protection or multi-user security from slug-scoped record lookup. The direct [wsgi.py](../cardchart/wsgi.py) script runs
-debug mode on all interfaces; this is not a documented production deployment.
+process-local. There is no authentication or tenant isolation. Every POST route
+checks a session CSRF token; it protects a local browser session only, so do not
+infer multi-user security from it or from slug-scoped record lookup. The direct [wsgi.py](../cardchart/wsgi.py) script runs
+debug mode on 127.0.0.1; this is not a documented production deployment.
 
 ## Runtime state and caches
 
