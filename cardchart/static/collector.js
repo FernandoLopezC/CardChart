@@ -195,9 +195,16 @@
     details.classList.add('is-ready');
   });
 
-  // Toasts: flash messages float above the bottom navigation and can be dismissed. Without
-  // scripts they stay in the page flow and the dismiss button stays hidden.
+  // Toasts: flash messages stay in the page flow, so they never cover a link or control. They sit at
+  // the top of the page; after a quick-save, which lands on #card-<id>, below that card's row. Each
+  // can be dismissed; without scripts the dismiss button stays hidden.
+  const landed = typeof location !== 'undefined' && location.hash ? document.getElementById(location.hash.slice(1)) : null;
   document.querySelectorAll('[data-toast-region]').forEach(region => {
+    if (landed && landed.matches('.goal-pocket')) {
+      landed.after(region);
+      // After the browser's own jump to the card, which runs up to the load event.
+      window.addEventListener('load', () => requestAnimationFrame(() => region.scrollIntoView({block: 'nearest'})));
+    }
     region.querySelectorAll('[data-dismiss-toast]').forEach(button => {
       button.hidden = false;
       button.addEventListener('click', () => {

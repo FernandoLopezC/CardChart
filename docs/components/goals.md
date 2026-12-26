@@ -92,7 +92,8 @@ status pill. The finish badge (`data-finish-badge`) and the identity line
 `collector.js` rebuilds the same `span.sep-list` from the option's plain-text
 `data-identity`, and the badge from `data-finish`. Without scripts all drops and the
 consequence notes stay visible, and the pill shows the saved status. Quick-save
-redirects to the same `view`, `filter` and `page` with the `#card-<id>` anchor.
+redirects to the same `view`, `filter` and `page` with the `#card-<id>` anchor;
+`collector.js` moves the confirmation below that card's row.
 For a missing card, tiles, pockets and the inspector show the first listed
 version's price; see [remaining tasks](../remaining-tasks.md).
 

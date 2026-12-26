@@ -34,7 +34,9 @@ Shared production owners:
   At rest the chart readout shows the date range; it shows a value only while a
   point is inspected.
 - `base.html` renders flash messages as toasts (`[data-toast-region]`) with a
-  dismiss button; without scripts they stay in the page flow. Form pages set the
+  dismiss button. They stay in the page flow, so they never cover a link or
+  control: at the top of the page, or below the saved card's row after a goal
+  quick-save. Form pages set the
   `page_class` block to `page-narrow`. Tile rows use the shared `.stat-row` rule.
 - `collector.js` owns shared hooks: `select[data-auto-submit]` (pair it with a
   `<noscript>` submit button), `details[data-collapse-on-phone]`, toast

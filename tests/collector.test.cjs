@@ -311,3 +311,19 @@ test('Save ownership waits for a change in its form and says why', () => {
  assert.equal(save.disabled, false);
  assert.equal(hint.hidden, true);
 });
+
+test('after a quick-save the message moves into the page below the saved card', () => {
+ const run = hash => {
+  const region = new Element(), card = new Element();
+  region.querySelectorAll = () => [];
+  region.scrollIntoView = options => { region.scrolled = options; };
+  card.matches = s => s === '.goal-pocket';
+  card.after = element => { card.next = element; };
+  runInNewContext(readFileSync('cardchart/static/collector.js','utf8'), {location:{hash}, requestAnimationFrame:f => f(), window:{addEventListener:(k, f) => { if (k === 'load') f(); }}, document:{querySelectorAll:s=>s === '[data-toast-region]' ? [region] : [], getElementById:id => id === 'card-14' ? card : null}});
+  return {region, card};
+ };
+ const saved = run('#card-14');
+ assert.equal(saved.card.next, saved.region);
+ assert.deepEqual({...saved.region.scrolled}, {block:'nearest'});
+ for (const hash of ['', '#checklist']) assert.equal(run(hash).card.next, undefined, 'elsewhere it stays at the top of the page');
+});

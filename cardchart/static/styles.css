@@ -540,24 +540,9 @@ p, li, dd, figcaption, .field-hint { text-wrap: pretty; }
   gap: var(--s-2);
   margin-bottom: var(--s-6);
 }
-/* Toasts: with scripts on, flash messages float in the lower right (above the bottom navigation
-   on phones) so they stay visible wherever the page lands. Each one has a dismiss button. */
+/* Toasts (flash messages) stay in the page flow, so they never cover a link or control. */
 .toast .notice-body { flex: 1 1 auto; }
 .toast-close { flex: none; margin: -6px -8px -6px 0; color: var(--text-2); }
-.js .toast-region {
-  position: fixed;
-  z-index: 60;
-  right: var(--gutter);
-  bottom: var(--s-6);
-  width: min(440px, calc(100vw - 2 * var(--gutter)));
-  max-height: calc(100dvh - 2 * var(--s-6));
-  margin: 0;
-  overflow-y: auto;
-  pointer-events: none;
-}
-.js .toast { pointer-events: auto; box-shadow: var(--shadow-overlay); animation: toast-in 220ms var(--ease); }
-@keyframes toast-in { from { transform: translateY(12px); opacity: 0; } }
-.js body:has(.sticky-actions, .action-bar) .toast-region { bottom: calc(var(--s-6) + 88px); }
 
 @media (max-width: 899px) {
   .page { padding-bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom) + var(--s-8)); }
@@ -604,14 +589,6 @@ p, li, dd, figcaption, .field-hint { text-wrap: pretty; }
     hyphens: auto;
   }
   .bottom-nav-link .icon { width: 1.5rem; height: 1.5rem; }
-  .js .toast-region {
-    right: var(--gutter);
-    left: var(--gutter);
-    bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom) + var(--s-3));
-    width: auto;
-    max-height: calc(100dvh - var(--bottom-nav-h) - 2 * var(--s-6));
-  }
-  .js body:has(.sticky-actions, .action-bar) .toast-region { bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom) + 84px); }
   .bottom-nav-link:hover { color: var(--text); }
   .bottom-nav-link[aria-current] { color: var(--accent-strong); }
   .bottom-nav-link[aria-current]::before {
