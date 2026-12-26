@@ -48,6 +48,7 @@ def relink_ownership_command(apply_changes):
 
     A linked goal card takes the inventory quantity and follows later sales and snapshots.
     Leave a card unlinked when the owned copy is deliberately kept outside the inventory.
+    Like every command, it starts the app first, and start-up saves its own goal synchronization.
     """
     pairs = unlinked_goal_ownership()
     for printing, card in pairs:

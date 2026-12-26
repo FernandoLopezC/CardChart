@@ -144,7 +144,7 @@ def create_app(config=None):
         except ValueError:
             back = urlsplit("")
         plain = back.path.startswith("/") and not back.path.startswith("//") and "\\" not in back.path
-        back_url = back.path if expired and back.netloc == request.host and plain else None
+        back_url = back.path + ("?" + back.query if back.query else "") if expired and back.netloc == request.host and plain else None
         return render_template(
             "error.html", title="This form expired" if expired and "expired" in (error.description or "") else "Request not accepted" if expired else "Page not found",
             message=(error.description or "").removeprefix("This form expired. ") if expired else "This address does not match a CardChart page.", back_url=back_url,

@@ -533,7 +533,7 @@ class DashboardContextTests(RouteContextCase):
         self.assertEqual(self.client.post("/upload", data={"csrf_token": "caf\u00e9"}).status_code, 400)
 
     def test_error_page_offers_only_a_plain_same_site_way_back(self):
-        for referer, expected in (("http://localhost/upload", "/upload"), ("http://localhost//evil.example/x", None), ("http://localhost/\\evil.example", None), ("http://evil.example/upload", None), ("http://[bad", None)):
+        for referer, expected in (("http://localhost/upload", "/upload"), ("http://localhost/goals/x?view=binder&page=2", "/goals/x?view=binder&page=2"), ("http://localhost//evil.example/x", None), ("http://localhost/\\evil.example", None), ("http://evil.example/upload", None), ("http://[bad", None)):
             with self.subTest(referer=referer):
                 response = self.client.post("/upload", data={"csrf_token": "caf\u00e9"}, headers={"Referer": referer})
                 self.assertEqual(response.status_code, 400)
