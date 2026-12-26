@@ -274,10 +274,11 @@ def history_rows(history):
 
 
 def period_change(history):
-    """Recorded change from the first to the last snapshot (the chart's All range)."""
+    """Recorded change from the first priced snapshot to the last snapshot (the chart's All range)."""
     if len(history) < 2:
         return None
-    first, last = history[0], history[-1]
+    last = history[-1]
+    first = next((point for point in history[:-1] if point["gbp"] is not None), history[0])
     if first["gbp"] is None or last["gbp"] is None:
         return {"since": first["observed_at"], "change_gbp": None, "percent": None}
     start, end = Decimal(first["gbp"]), Decimal(last["gbp"])

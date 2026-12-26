@@ -265,9 +265,12 @@
       changeIcons.forEach(icon => { icon.hidden = !withIcon || icon.dataset.dir !== dir; });
     }
 
+    // Changes are measured from the first priced snapshot of the range: an unpriced start has no value.
+    function basePoint() { return points.find(point => point.value !== null) || points[0]; }
+
     function changeFor(index) {
-      const base = points[0].value, value = points[index].value;
-      if (base === null || value === null) return {amount: null, percent: null};
+      const start = basePoint(), base = start.value, value = points[index].value;
+      if (base === null || value === null || points.indexOf(start) > index || (start === points[index] && index > 0)) return {amount: null, percent: null};
       return {amount: value - base, percent: base ? (value - base) * 100 / base : null};
     }
 
@@ -282,7 +285,7 @@
       const percentNode = hero.querySelector('[data-period-percent]');
       percentNode.hidden = percent === null || amount === null;
       percentNode.textContent = percent === null ? '' : signedPercent(percent);
-      const since = timed ? shortDate(points[0].time) : points[0].observed_at;
+      const since = label(basePoint());
       hero.querySelector('[data-period-since]').textContent = since;
     }
 
@@ -328,7 +331,7 @@
       }
       if (out.change) {
         const {amount, percent} = changeFor(selected);
-        const since = label(points[0]);
+        const since = label(basePoint());
         // The same up, down or flat icon that ui.delta shows; none at the start of the range.
         setChangeTone(direction(amount), selected > 0 && amount !== null);
         out.change.textContent = selected === 0 ? `Start of range` : amount === null ? `Change since ${since} unavailable`

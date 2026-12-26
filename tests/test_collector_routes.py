@@ -511,6 +511,12 @@ class DashboardContextTests(RouteContextCase):
         self.assertIn("2 snapshots", readout.get_text())
         self.assertNotIn("£", readout.get_text())
 
+    def test_period_change_starts_at_the_first_priced_snapshot(self):
+        from cardchart.routes import period_change
+
+        history = [{"observed_at": "a", "gbp": None}, {"observed_at": "b", "gbp": "10.00"}, {"observed_at": "c", "gbp": "12.50"}]
+        self.assertEqual(period_change(history), {"since": "b", "change_gbp": "2.50", "percent": "25.00"})
+        self.assertIsNone(period_change(history[:2])["change_gbp"])
 
 class CollectionPageTests(RouteContextCase):
     """Collection filters, sorts, list view and pagination, and card detail, through the real routes."""
