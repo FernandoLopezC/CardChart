@@ -157,7 +157,7 @@ Shared rules in the implementation:
   (sized to its content, wider with a count badge; below 390px the badge replaces
   the filter icon), then the sort select with Grid/List, which takes the width of
   the Filters button. Both rows take the toggle's height. Controls fall back to one per
-  row when text does not fit (container query). When "Clear all" or "Clear search" wraps to its own line, it starts
+  row, in the same order, when text does not fit (container query). When "Clear all" or "Clear search" wraps to its own line, it starts
   at the chips' left edge.
 - Goal detail: below 481px Export and Refresh share one row at equal height;
   Export's sub-line shortens to "16 missing" ("16 missing for Cardmarket" from
