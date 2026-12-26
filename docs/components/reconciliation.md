@@ -88,7 +88,8 @@ Each applied sale also stores a digest of the uploaded row it came from
 (`source_row_key`): the header and value of every cell, mapped or not, and the
 statement reference typed on the upload form. Capitals and extra spaces are ignored.
 The digest does not depend on the mapping, source, account, date, basis or chosen
-printing. A row with the digest of a recorded sale is a repeat (`source_row_repeats`).
+printing. A row with the digest of a sale recorded under the same source and account is a
+repeat (`source_row_sales`).
 The review names the date, card and quantity of that sale and offers no Apply tick, no
 printing to choose and no "This is a different item" tick. This rule comes before every
 other row check. Equal rows inside one file are counted: the n-th equal row repeats the
@@ -96,6 +97,13 @@ n-th recorded sale, so the second of two equal rows stays applicable after one w
 applied. Rows that are not selected count too. The server reads the ledger again on
 apply and skips a repeat; with the "different item" tick the apply stops with a message.
 Snapshots store and check no source rows.
+
+A row whose digest is recorded only under another source or account is held back, because
+two buylist vendors can have equal rows. The review names the first such source and
+account, lists those sales before the sales with the same reference, and offers **This is
+a different item** (`different_<index>`). The row applies only with that tick. These sales
+are not counted: one holds back every equal row. A ticked row stores its digest under its
+own source and account, so the next upload there is a repeat.
 
 The rules below cover every other row, including repeats of sales recorded before source
 rows were stored. A sale without a line reference is keyed by its printing, so a repeat
@@ -115,12 +123,13 @@ column under one order need no tick. Titles and card names are never compared. L
 - The source row does not recognise a row that changed in any cell since it was applied
   (for example a new status or tracking number), a sale recorded before source rows
   were stored, or a statement reference typed differently on the upload form. The
-  hold-back rule still applies, and a wrong tick there deducts the sale twice.
-- The hold-back rule reads the reference exactly, letter case included, within one source
+  hold-back rule by reference still applies, and a wrong tick there deducts the sale twice.
+- A wrong tick on a row held back for another source or account deducts the sale twice.
+- The hold-back rule by reference reads the reference exactly, letter case included, within one source
   and account. A row outside that and not recognised by its source row applies without a tick.
-- A real new sale whose row equals an applied row in another file (same cells, same
-  statement reference) is refused without an override, also when it comes from another
-  source or buylist vendor. Correct the count with CSV import.
+- A real new sale whose row equals an applied row of the same source and account in
+  another file (same cells, same statement reference) is refused without an override.
+  Correct the count with CSV import.
 - A different item with the same reference and printing as a recorded sale, and no line
   reference, cannot be recorded under that reference. Without the tick it is skipped
   as a repeat; with the tick the apply stops with a message. Correct the count with
