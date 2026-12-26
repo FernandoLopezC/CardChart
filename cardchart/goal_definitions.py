@@ -17,6 +17,10 @@ SUPPORTED_FINISHES = {"nonfoil", "foil", "etched"}
 class GoalManifestError(ValueError):
     """Raised when a maintained goal manifest is unsafe to load."""
 
+    def __init__(self, message, fields=()):
+        super().__init__(message)
+        self.fields = list(fields)  # new-goal form controls the error concerns
+
 
 @dataclass(frozen=True)
 class GoalVersionDefinition:

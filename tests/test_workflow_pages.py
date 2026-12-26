@@ -440,6 +440,21 @@ class WorkflowPageTests(unittest.TestCase):
         self.assertEqual(preview.status_code, 400)
         self.assertEqual(preview.get_json()["fields"], ["collector_from", "collector_to"])
 
+    def test_new_goal_cardmarket_error_names_its_own_fields(self):
+        data = {"csrf_token": self.csrf, "slug": "market-goal", "title": "Market", "description": "A goal.", "set_code": "tst", "language": "en"}
+        for extra, invalid, link in (
+            ({"cardmarket_expansion": "Marvel Universe"}, ["cardmarket_expansion", "cardmarket_version"], "#cardmarket-expansion"),
+            # The word in another field's message does not mark the Cardmarket fields.
+            ({"metadata_filters": "Cardmarket"}, ["metadata_filters"], "#metadata-filters"),
+        ):
+            with self.subTest(extra=extra):
+                first, second, third = self.goal_patches()
+                with first, second, third:
+                    response = self.client.post("/goals/new", data={**data, **extra})
+                page = parse(response.text)
+                self.assertEqual([control["name"] for control in page.controls if control.get("aria-invalid") == "true"], invalid)
+                self.assertIn(f'1 problem. <a href="{link}">Go to the field</a>.', response.text)
+
     def test_goal_review_and_ownership_editor_keep_their_fields(self):
         first, second, third = self.goal_patches()
         with first, second, third:
