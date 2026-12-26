@@ -345,7 +345,8 @@ def prepare_preview(batch):
                 amount = row["quantity"]
                 row["proposed_quantity"] = amount if batch.kind == "snapshot" else row["current_quantity"] - (amount if batch.basis == "unreflected" else 0)
         if batch.kind == "disposal" and row["eligible"] and not row["error"] and not row.get("duplicate"):
-            earlier = [sale for sale, _, _ in elsewhere] + earlier_reference_sales(batch, row)
+            under_reference = earlier_reference_sales(batch, row)
+            earlier = [sale for sale, _, _ in elsewhere] + under_reference
             # A statement can hold hundreds of sales under one reference; each row shows the first 20.
             row["earlier_sales_total"] = len(earlier)
             row["earlier_sales"] = [
@@ -357,7 +358,8 @@ def prepare_preview(batch):
             if elsewhere:
                 _, source, account = elsewhere[0]
                 reason = (f"This row of the file was applied before under another source or account: {SOURCES[source]}{f' ({account})' if account else ''}. "
-                          "If it is the same sale")
+                          + (f"Reference {row['reference']} also has recorded sales under this account. " if under_reference else "")
+                          + "If it is the same sale")
             else:
                 reason = f"Reference {row['reference']} already has recorded sales. If this row is one of them"
             if earlier:

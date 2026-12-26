@@ -90,8 +90,9 @@ statement reference typed on the upload form. Capitals and extra spaces are igno
 The digest does not depend on the mapping, source, account, date, basis or chosen
 printing. A row with the digest of a sale recorded under the same source and account is a
 repeat (`source_row_sales`).
-The review names the date, card and quantity of that sale and offers no Apply tick, no
-printing to choose and no "This is a different item" tick. This rule comes before every
+The review names the date, card and quantity of that sale and offers no Apply tick and no
+"This is a different item" tick; a row without a matched printing has no printing to choose
+either. This rule comes before every
 other row check. Equal rows inside one file are counted: the n-th equal row repeats the
 n-th recorded sale, so the second of two equal rows stays applicable after one was
 applied. Rows that are not selected count too. The server reads the ledger again on
@@ -101,7 +102,8 @@ Snapshots store and check no source rows.
 A row whose digest is recorded only under another source or account is held back, because
 two buylist vendors can have equal rows. The review names the first such source and
 account, lists those sales before the sales with the same reference, and offers **This is
-a different item** (`different_<index>`). The row applies only with that tick. These sales
+a different item** (`different_<index>`). When the reference also has recorded sales under
+this account, the note says so. The row applies only with that tick. These sales
 are not counted: one holds back every equal row. A ticked row stores its digest under its
 own source and account, so the next upload there is a repeat.
 
@@ -121,7 +123,8 @@ A file's own rows never hold each other back, and rows with line references from
 column under one order need no tick. Titles and card names are never compared. Limits:
 
 - The source row does not recognise a row that changed in any cell since it was applied
-  (for example a new status or tracking number), a sale recorded before source rows
+  (for example a new status or tracking number), a file that gained, lost or renamed a
+  column (headers are part of the digest), a sale recorded before source rows
   were stored, or a statement reference typed differently on the upload form. The
   hold-back rule by reference still applies, and a wrong tick there deducts the sale twice.
 - A wrong tick on a row held back for another source or account deducts the sale twice.

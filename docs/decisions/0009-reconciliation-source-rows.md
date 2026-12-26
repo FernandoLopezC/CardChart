@@ -59,8 +59,8 @@ These details are the agent's design choices. The owner has not confirmed them:
 - Startup creates one new table. No existing table or column changes, and there is no
   migration. Sales recorded before this change have no digest.
 - Only the digest is kept. The raw rows are still cleared after a successful apply.
-- A row that changed in any cell, or a statement reference typed differently, is not
-  recognised by its source row.
+- A row that changed in any cell, a file that gained, lost or renamed a column, or a
+  statement reference typed differently, is not recognised by its source row.
 - A real new sale whose row equals an applied row of the same source and account in another
   file, with the same statement reference, is refused.
 - An equal row under another source or account, for example from a second buylist vendor,

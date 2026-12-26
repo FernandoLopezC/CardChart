@@ -626,7 +626,7 @@ class ReconciliationTests(unittest.TestCase):
         self.map(first)
         self.apply(first, rows=range(22))
         page = self.map(self.upload([self.hand_sale()]))
-        self.assertIn("Recorded sales with this reference (22)", page.text)
+        self.assertIn("Recorded sales this row may repeat (22)", page.text)
         self.assertEqual(page.text.count(">recorded "), 20)
         self.assertIn("<li>and 2 more</li>", page.text)
 
@@ -740,7 +740,7 @@ class ReconciliationTests(unittest.TestCase):
                 self.apply_hand_sale(**sale)
                 again = self.upload([self.hand_sale(**sale)], **settings)
                 page = self.map(again)
-                self.assertIn("Recorded sales with this reference (1)", page.text)
+                self.assertIn("Recorded sales this row may repeat (1)", page.text)
                 self.assertRegex(page.text, r'Test Card</span><span class="sep-item">HOC</span><span class="sep-item">#13</span><span class="sep-item">Non-foil</span><span class="sep-item">Qty 1</span>')
                 self.assertIn("choose its printing and tick", page.text)
                 self.assert_held_back_for_another_account(again, page, "eBay", other_id)
@@ -762,8 +762,34 @@ class ReconciliationTests(unittest.TestCase):
             again, page = upload(vendor)
             self.assert_source_row_repeat(again, page, other_id, recorded="Test Card × 1")
         third, page = upload("Store C")
-        self.assertIn("Recorded sales with this reference (2)", page.text)
+        self.assertIn("Recorded sales this row may repeat (2)", page.text)
         self.assert_held_back_for_another_account(third, page, "Buylist (Store A)", self.card_id)
+
+    def test_row_recorded_elsewhere_and_under_this_reference_names_both(self):
+        def upload(vendor):
+            batch = self.upload([self.hand_sale()], source="buylist", source_account=vendor)
+            return batch, self.map(batch)
+        first, _ = upload("Store B")
+        self.apply(first, card_0=str(self.card_id))
+        self.forget_source_rows()
+        second, _ = upload("Store A")
+        self.assertIn("Reconciliation saved", self.apply(second, card_0=str(self.card_id)).text)
+        _, page = upload("Store B")
+        self.assertIn("under another source or account: Buylist (Store A). Reference order-1 also has recorded sales under this account. "
+                      "If it is the same sale, leave Apply unticked.", page.text)
+        self.assertIn("Recorded sales this row may repeat (2)", page.text)
+
+    def test_equal_rows_of_two_typed_statement_references_are_two_sales(self):
+        other_id = self.other()
+        for reference, card_id in (("statement-1", self.card_id), ("statement-2", other_id), ("STATEMENT-2 ", other_id)):
+            batch = self.upload([self.hand_sale(order="")], reference=reference)
+            page = self.map(batch)
+            if reference == "STATEMENT-2 ":
+                self.assert_source_row_repeat(batch, page, self.card_id, recorded="Sol Ring × 2")
+            else:
+                self.assertNotIn("Already recorded on", page.text)
+                self.assertIn("Reconciliation saved", self.apply(batch, card_0=str(card_id)).text)
+        self.assertEqual((self.stock(), self.stock(other_id)), (3, 2))
 
     def test_repeated_row_is_recognised_with_another_mapping(self):
         other_id = self.other()
