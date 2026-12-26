@@ -90,7 +90,7 @@ Snapshots set reported printing quantities to reviewed totals. Collectr and
 DeckCheck usually describe the same cards, so their snapshot counts must not be
 added. Cards absent from an export remain in inventory. For disposals, choose
 whether the source counts already include them so CardChart does not deduct twice.
-Stable transaction references let repeated sales files skip already recorded rows.
+Stable transaction references let repeated sales files skip already recorded rows. A row that may repeat a recorded sale under the same reference applies only after the user confirms that it is a different item.
 The inventory export is available from the reconciliation page. See the
 [reconciliation guide](docs/components/reconciliation.md) for limits and edge cases.
 

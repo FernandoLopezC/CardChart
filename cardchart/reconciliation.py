@@ -169,6 +169,45 @@ def event_signature(row, identity):
     return digest([identity, row["quantity"]])
 
 
+def snapshot_refusal(batch, identity):
+    """Why this snapshot file cannot set this printing again, or "" when it can.
+
+    The event key holds the entered date, so the same file under another date needs its own check:
+    applying it again would undo later sales."""
+    if batch.kind != "snapshot":
+        return ""
+    earlier = db.session.query(ReconciliationEntry, ReconciliationBatch).join(
+        ReconciliationBatch, ReconciliationBatch.id == ReconciliationEntry.batch_id,
+    ).filter(
+        # A snapshot count is absolute for the printing, so the source and account of the earlier apply do not matter.
+        ReconciliationEntry.kind == "snapshot", ReconciliationEntry.printing_key == digest(identity),
+        ReconciliationBatch.content_hash == batch.content_hash, ReconciliationBatch.id != batch.id,
+    ).order_by(ReconciliationEntry.id.desc()).first()
+    if earlier is None:
+        return ""
+    applied, observed = earlier[0].created_at, earlier[1].observed_on
+    return (f"This snapshot file was already applied to this printing on {applied.day} {applied:%b %Y} "
+            f"(export date {observed.day} {observed:%b %Y}). To correct a count, export a new file from the tracker or use CSV import.")
+
+
+def earlier_reference_sales(batch, row):
+    """Recorded sales under this row's transaction reference that the row may repeat, oldest first.
+
+    The ledger does not record how a sale was matched, so every sale counts, with one exception: a sale
+    whose line reference comes from the same CSV column as the row's. Two such line references are two
+    sales, and equal ones are an exact repeat. Another line column gives the same sale another key."""
+    sales = ReconciliationEntry.query.filter_by(
+        source_scope=source_scope(batch), kind="disposal", reference=row["reference"],
+    ).order_by(ReconciliationEntry.id).all()
+    if not row["line_id"]:
+        return sales
+    def line_column(batch_id):
+        return json.loads(db.session.get(ReconciliationBatch, batch_id).mapping_json).get("line_id", "")
+    # One read per batch: a long statement has many sales, and a batch row holds its whole stored CSV.
+    columns = {batch_id: line_column(batch_id) for batch_id in {batch.id, *(sale.batch_id for sale in sales)}}
+    return [sale for sale in sales if not sale.line_id or columns[sale.batch_id] != columns[batch.id]]
+
+
 def check_reference_mapping(batch, row, identity):
     if batch.kind != "disposal":
         return
@@ -220,6 +259,7 @@ def prepare_preview(batch):
     lookup = load_bulk_lookup(refresh=False)
     inventory = [{"id": c.id, "label": f"{c.name} · {c.set_code.upper()} #{c.collector_number} · {c.finish}", "quantity": c.quantity} for c in cards]
     snapshots = {str(c.id): {"quantity": c.quantity, "identity": card_identity(c)} for c in cards}
+    cards_by_id = {c.id: c for c in cards}
     rows = []
     for normalized in json.loads(batch.rows_json):
         row = dict(normalized)
@@ -256,9 +296,25 @@ def prepare_preview(batch):
                 else:
                     row["duplicate"] = True
                     message = "Already recorded; this row will not be applied again."
+            elif refusal := snapshot_refusal(batch, identity):
+                row["duplicate"] = True
+                message = refusal
             if not row["error"] and row["eligible"]:
                 amount = row["quantity"]
                 row["proposed_quantity"] = amount if batch.kind == "snapshot" else row["current_quantity"] - (amount if batch.basis == "unreflected" else 0)
+        if batch.kind == "disposal" and row["eligible"] and not row["error"] and not row.get("duplicate"):
+            earlier = earlier_reference_sales(batch, row)
+            # A statement can hold hundreds of sales under one reference; each row shows the first 20.
+            row["earlier_sales_total"] = len(earlier)
+            row["earlier_sales"] = [
+                {"name": card.name, "set_code": card.set_code, "collector_number": card.collector_number, "finish": card.finish,
+                 "quantity": entry.quantity, "recorded": entry.created_at.isoformat()}
+                for entry in earlier[:20]
+                for card in [cards_by_id[entry.card_id]]
+            ]
+            if earlier:
+                message = (f"Reference {row['reference']} already has recorded sales. If this row is one of them, leave Apply unticked. "
+                           f"If it is a different item, {'tick' if identity else 'choose its printing and tick'} \"This is a different item\".")
         row["message"] = message
         row["blocked"] = bool(row["error"] or not row["eligible"] or identity is None)
         rows.append(row)
@@ -347,7 +403,15 @@ def apply_review(batch, form):
             if existing:
                 if existing.signature != signature:
                     raise ReconciliationError("A transaction reference has already been used with different contents.")
+                if form.get(f"different_{row['index']}") == "yes":
+                    raise ReconciliationError(f"Row {row['line']}: a sale of this printing is already recorded under reference {row['reference']}, so this row "
+                                              "cannot be recorded as a different item. Leave Apply unticked. If a second copy was sold, correct the count with CSV import.")
                 continue
+            if refusal := snapshot_refusal(batch, identity):
+                raise ReconciliationError(f"Row {row['line']}: {refusal}")
+            if batch.kind == "disposal" and form.get(f"different_{row['index']}") != "yes" and earlier_reference_sales(batch, row):
+                raise ReconciliationError(f"Row {row['line']}: reference {row['reference']} already has recorded sales, so this row may be a repeat. "
+                                          'If it is a different item, tick "This is a different item". Otherwise leave Apply unticked.')
             if event_key in seen_events:
                 raise ReconciliationError("Two selected rows share a transaction reference. Map unique line/item references, or select one row.")
             seen_events.add(event_key)

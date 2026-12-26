@@ -324,6 +324,29 @@ class WorkflowPageTests(unittest.TestCase):
             '<span class="sep-item">Non-foil</span><span class="sep-item">Qty 5</span></span></p>', html)
         self.assertIn('<p class="printing-facts" data-printing-facts aria-hidden="true" hidden></p>', html)
 
+    def test_review_page_asks_about_a_possible_repeat_of_a_hand_matched_sale(self):
+        def review():
+            response = self.client.post("/reconcile", data={
+                "csrf_token": self.csrf, "source": "ebay", "kind": "disposal", "basis": "unreflected", "observed_on": "2026-01-01",
+                "reference": "order-1", "csv_file": (io.BytesIO(b"Name,Finish,Qty\nListing,nonfoil,1\n"), "sales.csv"),
+            })
+            batch = int(response.location.split("/")[-2])
+            self.client.post(f"/reconcile/{batch}/map", data={"csrf_token": self.csrf, "name": "Name", "finish": "Finish", "quantity": "Qty", "confirmed_completed": "yes"})
+            html, page = self.page(f"/reconcile/{batch}/review")
+            self.assert_structure(page, "Review", ["Upload", "Map columns", "Review", "Applied"])
+            return batch, html, self.form_names(page, f"/reconcile/{batch}/review")
+
+        with patch("cardchart.reconciliation.load_bulk_lookup", return_value=None):
+            batch, html, first_names = review()
+            fields = {name: re.search(rf'name="{name}" value="([^"]+)"', html).group(1) for name in ("csrf_token", "preview_token")}
+            self.client.post(f"/reconcile/{batch}/review", data={**fields, "confirmed": "yes", "apply_0": "yes", "card_0": "1", "action": "apply"})
+            _, html, names = review()
+        self.assertEqual(first_names, {"csrf_token", "preview_token", "confirmed", "action", "apply_0", "card_0", "printing_0", "printing_finish_0"})
+        self.assertEqual(names, first_names | {"different_0"})
+        # Every control of a row names the CSV row that the page and the error messages show.
+        for label in ("Apply CSV row 2<", "Inventory printing for CSV row 2<", "(CSV row 2)<"):
+            self.assertIn(label, html)
+
     def test_applied_review_marks_the_applied_step(self):
         batch = self.upload()
         with patch("cardchart.reconciliation.load_bulk_lookup", return_value=None):

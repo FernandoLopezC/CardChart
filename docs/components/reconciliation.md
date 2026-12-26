@@ -65,10 +65,16 @@ new commit boundary is introduced by the history hook.
 Snapshots set a chosen printing's quantity to the reviewed total. They do not add
 counts from overlapping trackers, delete absent cards, or automatically combine
 duplicate rows for one printing; the operator must select one row and enter a
-combined total. A repeated identical file/date/printing observation is recognized
-from its content hash and skipped, so re-uploading a pre-sale snapshot cannot restore
-stock after a disposal. Different files do not establish snapshot staleness, and
-the app cannot infer whether a snapshot already includes sales.
+combined total. A snapshot file that was already applied to a printing is refused
+for that printing, whatever date is entered (`snapshot_refusal`), so re-uploading a
+pre-sale snapshot cannot restore stock after a disposal. "Same file" means the same
+content hash, under any source or account. The review disables the row and names the earlier
+application; the server checks again on apply. Rows of the same file that were not
+applied before stay applicable. Limits: there is no "apply again" override, also when
+the first apply used a wrong total or quantity column. A later export that is byte for
+byte equal to an applied one is refused too; correct the count with CSV import.
+The same rows in a changed file are a different file. Different files do not establish snapshot staleness, and the app cannot infer
+whether a snapshot already includes sales.
 
 Disposals either subtract from current quantity (`unreflected`) or record history
 without changing count (`already_reflected`). The event ledger is scoped by source
@@ -77,6 +83,32 @@ Unchanged repeats are skipped. Reusing a reference with changed contents, changi
 whether line IDs are mapped for a prior reference, or submitting duplicate event
 IDs is blocked for review. Multiple distinct sales for one printing apply
 cumulatively; a disposal cannot reduce stock below zero.
+
+A sale without a line reference is keyed by its printing, so a repeat looks new when
+it lands on another printing. The ledger does not record how a sale was matched or
+which source row it came from. So a sale row that is not an exact repeat is held back
+(`earlier_reference_sales`) when the ledger already holds a sale for the same source,
+account and transaction reference, unless both that sale and the row have a line
+reference from the same CSV column (the column name stored in each batch's mapping).
+The row applies only with **This is a different item** (`different_<index>`). This
+covers a hand-matched row, an automatic match, a printing ID typed in the review, a
+line-ID mapping that was added or removed, and another line column. The
+review lists the recorded sales. The server reads the ledger again on apply, and one
+refused row stops the whole apply. Already-reflected disposals follow the same rule.
+A file's own rows never hold each other back, and rows with line references from one
+column under one order need no tick. Titles and card names are never compared. Limits:
+
+- A wrong tick on a real repeat deducts the sale twice. The tick is the user's
+  confirmation.
+- A transaction or line reference written differently (letter case included), or
+  another source or account, is a different transaction.
+- A different item with the same reference and printing as a recorded sale, and no line
+  reference, cannot be recorded under that reference. Without the tick it is skipped
+  as a repeat; with the tick the apply stops with a message. Correct the count with
+  CSV import.
+- An order without line references that is applied in parts needs the tick on each
+  later row, also when the row matches automatically.
+
 Historical disposals for an absent cached printing share one zero-stock inventory
 row, even when several distinct transactions are recorded together.
 
@@ -148,4 +180,5 @@ No real vendor exports are included, so format coverage beyond generic mapped CS
 is unverified. XLSX/PDF, direct account sync, mixed lots, refund/reversal workflows,
 raw upload retention/deletion policy and draft deletion are not implemented or
 decided. See [remaining tasks](../remaining-tasks.md#validate-export-formats-and-retention).
-Boundary provenance is recorded in [ADR-0003](../decisions/0003-reviewed-reconciliation.md).
+Boundary provenance is recorded in [ADR-0003](../decisions/0003-reviewed-reconciliation.md);
+the repeat rules are the owner's decision in [ADR-0008](../decisions/0008-reconciliation-repeat-rules.md).

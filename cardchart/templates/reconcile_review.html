@@ -60,7 +60,7 @@
       <thead><tr><th scope="col">Apply</th><th scope="col" class="num">CSV row</th><th scope="col">Card and match</th><th scope="col">Inventory printing</th><th scope="col" class="num">Current</th><th scope="col">CSV quantity</th><th scope="col">Proposed</th><th scope="col">Review note</th></tr></thead>
       <tbody>{% for row in rows %}
         <tr data-reconcile-row data-new-identity="{{ row.metadata.scryfall_id ~ ':' ~ row.finish if row.metadata else '' }}" data-quantity="{{ row.quantity }}" class="{% if row.blocked %}row-blocked{% endif %}{% if row.duplicate %} row-duplicate{% endif %}">
-          <td class="review-apply"><label class="reconcile-check" for="apply_{{ row.index }}"><input id="apply_{{ row.index }}" type="checkbox" name="apply_{{ row.index }}" value="yes" {% if row.duplicate %}disabled{% endif %}><span class="reconcile-check-text" aria-hidden="true">Apply</span><span class="visually-hidden">Apply CSV row {{ row.index }}</span></label>{% if row.duplicate %}{{ ui.badge('Already applied', 'neutral', 'check') }}{% endif %}</td>
+          <td class="review-apply"><label class="reconcile-check" for="apply_{{ row.index }}"><input id="apply_{{ row.index }}" type="checkbox" name="apply_{{ row.index }}" value="yes" {% if row.duplicate %}disabled{% endif %}><span class="reconcile-check-text" aria-hidden="true">Apply</span><span class="visually-hidden">Apply CSV row {{ row.line }}</span></label>{% if row.duplicate %}{{ ui.badge('Already applied', 'neutral', 'check') }}{% endif %}</td>
           <td class="num review-line" data-label="CSV row">{{ row.line or row.index }}</td>
           <td class="review-card">
             <div class="review-card-inner">
@@ -72,7 +72,7 @@
               </div>
             </div>
           </td>
-          <td class="review-printing stack-cell-full" data-label="Inventory printing"><label class="visually-hidden" for="card_{{ row.index }}">Inventory printing for CSV row {{ row.index }}</label>
+          <td class="review-printing stack-cell-full" data-label="Inventory printing"><label class="visually-hidden" for="card_{{ row.index }}">Inventory printing for CSV row {{ row.line }}</label>
             {%- set chosen = namespace(label='') %}
             <select id="card_{{ row.index }}" name="card_{{ row.index }}" data-printing-select>
               <option value="">{% if row.metadata %}New printing from saved Scryfall card data{% else %}Choose a printing…{% endif %}</option>
@@ -83,6 +83,12 @@
                 whole option; without scripts it shows whenever a printing is chosen. Screen readers already
                 hear the select's value, so the line is hidden from them. -#}
             <p class="printing-facts" data-printing-facts aria-hidden="true"{% if not chosen.label %} hidden{% endif %}>{% if chosen.label %}{{ ui.sep_list(chosen.label.split(' · ')[1:]) }}{% endif %}</p>
+            {#- A sale row whose reference already has recorded sales: apply_review refuses it without this tick. -#}
+            {% if row.earlier_sales %}<details class="details details-quiet"{% if row.earlier_sales_total <= 5 %} open{% endif %}>
+              <summary>Recorded sales with this reference ({{ row.earlier_sales_total }})</summary>
+              <ul class="earlier-sales">{% for sale in row.earlier_sales %}<li>{{ ui.card_identity(sale.set_code, sale.collector_number, [finish_labels.get(sale.finish|lower, sale.finish|title), 'Qty ' ~ sale.quantity, 'recorded ' ~ sale.recorded|shortdate], lead=[sale.name]) }}</li>{% endfor %}{% if row.earlier_sales_total > row.earlier_sales|length %}<li>and {{ row.earlier_sales_total - row.earlier_sales|length }} more</li>{% endif %}</ul>
+            </details>
+            <label class="choice-row choice-row-compact" for="different_{{ row.index }}"><input id="different_{{ row.index }}" name="different_{{ row.index }}" type="checkbox" value="yes"><span class="choice-title">This is a different item<span class="visually-hidden"> (CSV row {{ row.line }})</span></span></label>{% endif %}
             {% if not row.card_id and not row.metadata and not row.duplicate %}<details class="details details-quiet">
               <summary>Match a printing outside inventory</summary>
               <div class="details-body">
@@ -93,9 +99,9 @@
             </details>{% endif %}
           </td>
           <td class="num review-current" data-label="Current" data-current>{{ row.current_quantity if row.current_quantity is not none else '—' }}</td>
-          <td class="review-quantity" data-label="CSV quantity">{% if batch.kind == 'snapshot' %}<label class="visually-hidden" for="quantity_{{ row.index }}">Snapshot quantity for CSV row {{ row.index }}</label><input id="quantity_{{ row.index }}" class="reconcile-quantity" type="number" name="quantity_{{ row.index }}" min="0" max="1000000" step="1" inputmode="numeric" value="{{ row.quantity }}">{% else %}{{ row.quantity }}{% endif %}</td>
+          <td class="review-quantity" data-label="CSV quantity">{% if batch.kind == 'snapshot' %}<label class="visually-hidden" for="quantity_{{ row.index }}">Snapshot quantity for CSV row {{ row.line }}</label><input id="quantity_{{ row.index }}" class="reconcile-quantity" type="number" name="quantity_{{ row.index }}" min="0" max="1000000" step="1" inputmode="numeric" value="{{ row.quantity }}">{% else %}{{ row.quantity }}{% endif %}</td>
           <td class="review-proposed" data-label="Proposed" data-proposed aria-live="polite">{% if batch.kind == 'snapshot' %}Set to entered total{% elif batch.basis == 'already_reflected' %}No count change{% elif row.proposed_quantity is not none %}{{ row.proposed_quantity }}{% else %}Review required{% endif %}</td>
-          <td class="review-note stack-cell-full" data-label="Review note">{% if row.duplicate %}<span>Duplicate transaction. It was recorded previously.</span>{% elif row.message %}<span class="review-note-warn">{{ ui.icon('warning') }}<span>{{ row.message }}</span></span>{% elif row.blocked %}<span class="review-note-warn">{{ ui.icon('warning') }}<span>Review required before this row can be applied.</span></span>{% elif row.metadata %}<span>New printing from saved Scryfall card data. It is added when applied.</span>{% else %}<span>Exact printing match</span>{% endif %}</td>
+          <td class="review-note stack-cell-full" data-label="Review note">{% if row.duplicate %}<span>{{ row.message }}</span>{% elif row.message %}<span class="review-note-warn">{{ ui.icon('warning') }}<span>{{ row.message }}</span></span>{% elif row.blocked %}<span class="review-note-warn">{{ ui.icon('warning') }}<span>Review required before this row can be applied.</span></span>{% elif row.metadata %}<span>New printing from saved Scryfall card data. It is added when applied.</span>{% else %}<span>Exact printing match</span>{% endif %}</td>
         </tr>
       {% else %}<tr><td colspan="8">No rows are available to review.</td></tr>{% endfor %}</tbody>
     </table></div>
