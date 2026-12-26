@@ -172,7 +172,7 @@
 .row-each { display: none; }
 
 /* Inspector details ------------------------------------------------------- */
-.inspector-identity { color: var(--text); font-weight: var(--fw-semibold); }
+.inspector-identity { color: var(--text); }
 .inspector-label { color: var(--text-2); font-size: var(--fs-14); font-weight: var(--fw-semibold); }
 .facts-sub { color: var(--text-3); font-size: var(--fs-13); font-weight: var(--fw-regular); }
 .inspector .facts { margin-top: var(--s-1); }
