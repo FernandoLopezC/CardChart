@@ -146,7 +146,8 @@ from names or all cards of a set ([ADR-0001](../decisions/0001-reviewed-membersh
 Authoring uses local bulk metadata, groups candidate printings by Oracle ID, and
 preserves submitted selected entry keys, including when a validation error reloads
 the gallery. A fresh form selects all preview entries; a submitted selection is
-restored only for keys still available. Preview writes no draft. CLI scaffolding
+restored only for keys still available. A card removed by hand stays removed when a
+filter changes, until the set changes. Preview writes no draft. CLI scaffolding
 exclusively creates its output and refuses existing candidates, including explicit
 `--output` paths, so regeneration cannot truncate reviewed edits. Activation checks
 bulk metadata and slug/file conflicts, exclusively creates a manifest, updates the

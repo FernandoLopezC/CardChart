@@ -123,6 +123,17 @@ test("changing sets keeps the existing select-all behavior", async () => {
   );
 });
 
+test("a card removed by hand stays removed when a filter is narrowed and widened again", async () => {
+  const {elements} = await mount("", [payload("a", "b", "c"), payload("b", "c"), payload("a", "b", "c")]);
+  const checkbox = findChild(elements["#preview-card-grid"].children[0], (child) => child.type === "checkbox");
+  checkbox.checked = false;
+  checkbox.listeners.change();
+  await elements["#goal-language"].listeners.change();
+  assert.deepEqual(JSON.parse(elements["#selected-entry-keys"].value), ["b", "c"]);
+  await elements["#goal-language"].listeners.change();
+  assert.deepEqual(JSON.parse(elements["#selected-entry-keys"].value), ["b", "c"]);
+});
+
 test("the preview shows exactly one state at a time", async () => {
   let release;
   const pending = new Promise((resolve) => { release = resolve; });
