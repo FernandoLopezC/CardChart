@@ -11,7 +11,7 @@ from bs4 import BeautifulSoup
 
 from cardchart import create_app
 from cardchart.goal_definitions import goal_entry_versions
-from cardchart.models import CollectionGoal, GoalCardPrinting, db
+from cardchart.models import CollectionGoal, GoalCard, GoalCardPrinting, db
 from cardchart.scryfall_bulk import CACHE_JSON, CACHE_META
 
 HOC = "middle-earth-classic-artists"
@@ -341,6 +341,52 @@ class GoalPriceDropPageTests(unittest.TestCase):
         (self.cache / CACHE_META).write_text(json.dumps({"updated_at": (self.now - timedelta(days=days)).isoformat()}), encoding="utf-8")
         with patch("cardchart.routes.load_bulk_lookup"), patch("cardchart.routes.load_eur_to_gbp_rate", return_value=self.rate):
             return self.client.post("/guides/refresh", data={"csrf_token": self.token, "return_to": f"/goals/{HOC}"}, follow_redirects=True)
+
+    def test_missing_card_tile_and_pocket_show_from_the_cheapest_version(self):
+        self.refresh(1, "20", "10")
+        single = CollectionGoal(slug="one-version", name="One version", cards=[GoalCard(
+            stable_key="only", position=1, name="Only", accepted_scryfall_ids=self.base.scryfall_id)])
+        db.session.add(single)
+        db.session.commit()
+
+        def page(path):
+            with patch("cardchart.routes.load_eur_to_gbp_rate", return_value=self.rate):
+                return BeautifulSoup(self.client.get(path).data, "html.parser")
+
+        def text(element):
+            return element.get_text(" ", strip=True)
+
+        cards = page(f"/goals/{HOC}")
+        tile = cards.select_one(f"#card-{self.card.id}")
+        self.assertEqual(text(tile.select_one(".card-tile-price")), "from \u2248 \u00a310.00")
+        self.assertTrue(text(tile.select_one("dialog [data-price]")).startswith("\u2248 \u00a320.00"))
+        unpriced = cards.select("article.goal-pocket")[1]
+        self.assertEqual(text(unpriced.select_one(".card-tile-price")), "No guide price")
+        binder = page(f"/goals/{HOC}?view=binder")
+        pocket = binder.select_one(f"#card-{self.card.id} .pocket-price")
+        self.assertEqual(text(pocket), "from \u2248 \u00a310.00")
+        listed = binder.select_one(f'.binder-missing-list a[href="#card-{self.card.id}"] .binder-missing-price')
+        self.assertEqual(text(listed), "from \u2248 \u00a310.00")
+        self.assertEqual(text(page("/goals/one-version").select_one(".card-tile-price")), "\u2248 \u00a320.00")
+
+    def goal_prices(self):
+        """The first card's tile and pocket price text."""
+        found = []
+        for view, selector in (("cards", ".card-tile-price"), ("binder", ".pocket-price")):
+            with patch("cardchart.routes.load_eur_to_gbp_rate", return_value=self.rate):
+                page = BeautifulSoup(self.client.get(f"/goals/{HOC}?view={view}").data, "html.parser")
+            found.append(page.select_one(f"#card-{self.card.id} {selector}").get_text(" ", strip=True))
+        return found
+
+    def test_owned_card_tile_and_pocket_show_the_owned_price_without_from(self):
+        self.refresh(1, "20", "10")
+        response = self.client.post(f"/goals/{HOC}/cards/{self.card.id}/quick-update", data={"csrf_token": self.token, "status": "owned", "version": self.base.key})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.goal_prices(), ["\u2248 \u00a320.00"] * 2)
+
+    def test_missing_card_with_an_unpriced_first_version_shows_from_the_later_price(self):
+        self.refresh(1, None, "10")
+        self.assertEqual(self.goal_prices(), ["from \u2248 \u00a310.00"] * 2)
 
     def test_price_drop_tile_and_inspector_show_amount_and_percent(self):
         self.refresh(2, "10", "20")

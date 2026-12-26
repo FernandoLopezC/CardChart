@@ -1057,6 +1057,7 @@ def goal_card_view(card, price_index, rate_info):
         "save_changes_records": save_changes_records,
         "version_prices": version_prices,
         "selected_price": version_prices[selected_version.key],
+        "cheapest_price": None if card.is_owned else cheapest_price_for_versions(versions, price_index, rate_info),
     }
 
 
