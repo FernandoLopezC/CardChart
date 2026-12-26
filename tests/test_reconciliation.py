@@ -688,9 +688,9 @@ class ReconciliationTests(unittest.TestCase):
                 self.assertIn("Reconciliation saved", self.apply(batch, card_0=str(other_id)).text)
         self.assertEqual(self.stock(other_id), 2)
 
-    def assert_source_row_repeat(self, batch_id, page, other_id, index=0):
+    def assert_source_row_repeat(self, batch_id, page, other_id, index=0, recorded="Test Card × 2"):
         """The review shows the row as recorded, and a forged apply to another printing changes nothing."""
-        self.assertRegex(page.text, r"Already recorded on \d+ \w+ \d{4} as Test Card × 2\. This row of the file was applied before")
+        self.assertRegex(page.text, rf"Already recorded on \d+ \w+ \d{{4}} as {recorded}\. This row of the file was applied before")
         self.assertRegex(page.text, rf'name="apply_{index}" value="yes" disabled')
         self.assertNotIn(f'name="different_{index}"', page.text)
         before = self.records()
@@ -723,13 +723,47 @@ class ReconciliationTests(unittest.TestCase):
         again = self.upload([self.hand_sale(order="  ORDER   a-1 ")])
         self.assert_source_row_repeat(again, self.map(again), other_id)
 
-    def test_repeated_row_is_recognised_under_another_source_or_account(self):
+    def assert_held_back_for_another_account(self, batch_id, page, label, card_id):
+        """The review names the earlier source and asks for the tick; without it an apply changes nothing."""
+        self.assertIn(f"applied before under another source or account: {label}. If it is the same sale, leave Apply unticked.", page.text)
+        self.assertIn('name="different_0"', page.text)
+        self.assertNotRegex(page.text, r'name="apply_0" value="yes" disabled')
+        before = self.records()
+        self.assertIn("Row 2: this row of the file was applied before under another source or account", self.apply(batch_id, card_0=str(card_id)).text)
+        self.assertEqual(self.records(), before)
+
+    def test_repeated_row_under_another_source_or_account_is_held_back(self):
         other_id = self.other()
-        self.apply_hand_sale()
-        for settings in ({"source_account": "Second shop"}, {"source": "buylist", "source_account": "Store"}):
+        for number, settings in enumerate(({"source_account": "Second shop"}, {"source": "buylist", "source_account": "Store"})):
             with self.subTest(settings=settings):
-                again = self.upload([self.hand_sale()], **settings)
-                self.assert_source_row_repeat(again, self.map(again), other_id)
+                sale = {"order": f"order-{number}", "Qty": 1}
+                self.apply_hand_sale(**sale)
+                again = self.upload([self.hand_sale(**sale)], **settings)
+                page = self.map(again)
+                self.assertIn("Recorded sales with this reference (1)", page.text)
+                self.assertRegex(page.text, r'Test Card</span><span class="sep-item">HOC</span><span class="sep-item">#13</span><span class="sep-item">Non-foil</span><span class="sep-item">Qty 1</span>')
+                self.assertIn("choose its printing and tick", page.text)
+                self.assert_held_back_for_another_account(again, page, "eBay", other_id)
+                self.assertIn("Reconciliation saved", self.apply(again, card_0=str(other_id), different_0="yes").text)
+                self.assertEqual((self.stock(), self.stock(other_id)), (4 - number, 3 - number))
+                third = self.upload([self.hand_sale(**sale)], **settings)
+                self.assert_source_row_repeat(third, self.map(third), self.card_id, recorded="Sol Ring × 1")
+
+    def test_repeat_under_the_same_account_wins_over_a_sale_of_another_account(self):
+        def upload(vendor):
+            batch = self.upload([self.sale(amount=1)], source="buylist", source_account=vendor)
+            return batch, self.map(batch)
+        other_id = self.other()
+        first, _ = upload("Store A")
+        self.apply(first)
+        second, _ = upload("Store B")
+        self.assertIn("Reconciliation saved", self.apply(second, different_0="yes").text)
+        for vendor in ("Store A", "Store B"):
+            again, page = upload(vendor)
+            self.assert_source_row_repeat(again, page, other_id, recorded="Test Card × 1")
+        third, page = upload("Store C")
+        self.assertIn("Recorded sales with this reference (2)", page.text)
+        self.assert_held_back_for_another_account(third, page, "Buylist (Store A)", self.card_id)
 
     def test_repeated_row_is_recognised_with_another_mapping(self):
         other_id = self.other()
@@ -920,9 +954,15 @@ class ReconciliationTests(unittest.TestCase):
 
     def test_source_namespaces_keep_buylist_vendors_separate(self):
         for vendor in ("Store A", "Store B"):
-            batch = self.upload([self.sale(amount=1, Name=f"Listing {vendor}")], source="buylist", source_account=vendor)
-            self.map(batch)
-            self.apply(batch)
+            batch = self.upload([self.sale(amount=1)], source="buylist", source_account=vendor)
+            page = self.map(batch)
+            if vendor == "Store B":
+                # An equal row of another vendor may be the same sale, so it needs the tick.
+                self.assert_held_back_for_another_account(batch, page, "Buylist (Store A)", self.card_id)
+                self.assertEqual(self.stock(), 4)
+                self.apply(batch, different_0="yes")
+            else:
+                self.apply(batch)
         self.assertEqual(self.stock(), 3)
 
     def test_manual_cached_printing_match_is_previewed_before_application(self):
