@@ -294,13 +294,16 @@ def prepare_preview(batch):
                 amount = row["quantity"]
                 row["proposed_quantity"] = amount if batch.kind == "snapshot" else row["current_quantity"] - (amount if batch.basis == "unreflected" else 0)
         if batch.kind == "disposal" and row["eligible"] and not row["error"] and not row.get("duplicate"):
+            earlier = earlier_reference_sales(batch, row).order_by(ReconciliationEntry.id).all()
+            # A statement can hold hundreds of sales under one reference; each row shows the first 20.
+            row["earlier_sales_total"] = len(earlier)
             row["earlier_sales"] = [
                 {"name": card.name, "set_code": card.set_code, "collector_number": card.collector_number, "finish": card.finish,
                  "quantity": entry.quantity, "recorded": entry.created_at.isoformat()}
-                for entry in earlier_reference_sales(batch, row).order_by(ReconciliationEntry.id)
+                for entry in earlier[:20]
                 for card in [cards_by_id[entry.card_id]]
             ]
-            if row["earlier_sales"]:
+            if earlier:
                 message = (f"Reference {row['reference']} already has recorded sales. If this row is one of them, leave Apply unticked. "
                            f"If it is a different item, {'tick' if identity else 'choose its printing and tick'} \"This is a different item\".")
         row["message"] = message

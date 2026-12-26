@@ -560,6 +560,15 @@ class ReconciliationTests(unittest.TestCase):
                 self.assert_held_back(self.apply(again, card_0=str(other_id)), 2)
                 self.assertEqual((self.stock(), self.stock(other_id)), before)
 
+    def test_long_list_of_recorded_sales_shows_the_first_twenty(self):
+        first = self.upload([self.sale(amount=1, Line=f"item-{n}") for n in range(22)], basis="already_reflected")
+        self.map(first)
+        self.apply(first, rows=range(22))
+        page = self.map(self.upload([self.hand_sale()]))
+        self.assertIn("Recorded sales with this reference (22)", page.text)
+        self.assertEqual(page.text.count(">recorded "), 20)
+        self.assertIn("<li>and 2 more</li>", page.text)
+
     def test_rows_with_line_references_under_one_order_need_no_tick(self):
         other_id = self.other()
         first = self.upload([self.sale()])
