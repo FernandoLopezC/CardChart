@@ -182,14 +182,13 @@ function inspectorFixture() {
  return {select, status, consequence, lines, panel, drops, badge, identity};
 }
 
-test('the price-drop panel shows only the selected version and hides when it has no drop', () => {
+test('every price drop stays listed whichever version is selected', () => {
  const {select, panel, drops} = inspectorFixture();
- assert.deepEqual(drops.map(d => d.hidden), [false, true]);
- assert.equal(panel.hidden, false);
- select.value = 'foil'; select.listeners.change();
- assert.deepEqual(drops.map(d => d.hidden), [true, false]);
- select.value = 'surge'; select.listeners.change();
- assert.equal(panel.hidden, true, 'a version without a recorded drop hides the panel');
+ for (const version of ['nonfoil', 'foil', 'surge']) {
+  select.value = version; select.listeners.change();
+  assert.deepEqual(drops.map(d => Boolean(d.hidden)), [false, false]);
+  assert.equal(Boolean(panel.hidden), false);
+ }
 });
 
 test('the save consequence appears only after a change and explains the chosen status', () => {

@@ -147,7 +147,7 @@
       </div>
     </div>
     {%- if view.price_drops %}
-    {#- collector.js shows only the selected version's drop and hides the panel when it has none. -#}
+    {#- Every drop is listed with the version it belongs to, whichever version is selected. -#}
     <div class="notice goal-price-drop" data-drop-panel>{{ ui.icon('trend-down') }}<div class="notice-body">
       <p class="notice-title">Cheaper than at the previous guide refresh</p>
       <ul class="goal-drop-list">

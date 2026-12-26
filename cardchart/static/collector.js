@@ -50,18 +50,6 @@
       window.scrollTo(scrollX, scrollY);
       button.focus({preventScroll: true});
     });
-    // The price-drop panel lists drops per version; only the selected version's drop is shown,
-    // and the panel hides when that version has none. Without scripts every drop stays listed.
-    const dropPanel = dialog.querySelector('[data-drop-panel]');
-    const showDrops = version => {
-      if (!dropPanel) return;
-      let shown = 0;
-      dropPanel.querySelectorAll('[data-drop-version]').forEach(item => {
-        item.hidden = item.dataset.dropVersion !== version;
-        if (!item.hidden) shown += 1;
-      });
-      dropPanel.hidden = shown === 0;
-    };
     // The consequence note appears once the status or version changes (or from the start when an
     // unchanged save would already change records), and says what saving
     // the chosen status does. Without scripts it is always shown, with both statuses explained.
@@ -122,7 +110,6 @@
     const identityLine = dialog.querySelector('[data-identity]');
     const select = dialog.querySelector('[data-version]');
     if (select) {
-      showDrops(select.value);
       select.addEventListener('change', () => {
         const option = select.selectedOptions[0];
         const {gbp, eur, cardmarketUrl, finish, special, identity} = option.dataset;
@@ -155,8 +142,7 @@
           }
           identityLine.hidden = !identity;
         }
-        showDrops(select.value);
-        if (consequence && status) explain(select);
+          if (consequence && status) explain(select);
       });
     }
   });
