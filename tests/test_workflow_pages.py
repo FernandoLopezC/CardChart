@@ -368,6 +368,7 @@ class WorkflowPageTests(unittest.TestCase):
         self.assertNotIn("This reconciliation has been applied", applied.text)
         self.assertNotIn('data-toast-region', applied.text)
         self.assertIn("data-reconcile-applied", applied.text)
+        self.assertRegex(applied.text, r'<svg class="icon icon-plus"[^>]*>(?:(?!</svg>).)*</svg>Upload another file')
 
     # Add goal ------------------------------------------------------------------------
     def goal_patches(self):
