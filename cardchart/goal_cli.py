@@ -46,7 +46,7 @@ def refresh_bulk_command():
 def relink_ownership_command(apply_changes):
     """Link owned goal cards to their matching inventory line (dry run by default).
 
-    A linked goal card takes the inventory quantity and follows later sales and imports.
+    A linked goal card takes the inventory quantity and follows later sales and snapshots.
     Leave a card unlinked when the owned copy is deliberately kept outside the inventory.
     """
     pairs = unlinked_goal_ownership()

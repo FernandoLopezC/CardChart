@@ -1263,8 +1263,8 @@ def quick_update_goal_card(slug, goal_card_id):
         printing.finish = version.finish
         printing.language = version.language
         if not printing.quantity:
-            # A newly owned version follows its inventory line, so later sales, snapshots and imports
-            # reach the goal. A sold-out line keeps the link with one copy: the owner says it is owned.
+            # A newly owned version follows its inventory line, so later sales and snapshots reach the
+            # goal. A sold-out line keeps the link with one copy: the owner says it is owned.
             printing.card = inventory_card_for(version.scryfall_id, version.finish, in_stock_only=False)
             printing.quantity = printing.card.quantity if printing.card and printing.card.quantity > 0 else 1
         db.session.add(printing)
