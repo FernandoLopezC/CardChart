@@ -60,6 +60,8 @@ chips are dimmed in both views. Tiles, the inspector ("HOC · #26 · Qty 1" for 
 recorded printing), the ownership editor and goal review ("#14 · 1 version") use
 `ui.card_identity`. Goal review version titles read "Include <Finish>", or
 "Include #N · <Finish>" when the version's number differs from the card's.
+A card with one version has one checkbox, for the card; its version is named as
+text and posted as a hidden field.
 Both views use the shared `ui.pagination` (below the binder in Binder view),
 which names its destination ("Previous: page 2") and keeps `view` and `filter`.
 The binder keeps three columns on phones at normal text size. On phones the
