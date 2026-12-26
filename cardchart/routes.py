@@ -42,7 +42,7 @@ from .goal_definitions import (
 from .importer import REQUIRED_HEADERS, import_cards
 from .goal_prices import record_goal_prices, goal_price_drops
 from .models import Card, CollectionGoal, GoalCard, GoalCardPrinting, PriceSnapshot, db
-from .ownership import canonical_inventory_scryfall_id
+from .ownership import canonical_inventory_scryfall_id, inventory_card_for
 from .performance import (
     card_lots,
     card_movement,
@@ -1261,7 +1261,11 @@ def quick_update_goal_card(slug, goal_card_id):
         printing.collector_number = version.collector_number
         printing.finish = version.finish
         printing.language = version.language
-        printing.quantity = max(printing.quantity or 0, 1)
+        if not printing.quantity:
+            # A newly owned version follows its inventory line, so later sales, snapshots and imports
+            # reach the goal. A sold-out line keeps the link with one copy: the owner says it is owned.
+            printing.card = inventory_card_for(version.scryfall_id, version.finish, in_stock_only=False)
+            printing.quantity = printing.card.quantity if printing.card and printing.card.quantity > 0 else 1
         db.session.add(printing)
     else:
         flash("Choose whether the card is owned or missing.", "error")

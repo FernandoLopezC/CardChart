@@ -170,7 +170,9 @@ infer printing matches from names.
 Quick update restricts choices to reviewed versions, zeroes other printing quantities
 when selecting owned, and deletes all ownership links when selecting missing.
 Saving an already selected printing preserves its positive quantity, inventory link,
-notes and acquisition date. New or zero-quantity selections start with one copy.
+notes and acquisition date. New or zero-quantity selections link to the exact inventory line and take its
+quantity; a sold-out line keeps the link with one copy, and with no line they start
+unlinked with one copy.
 The detailed editor uses accepted version choices and a session CSRF token. It
 validates quantity/date and exact linked inventory UUID, finish, set and collector
 number before changing anything. Linked inventory supplies its quantity; inventory

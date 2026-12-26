@@ -109,6 +109,50 @@ class ReconciliationTests(unittest.TestCase):
             self.assertEqual((entry.before_quantity, entry.after_quantity), (5, 3))
             self.assertEqual(db.session.get(ReconciliationBatch, batch).raw_json, "{}")
 
+    def test_goal_card_marked_owned_again_follows_a_later_sale_to_zero(self):
+        # Missing then Owned on the goal page must keep the inventory link, so a sale still reaches the goal.
+        with self.app.app_context():
+            goal_card = GoalCardPrinting.query.filter_by(card_id=self.card_id).one().goal_card
+            path = f"/goals/{goal_card.goal.slug}/cards/{goal_card.id}/quick-update"
+            goal_card_id = goal_card.id
+        version = middle_earth_classic_artists.entries[0].versions[0].key
+        for status in ("missing", "owned"):
+            response = self.client.post(path, data={"csrf_token": self.csrf, "status": status, "version": version})
+            self.assertEqual(response.status_code, 302)
+        with self.app.app_context():
+            printing = GoalCardPrinting.query.filter_by(goal_card_id=goal_card_id).one()
+            self.assertEqual((printing.card_id, printing.quantity), (self.card_id, 5))
+        batch = self.upload([self.sale(amount=5)])
+        self.map(batch)
+        self.apply(batch)
+        self.assertEqual(self.stock(), 0)
+        with self.app.app_context():
+            self.assertFalse(GoalCardPrinting.query.filter_by(goal_card_id=goal_card_id).one().goal_card.is_owned)
+
+    def test_goal_card_marked_owned_on_a_sold_out_line_is_saved_as_owned(self):
+        batch = self.upload([self.sale(amount=5)])
+        self.map(batch)
+        self.apply(batch)
+        with self.app.app_context():
+            printing = GoalCardPrinting.query.filter_by(card_id=self.card_id).one()
+            path, goal_card_id = f"/goals/{printing.goal_card.goal.slug}/cards/{printing.goal_card_id}/quick-update", printing.goal_card_id
+        version = middle_earth_classic_artists.entries[0].versions[0].key
+        self.assertEqual(self.client.post(path, data={"csrf_token": self.csrf, "status": "owned", "version": version}).status_code, 302)
+        with self.app.app_context():
+            printing = GoalCardPrinting.query.filter_by(goal_card_id=goal_card_id).one()
+            self.assertEqual((printing.card_id, printing.quantity), (self.card_id, 1))
+            self.assertTrue(printing.goal_card.is_owned)
+        # The link is kept, so the goal follows the line when it is restocked and sold again.
+        restock = self.upload([self.sale(amount=3)], source="collectr", kind="snapshot")
+        self.map(restock)
+        self.apply(restock)
+        sold = self.upload([self.sale("order-9", 3)])
+        self.map(sold)
+        self.apply(sold)
+        self.assertEqual(self.stock(), 0)
+        with self.app.app_context():
+            self.assertFalse(GoalCardPrinting.query.filter_by(goal_card_id=goal_card_id).one().goal_card.is_owned)
+
     def test_overlapping_repeat_file_skips_recorded_rows_and_applies_only_new_sales(self):
         first = self.upload([self.sale()])
         self.map(first)
