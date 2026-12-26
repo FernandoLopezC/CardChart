@@ -362,8 +362,11 @@ class GoalPriceDropPageTests(unittest.TestCase):
         self.assertTrue(text(tile.select_one("dialog [data-price]")).startswith("\u2248 \u00a320.00"))
         unpriced = cards.select("article.goal-pocket")[1]
         self.assertEqual(text(unpriced.select_one(".card-tile-price")), "No guide price")
-        pocket = page(f"/goals/{HOC}?view=binder").select_one(f"#card-{self.card.id} .pocket-price")
+        binder = page(f"/goals/{HOC}?view=binder")
+        pocket = binder.select_one(f"#card-{self.card.id} .pocket-price")
         self.assertEqual(text(pocket), "from \u2248 \u00a310.00")
+        listed = binder.select_one(f'.binder-missing-list a[href="#card-{self.card.id}"] .binder-missing-price')
+        self.assertEqual(text(listed), "from \u2248 \u00a310.00")
         self.assertEqual(text(page("/goals/one-version").select_one(".card-tile-price")), "\u2248 \u00a320.00")
 
     def test_price_drop_tile_and_inspector_show_amount_and_percent(self):

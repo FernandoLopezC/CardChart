@@ -236,7 +236,9 @@
       <h2 class="binder-missing-title">Missing on this page</h2>
       <ul class="binder-missing-list">
         {%- for item in missing_here %}
-        <li><a href="#card-{{ item.card.id }}" data-open-pocket="inspect-{{ item.card.id }}"><span class="binder-missing-name">{{ ui.keep_hyphens(item.card.name) }}</span><span class="binder-missing-price{% if not item.selected_price.gbp %} is-unavailable{% endif %}">{% if item.selected_price.gbp %}{{ ui.gbp(item.selected_price.gbp) }}{% else %}No guide price{% endif %}</span>{{ ui.icon('chevron-right') }}</a></li>
+        {%- set from_price = item.versions|length > 1 %}
+        {%- set price = item.cheapest_price if from_price else item.selected_price %}
+        <li><a href="#card-{{ item.card.id }}" data-open-pocket="inspect-{{ item.card.id }}"><span class="binder-missing-name">{{ ui.keep_hyphens(item.card.name) }}</span><span class="binder-missing-price{% if not price.gbp %} is-unavailable{% endif %}">{% if price.gbp %}{% if from_price %}from {% endif %}{{ ui.gbp(price.gbp) }}{% else %}No guide price{% endif %}</span>{{ ui.icon('chevron-right') }}</a></li>
         {%- endfor %}
       </ul>
     </div>
