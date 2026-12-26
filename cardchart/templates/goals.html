@@ -11,7 +11,7 @@
   <div class="page-actions"><a class="btn btn-primary" href="{{ url_for('main.new_goal') }}">{{ ui.icon('plus') }}Add goal</a></div>
 </header>
 {%- if goal_views %}
-{%- set goal_card_heading = 2 %}
+<h2 class="visually-hidden">All goals</h2>
 <div class="goal-grid goals-library">
   {%- for goal_view in goal_views %}
   {% include "_goal_card.html" %}

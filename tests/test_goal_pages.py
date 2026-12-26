@@ -78,7 +78,7 @@ class GoalPageTests(unittest.TestCase):
             expected = {goal.name: (goal.slug, goal.owned_count, goal.total_count, goal.percentage) for goal in goals}
         self.assertEqual(len(cards), len(expected))
         for card in cards:
-            title = card.select_one("h2.goal-card-title a")
+            title = card.select_one("h3.goal-card-title a")
             slug, owned, total, percent = expected[title.get_text(strip=True)]
             self.assertEqual(title["href"], f"/goals/{slug}")
             self.assertEqual(card.select_one(".goal-card-meta").get_text(" ", strip=True), f"{owned} of {total} owned {percent}%")
@@ -93,11 +93,13 @@ class GoalPageTests(unittest.TestCase):
 
     def test_home_and_library_render_the_same_goal_card(self):
         home = self.soup("/").select("article.goal-card")
-        library = self.soup("/goals").select("article.goal-card")
+        page = self.soup("/goals")
+        library = page.select("article.goal-card")
+        # The card titles sit one level below a section heading on both pages.
+        self.assertEqual([heading.name for heading in page.select("main :is(h1, h2, h3)")], ["h1", "h2", *["h3"] * len(library)])
         if not home:
             self.skipTest("Home shows no goal cards without inventory")
-        normalise = lambda card: re.sub(r"<(/?)h[23]", r"<\1h", str(card))
-        self.assertEqual([normalise(card) for card in home], [normalise(card) for card in library])
+        self.assertEqual([str(card) for card in home], [str(card) for card in library])
 
     def test_library_without_goals_offers_add_goal(self):
         with self.app.app_context():

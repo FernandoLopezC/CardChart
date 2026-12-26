@@ -1589,7 +1589,7 @@ a.card-row-name:hover { color: var(--accent-strong); text-decoration: underline;
 }
 .goal-card-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--s-2); padding: var(--s-4); }
 .goal-card-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--s-2) var(--s-3); margin-bottom: var(--s-1); }
-.goal-card-title { flex: 1 1 12rem; min-width: 0; font-size: var(--fs-18); line-height: var(--lh-snug); overflow-wrap: anywhere; }
+.goal-card-title { flex: 1 1 12rem; min-width: 0; font-size: var(--fs-18); line-height: var(--lh-snug); letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .goal-card-title a { color: var(--text); text-decoration: none; }
 .goal-card-title a::after { content: ""; position: absolute; inset: 0; }
 .goal-card-body :is(a, button):not(.goal-card-title a) { position: relative; z-index: 1; }
