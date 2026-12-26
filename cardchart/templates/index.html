@@ -84,14 +84,18 @@
   {%- if partial %}{{ ui.badge('Partial estimate', 'warn', 'warning') }}{% endif %}
 </p>
 
-{#- The controls wrapper only arranges the phone layout (search and layout toggle on one row, sort
-    and Filters on the next); wider screens lay the toolbar and filters out as if it were absent. -#}
+{#- The controls wrapper only sizes the phone layout; wider screens lay the toolbar and filters out as
+    if it were absent. Phones with scripts show Filters after search, so its button sits there in the
+    page too (Tab follows the layout); it opens the panel below the form, whose own summary serves
+    pages without scripts and a panel left closed on a wider screen. -#}
+{%- set filters_label %}{{ ui.icon('filter') }}<span>Filters</span>{#- Counts only the filters inside this panel; the search box sits outside it. -#}{% if filter_count %}<span class="filter-count" aria-label="{{ filter_count }} active">{{ filter_count }}</span>{% endif %}{{ ui.icon('chevron-down', cls='filter-toggle-chevron') }}{% endset %}
 <div class="collection-controls">
 <form class="toolbar toolbar-sticky collection-toolbar" id="collection-tools" method="get" action="{{ url_for('main.inventory') }}" role="search" aria-label="Search and sort your collection">
   <label class="field collection-search">
     <span class="visually-hidden">Search your collection by name, set, number or finish</span>
     <span class="search-field">{{ ui.icon('search') }}<input type="search" name="q" value="{{ search_query }}" placeholder="Search cards" enterkeyhint="search"></span>
   </label>
+  <button class="btn btn-secondary filter-toggle" type="button" data-toggle-details aria-controls="collection-filters" aria-expanded="false">{{ filters_label }}</button>
   <label class="field field-compact collection-sort">
     <span class="visually-hidden">Sort</span>
     <select name="sort" data-auto-submit>{% for value, label in sort_options %}<option value="{{ value }}" {{ 'selected' if selected_sort == value }}>{{ label }}</option>{% endfor %}</select>
@@ -109,7 +113,7 @@
 </form>
 
 <details class="filter-panel" id="collection-filters" data-collapse-on-phone open>
-  <summary class="btn btn-secondary filter-toggle">{{ ui.icon('filter') }}<span>Filters</span>{#- Counts only the filters inside this panel; the search box sits outside it. -#}{% if filter_count %}<span class="filter-count" aria-label="{{ filter_count }} active">{{ filter_count }}</span>{% endif %}{{ ui.icon('chevron-down', cls='filter-toggle-chevron') }}</summary>
+  <summary class="btn btn-secondary filter-toggle">{{ filters_label }}</summary>
   <div class="filter-body">
     <div class="filter-group" role="group" aria-labelledby="filter-finish">
       <span class="filter-label" id="filter-finish">Finish</span>

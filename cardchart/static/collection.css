@@ -39,7 +39,9 @@
 .filter-toggle { list-style: none; }
 .filter-toggle::-webkit-details-marker { display: none; }
 .filter-toggle-chevron { transition: transform var(--dur) var(--ease); }
-.filter-panel[open] > .filter-toggle .filter-toggle-chevron { transform: rotate(180deg); }
+:is(.filter-panel[open] > .filter-toggle, .filter-toggle[aria-expanded="true"]) .filter-toggle-chevron { transform: rotate(180deg); }
+/* Phones with scripts use the button in the toolbar; the panel's own summary serves everything else. */
+.collection-toolbar > .filter-toggle { display: none; }
 .filter-count {
   display: inline-grid;
   place-items: center;
@@ -293,7 +295,9 @@
 
   /* collector.js closes the panel on phones; hide its body until then so nothing jumps. */
   .js .filter-panel[data-collapse-on-phone]:not(.is-ready) > .filter-body { display: none; }
-  .js .filter-panel[data-collapse-on-phone]:not(.is-ready) .filter-toggle-chevron { transform: none; }
+  .js .collection-toolbar > .filter-toggle { display: flex; }
+  .js .filter-panel > .filter-toggle { display: none; }
+  .js .filter-panel { margin-top: 0; }
   /* Filters reads as a pair with the sort select: the select's fill, a regular label, content from
      the left and the select's chevron (size and inset). Its icon and count stay. */
   .filter-toggle { width: 100%; justify-content: flex-start; padding: 0 0.75rem 0 var(--s-3); background: var(--surface-1); font-weight: var(--fw-regular); }
@@ -320,40 +324,27 @@
      padding, 1px border). Filters and the layout toggle share one width, so their left edges align: the
      width of the Filters content, wider with the count badge. Below 390px the badge replaces the filter
      icon, so the sort select keeps the width for its longest label.
-     The Filters disclosure follows the form, so it moves up into the first row's free end; its empty
-     box lets taps through to the controls, and its bottom margin keeps the second row clear, so the
-     open filters still use the full width below. Enlarged text keeps one control per row. em is the
+     The open filters use the full width below. Enlarged text keeps one control per row. em is the
      controls' font size. */
-  .collection-controls { --row-h: calc(var(--tap) + 6px); --filters-w: 7.25rem; display: flex; flex-direction: column; container-type: inline-size; }
+  .collection-controls { --row-h: calc(var(--tap) + 6px); --filters-w: 7.25rem; display: block; container-type: inline-size; }
   .collection-controls:has(.filter-count) { --filters-w: 9rem; }
   @container (min-width: 20em) {
     .js .collection-toolbar > .collection-search { flex: 0 0 calc(100% - var(--filters-w) - var(--s-2)); height: var(--row-h); align-content: stretch; }
     .js .collection-search > .search-field { display: grid; }
-    .js .collection-toolbar > .collection-sort { order: 1; flex: 0 0 calc(100% - var(--filters-w) - var(--s-2)); }
-    .js .collection-toolbar > .collection-views { order: 2; flex: 0 0 var(--filters-w); }
+    .js .collection-toolbar > .collection-sort { flex: 0 0 calc(100% - var(--filters-w) - var(--s-2)); }
+    .js .collection-toolbar > .collection-views { flex: 0 0 var(--filters-w); }
     .js .collection-views > .segmented-option { flex: 1 1 0; }
-    .js .collection-controls > .filter-panel { margin-top: calc(-2 * var(--row-h) - var(--s-2)); pointer-events: none; }
-    .js .collection-controls > .filter-panel > :is(.filter-toggle, .filter-body) { pointer-events: auto; }
-    .js .collection-controls > .filter-panel > .filter-toggle {
-      display: flex;
-      gap: 5px;
-      width: var(--filters-w);
-      height: var(--row-h);
-      margin: 0 0 calc(var(--row-h) + var(--s-2)) auto;
-    }
+    .js .collection-toolbar > .filter-toggle { flex: 0 0 var(--filters-w); gap: 5px; min-width: 0; height: var(--row-h); }
   }
   @container (min-width: 20em) and (max-width: 22.25em) {
     .js .collection-controls:has(.filter-count) > * { --filters-w: 7.25rem; }
     .js .filter-toggle:has(.filter-count) > .icon-filter { display: none; }
   }
 
-  /* One control per row (enlarged text): the form's box gives way so the Filters disclosure, which
-     follows the form in the page, keeps its place after search, as in the two-row layout. */
+  /* One control per row (enlarged text), in the same order. */
   @container not (min-width: 20em) {
-    .js .collection-toolbar { display: contents; }
-    .js .collection-toolbar > * { flex: none; margin-top: var(--s-2); }
-    .js .collection-toolbar > .collection-search { order: -1; margin-top: 0; }
-    .js .collection-toolbar > :is(.collection-sort, .collection-views) { order: 1; }
+    .js .collection-toolbar { flex-direction: column; flex-wrap: nowrap; }
+    .js .collection-toolbar > * { flex: none; }
     .js .collection-toolbar > .collection-views { align-self: flex-start; }
   }
 

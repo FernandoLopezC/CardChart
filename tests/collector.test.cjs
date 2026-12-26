@@ -357,6 +357,18 @@ test('a form the browser restored with a change can be saved, and the inspector 
  assert.equal(unchanged.save.disabled, true); assert.equal(unchanged.hint.hidden, false); assert.equal(unchanged.consequence.hidden, true);
 });
 
+test('the phone Filters button opens and closes the panel and reports its state', () => {
+ const button = new Element(), panel = new Element();
+ button.setAttribute('aria-controls', 'collection-filters'); button.getAttribute = name => button.attrs[name];
+ panel.open = true; panel.classList = {add() {}}; panel.dataset.collapseOnPhone = '';
+ runInNewContext(readFileSync('cardchart/static/collector.js','utf8'), {window:{matchMedia:() => ({matches:true})}, document:{getElementById:id => id === 'collection-filters' ? panel : null, querySelectorAll:s => ({'details[data-collapse-on-phone]':[panel], '[data-toggle-details]':[button]})[s] || []}});
+ assert.equal(button.attrs['aria-expanded'], 'false', 'the panel starts closed on phones');
+ button.listeners.click(); panel.listeners.toggle();
+ assert.equal(panel.open, true); assert.equal(button.attrs['aria-expanded'], 'true');
+ button.listeners.click(); panel.listeners.toggle();
+ assert.equal(panel.open, false); assert.equal(button.attrs['aria-expanded'], 'false');
+});
+
 test('after a quick-save the message moves into the page below the saved card', () => {
  const run = (hash, early = '') => {
   const region = new Element(), card = new Element();

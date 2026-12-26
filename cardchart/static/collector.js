@@ -210,6 +210,13 @@
     if (phone && phone.matches) details.open = false;
     details.classList.add('is-ready');
   });
+  document.querySelectorAll('[data-toggle-details]').forEach(button => {
+    const details = document.getElementById(button.getAttribute('aria-controls'));
+    const report = () => button.setAttribute('aria-expanded', String(details.open));
+    button.addEventListener('click', () => { details.open = !details.open; });
+    details.addEventListener('toggle', report);
+    report();
+  });
 
   // Toasts: flash messages stay in the page flow, so they never cover a link or control. They sit at
   // the top of the page; after a quick-save, which lands on #card-<id>, below that card's row. Each
