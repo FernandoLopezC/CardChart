@@ -227,7 +227,7 @@
     <p class="binder-aside-title">Page {{ page }} <span class="text-3">of {{ total_pages }}</span></p>
     <p class="binder-aside-range">Pockets {{ first_pocket }}–{{ last_pocket }} of {{ goal.total_count }}</p>
     <p class="binder-aside-counts"><span>{{ ui.icon('check-circle') }}{{ owned_here }} owned</span><span>{{ ui.icon('circle-dashed') }}{{ card_views|length - owned_here }} missing</span>{% if selected_filter != 'all' %}<span>{{ ui.icon('filter') }}{{ card_views|selectattr('matches_filter')|list|length }} highlighted</span>{% endif %}</p>
-    {#- From 1100px: the missing pockets on this page, each opening the same inspector as its pocket
+    {#- Beside the binder (from 861px): the missing pockets on this page, each opening the same inspector as its pocket
         (the script below clicks the pocket's own button; without scripts the link jumps to the pocket). -#}
     {%- set missing_here = card_views|rejectattr('card.is_owned')|list %}
     {%- if missing_here %}

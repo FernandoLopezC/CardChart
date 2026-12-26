@@ -108,7 +108,7 @@
 }
 
 /* Binder: page frame beside a sticky page summary. From 1100px the page takes more of the row
-   (art about 200px wide at 1440, still 3x3) and the summary lists the missing pockets. */
+   (art about 200px wide at 1440, still 3x3). Beside the page the summary lists the missing pockets. */
 .goal-binder {
   grid-template-columns: minmax(0, 720px) minmax(280px, 1fr);
   align-items: start;
@@ -209,12 +209,12 @@
 
 @media (max-width: 1099px) {
   .goal-binder { grid-template-columns: minmax(0, 1fr) minmax(240px, 280px); gap: var(--s-5); }
-  .binder-missing { display: none; }
 }
 
 @media (max-width: 860px) {
   .goal-binder { grid-template-columns: minmax(0, 1fr); }
   .binder-aside { position: static; }
+  .binder-missing { display: none; }
 }
 
 @media (max-width: 720px) {

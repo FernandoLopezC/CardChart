@@ -162,8 +162,8 @@ Shared rules in the implementation:
   Export's sub-line shortens to "16 missing" ("16 missing for Cardmarket" from
   481px; the accessible name keeps Cardmarket). "Refresh guides" stays on one
   line from 390px and may wrap to two lines only below 390px. At 200% text the
-  buttons stack and need not be equal height. From 1100px the binder uses a 720px
-  column beside a sticky aside that lists "Missing on this page" (linked name
+  buttons stack and need not be equal height. From 861px the binder sits beside a
+  sticky aside (in a 720px column from 1100px) that lists "Missing on this page" (linked name
   with a chevron and guide price or "No guide price"; each link opens the
   pocket's inspector; no totals).
 - Phone stepper labels use `min(var(--fs-13), 3.6vw + 0.25rem)`, so they grow

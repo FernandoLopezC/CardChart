@@ -68,8 +68,8 @@ The binder keeps three columns on phones at normal text size. On phones the
 three stats form one compact block. Below 481px Export and Refresh share one
 row at equal height, and Export's sub-line shortens to "N missing" (the
 accessible name keeps Cardmarket). "Refresh guides" stays on one line from
-390px and wraps to two lines only below 390px; at 200% text the buttons stack. From 1100px the binder sits in a 720px column
-beside a sticky aside; its "Missing on this page" list links each missing
+390px and wraps to two lines only below 390px; at 200% text the buttons stack. From 861px the binder sits beside a sticky
+aside (in a 720px column from 1100px); its "Missing on this page" list links each missing
 pocket's name (with a chevron) and shows its guide price (or "No guide price");
 each link opens that pocket's inspector. The page-info line is hidden when the filter
 has no cards. The goal description is never truncated. The view switch keeps
