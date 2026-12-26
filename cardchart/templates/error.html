@@ -8,9 +8,9 @@
     <h1 class="page-title">{{ title }}</h1>
     <p class="page-subtitle">{{ message }}</p>
   </div>
+  <div class="page-actions">
+    {% if back_url %}<a class="btn btn-primary" href="{{ back_url }}">Go back and try again</a>{% endif %}
+    <a class="btn btn-secondary" href="{{ url_for('main.index') }}">{{ ui.icon('home') }}Home</a>
+  </div>
 </header>
-<div class="form-actions">
-  {% if back_url %}<a class="btn btn-primary" href="{{ back_url }}">Go back and try again</a>{% endif %}
-  <a class="btn btn-secondary" href="{{ url_for('main.index') }}">{{ ui.icon('home') }}Home</a>
-</div>
 {% endblock %}

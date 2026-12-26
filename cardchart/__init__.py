@@ -147,7 +147,7 @@ def create_app(config=None):
         back_url = back.path if expired and back.netloc == request.host and plain else None
         return render_template(
             "error.html", title="This form expired" if expired and "expired" in (error.description or "") else "Request not accepted" if expired else "Page not found",
-            message=error.description if expired else "This address does not match a CardChart page.", back_url=back_url,
+            message=(error.description or "").removeprefix("This form expired. ") if expired else "This address does not match a CardChart page.", back_url=back_url,
         ), error.code
 
     from .goal_cli import register_goal_commands
