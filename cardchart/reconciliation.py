@@ -169,6 +169,27 @@ def event_signature(row, identity):
     return digest([identity, row["quantity"]])
 
 
+def snapshot_refusal(batch, identity):
+    """Why this snapshot file cannot set this printing again, or "" when it can.
+
+    The event key holds the entered date, so the same file under another date needs its own check:
+    applying it again would undo later sales."""
+    if batch.kind != "snapshot":
+        return ""
+    earlier = db.session.query(ReconciliationEntry, ReconciliationBatch).join(
+        ReconciliationBatch, ReconciliationBatch.id == ReconciliationEntry.batch_id,
+    ).filter(
+        ReconciliationEntry.source_scope == source_scope(batch), ReconciliationEntry.kind == "snapshot",
+        ReconciliationEntry.printing_key == digest(identity),
+        ReconciliationBatch.content_hash == batch.content_hash, ReconciliationBatch.id != batch.id,
+    ).order_by(ReconciliationEntry.id.desc()).first()
+    if earlier is None:
+        return ""
+    applied, observed = earlier[0].created_at, earlier[1].observed_on
+    return (f"This snapshot file was already applied to this printing on {applied.day} {applied:%b %Y} "
+            f"(export date {observed.day} {observed:%b %Y}). To correct a count, export a new file from the tracker or use CSV import.")
+
+
 def check_reference_mapping(batch, row, identity):
     if batch.kind != "disposal":
         return
@@ -256,6 +277,9 @@ def prepare_preview(batch):
                 else:
                     row["duplicate"] = True
                     message = "Already recorded; this row will not be applied again."
+            elif refusal := snapshot_refusal(batch, identity):
+                row["duplicate"] = True
+                message = refusal
             if not row["error"] and row["eligible"]:
                 amount = row["quantity"]
                 row["proposed_quantity"] = amount if batch.kind == "snapshot" else row["current_quantity"] - (amount if batch.basis == "unreflected" else 0)
@@ -348,6 +372,8 @@ def apply_review(batch, form):
                 if existing.signature != signature:
                     raise ReconciliationError("A transaction reference has already been used with different contents.")
                 continue
+            if refusal := snapshot_refusal(batch, identity):
+                raise ReconciliationError(f"Row {row['line']}: {refusal}")
             if event_key in seen_events:
                 raise ReconciliationError("Two selected rows share a transaction reference. Map unique line/item references, or select one row.")
             seen_events.add(event_key)

@@ -44,6 +44,6 @@ Preconditions:
 - Each GET of the review page issues a new `preview_token`. Take the token from the same page load you submit (`--tokens-from` does this); an older token gives "This review is out of date".
 - Rows are numbered from 0 in file order: `apply_0`, `quantity_0`, `card_0`.
 - `kind=snapshot` sets the count to the reviewed total; `basis` is required only for `kind=disposal`; `source=buylist` also needs `source_account`.
-- A snapshot repeat is recognised only for the same file content and the same date.
+- A snapshot file that was applied to a printing is refused for that printing, whatever `observed_on` says. Change the file content to set the count again.
 - A row without a Scryfall ID resolves through set code, collector number and language against the seeded guide data only. Names are never matched.
 - The selected-row count and the Apply button gating are script behaviour; see `tests/reconciliation.test.cjs`.

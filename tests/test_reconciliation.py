@@ -69,9 +69,18 @@ class ReconciliationTests(unittest.TestCase):
         form.update(overrides)
         return self.client.post(f"/reconcile/{batch_id}/review", data=form, follow_redirects=True)
 
-    def stock(self):
+    def stock(self, card_id=None):
         with self.app.app_context():
-            return db.session.get(Card, self.card_id).quantity
+            return db.session.get(Card, card_id or self.card_id).quantity
+
+    def other(self, **overrides):
+        """Add a second inventory line, foil with quantity 4 unless overridden."""
+        fields = dict(scryfall_id=OTHER_ID, name="Sol Ring", set_code="hoc", set_name="Test Set", collector_number="14", rarity="rare", finish="foil", finish_display="Foil", quantity=4)
+        with self.app.app_context():
+            card = Card(**{**fields, **overrides})
+            db.session.add(card)
+            db.session.commit()
+            return card.id
 
     def sale(self, order="order-1", amount=2, **overrides):
         row = {"Name": "Test Card", "ID": PRINTING_ID, "Finish": "nonfoil", "Qty": amount, "Order": order, "Line": "item-1", "Status": "Completed", **overrides}
@@ -292,6 +301,55 @@ class ReconciliationTests(unittest.TestCase):
         repeated = self.upload(rows, source="collectr", kind="snapshot")
         self.map(repeated)
         self.apply(repeated)
+        self.assertEqual(self.stock(), 3)
+
+    def test_same_snapshot_file_with_a_later_date_cannot_restore_stock_after_a_sale(self):
+        rows = [self.sale(amount=5)]
+        snapshot = self.upload(rows, source="collectr", kind="snapshot")
+        self.map(snapshot)
+        self.apply(snapshot)
+        sale = self.upload([self.sale()])
+        self.map(sale)
+        self.apply(sale)
+        repeated = self.upload(rows, source="collectr", kind="snapshot", observed_on="2026-01-02")
+        page = self.map(repeated)
+        self.assertIn("Already applied", page.text)
+        self.assertRegex(page.text, r"already applied to this printing on \d+ \w+ \d{4} \(export date 1 Jan 2026\)\. To correct a count, export a new file .* or use CSV import")
+        self.assertRegex(page.text, r'name="apply_0" value="yes" disabled')
+        # A forged tick changes nothing, also with an edited total.
+        for overrides in ({}, {"quantity_0": "9"}):
+            refused = self.apply(repeated, **overrides)
+            self.assertIn("Row 2: This snapshot file was already applied", refused.text)
+            self.assertEqual(self.stock(), 3)
+        with self.app.app_context():
+            self.assertEqual(ReconciliationEntry.query.count(), 2)
+            self.assertEqual(db.session.get(ReconciliationBatch, repeated).state, "review")
+
+    def test_snapshot_row_left_out_the_first_time_can_be_applied_from_the_same_file(self):
+        other_id = self.other()
+        rows = [self.sale(amount=3), self.sale(amount=7, ID=OTHER_ID, Finish="foil")]
+        first = self.upload(rows, source="collectr", kind="snapshot")
+        self.map(first)
+        self.apply(first)
+        again = self.upload(rows, source="collectr", kind="snapshot", observed_on="2026-01-02")
+        page = self.map(again)
+        self.assertRegex(page.text, r'name="apply_0" value="yes" disabled')
+        self.assertNotRegex(page.text, r'name="apply_1" value="yes" disabled')
+        self.apply(again, rows=(1,))
+        self.assertEqual((self.stock(), self.stock(other_id)), (3, 7))
+
+    def test_unmatched_snapshot_row_is_refused_for_a_printing_the_file_already_set(self):
+        rows = [self.sale(ID="", amount=5)]
+        first = self.upload(rows, source="collectr", kind="snapshot")
+        self.map(first)
+        self.apply(first, card_0=str(self.card_id))
+        sale = self.upload([self.sale()])
+        self.map(sale)
+        self.apply(sale)
+        again = self.upload(rows, source="collectr", kind="snapshot", observed_on="2026-01-02")
+        self.map(again)
+        page = self.apply(again, card_0=str(self.card_id))
+        self.assertIn("This snapshot file was already applied", page.text)
         self.assertEqual(self.stock(), 3)
 
     def test_cancelled_rows_and_missing_references_cannot_be_applied(self):

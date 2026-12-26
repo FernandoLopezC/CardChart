@@ -65,10 +65,17 @@ new commit boundary is introduced by the history hook.
 Snapshots set a chosen printing's quantity to the reviewed total. They do not add
 counts from overlapping trackers, delete absent cards, or automatically combine
 duplicate rows for one printing; the operator must select one row and enter a
-combined total. A repeated identical file/date/printing observation is recognized
-from its content hash and skipped, so re-uploading a pre-sale snapshot cannot restore
-stock after a disposal. Different files do not establish snapshot staleness, and
-the app cannot infer whether a snapshot already includes sales.
+combined total. A snapshot file that was already applied to a printing is refused
+for that printing, whatever date is entered (`snapshot_refusal`), so re-uploading a
+pre-sale snapshot cannot restore stock after a disposal. "Same file" means the same
+content hash, source and account. The review disables the row and names the earlier
+application; the server checks again on apply. Rows of the same file that were not
+applied before stay applicable. Limits: there is no "apply again" override, also when
+the first apply used a wrong total or quantity column. A later export that is byte for
+byte equal to an applied one is refused too; correct the count with CSV import.
+The same rows in a changed file, or under another source or account, are a different
+file. Different files do not establish snapshot staleness, and the app cannot infer
+whether a snapshot already includes sales.
 
 Disposals either subtract from current quantity (`unreflected`) or record history
 without changing count (`already_reflected`). The event ledger is scoped by source
