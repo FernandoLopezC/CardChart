@@ -13,7 +13,8 @@ from sqlalchemy.exc import IntegrityError
 from .goal_definitions import GOAL_DEFINITIONS
 from .importer import get_image_url
 from .models import (
-    Card, CollectionGoal, GoalCardPrinting, ReconciliationBatch, ReconciliationEntry, db,
+    Card, CollectionGoal, GoalCardPrinting, ReconciliationBatch, ReconciliationEntry,
+    ReconciliationSourceRow, db,
 )
 from .ownership import canonical_inventory_scryfall_id, reconcile_goal_collection
 from .performance import LotRecordError, record_observation, sync_quantity_lots
@@ -169,6 +170,35 @@ def event_signature(row, identity):
     return digest([identity, row["quantity"]])
 
 
+def source_row_key(batch, raw_row):
+    """Digest of a sale row as uploaded: every cell, mapped or not, and the typed statement reference."""
+    def plain(text):
+        return " ".join(text.split()).casefold()
+    return digest([sorted([plain(header), plain(value)] for header, value in raw_row.items()), plain(batch.reference)])
+
+
+def source_row_sales(batch, rows):
+    """By row index: the recorded sale that the row repeats, or None, and the sales recorded from an equal
+    row under another source or account, as (entry, source, account).
+
+    The n-th equal row of a file repeats the n-th such sale under this source and account. Every row
+    counts, also one that is not selected, so pass all rows in file order."""
+    recorded, found = {}, {}
+    for row in rows:
+        key = row["source_row"]
+        if key not in recorded:
+            sales = db.session.query(ReconciliationEntry, ReconciliationBatch.source, ReconciliationBatch.source_account).join(
+                ReconciliationSourceRow, ReconciliationSourceRow.entry_id == ReconciliationEntry.id,
+            ).join(
+                ReconciliationBatch, ReconciliationBatch.id == ReconciliationEntry.batch_id,
+            ).filter(ReconciliationSourceRow.key == key).order_by(ReconciliationEntry.id).all()
+            here = iter([sale for sale, _, _ in sales if sale.source_scope == source_scope(batch)])
+            recorded[key] = here, [sale for sale in sales if sale[0].source_scope != source_scope(batch)]
+        here, elsewhere = recorded[key]
+        found[row["index"]] = next(here, None), elsewhere
+    return found
+
+
 def snapshot_refusal(batch, identity):
     """Why this snapshot file cannot set this printing again, or "" when it can.
 
@@ -260,8 +290,14 @@ def prepare_preview(batch):
     inventory = [{"id": c.id, "label": f"{c.name} · {c.set_code.upper()} #{c.collector_number} · {c.finish}", "quantity": c.quantity} for c in cards]
     snapshots = {str(c.id): {"quantity": c.quantity, "identity": card_identity(c)} for c in cards}
     cards_by_id = {c.id: c for c in cards}
+    normalized_rows, row_sales = json.loads(batch.rows_json), {}
+    if batch.kind == "disposal":
+        raw_rows = json.loads(batch.raw_json)["rows"]
+        for row in normalized_rows:
+            row["source_row"] = source_row_key(batch, raw_rows[row["index"]])
+        row_sales = source_row_sales(batch, normalized_rows)
     rows = []
-    for normalized in json.loads(batch.rows_json):
+    for normalized in normalized_rows:
         row = dict(normalized)
         row.update(card_id=None, current_quantity=None, proposed_quantity=None, match_label="Choose a printing", duplicate=False, metadata=None)
         printing_id = canonical_inventory_scryfall_id(row["scryfall_id"])
@@ -279,11 +315,17 @@ def prepare_preview(batch):
         else:
             identity = None
         message = row["error"]
-        if not row["eligible"]:
+        repeat, elsewhere = row_sales.get(row["index"], (None, []))
+        if repeat:
+            row["duplicate"] = True
+            recorded = repeat.created_at
+            message = (f"Already recorded on {recorded.day} {recorded:%b %Y} as {cards_by_id[repeat.card_id].name} × {repeat.quantity}. "
+                       "This row of the file was applied before and will not be applied again.")
+        elif not row["eligible"]:
             message = "Excluded sale status. Previously processed refunds/cancellations need a separately reviewed stock correction."
         elif not message and identity is None:
             message = "No unique exact match. Choose an existing printing, or refresh the local Scryfall cache and remap. Names and lot titles are never matched automatically."
-        if identity:
+        if identity and not repeat:
             try:
                 check_reference_mapping(batch, row, identity)
             except ReconciliationError as exc:
@@ -303,7 +345,8 @@ def prepare_preview(batch):
                 amount = row["quantity"]
                 row["proposed_quantity"] = amount if batch.kind == "snapshot" else row["current_quantity"] - (amount if batch.basis == "unreflected" else 0)
         if batch.kind == "disposal" and row["eligible"] and not row["error"] and not row.get("duplicate"):
-            earlier = earlier_reference_sales(batch, row)
+            under_reference = earlier_reference_sales(batch, row)
+            earlier = [sale for sale, _, _ in elsewhere] + under_reference
             # A statement can hold hundreds of sales under one reference; each row shows the first 20.
             row["earlier_sales_total"] = len(earlier)
             row["earlier_sales"] = [
@@ -312,11 +355,18 @@ def prepare_preview(batch):
                 for entry in earlier[:20]
                 for card in [cards_by_id[entry.card_id]]
             ]
+            if elsewhere:
+                _, source, account = elsewhere[0]
+                reason = (f"This row of the file was applied before under another source or account: {SOURCES[source]}{f' ({account})' if account else ''}. "
+                          + (f"Reference {row['reference']} also has recorded sales under this account. " if under_reference else "")
+                          + "If it is the same sale")
+            else:
+                reason = f"Reference {row['reference']} already has recorded sales. If this row is one of them"
             if earlier:
-                message = (f"Reference {row['reference']} already has recorded sales. If this row is one of them, leave Apply unticked. "
+                message = (f"{reason}, leave Apply unticked. "
                            f"If it is a different item, {'tick' if identity else 'choose its printing and tick'} \"This is a different item\".")
         row["message"] = message
-        row["blocked"] = bool(row["error"] or not row["eligible"] or identity is None)
+        row["blocked"] = not repeat and bool(row["error"] or not row["eligible"] or identity is None)
         rows.append(row)
     batch.preview_token = uuid4().hex
     batch.preview_json = json.dumps({"rows": rows, "inventory": snapshots})
@@ -361,10 +411,20 @@ def apply_review(batch, form):
     if any(key.startswith("printing_") and not key.startswith("printing_finish_") and value.strip() for key, value in form.items()):
         raise ReconciliationError("Use Update printing matches before applying newly entered printing IDs.")
     preview = json.loads(batch.preview_json)
+    if batch.kind == "disposal" and any("source_row" not in row for row in preview["rows"]):
+        # A preview stored before source rows were recorded.
+        raise ReconciliationError("This review is out of date or already applied. Reload it before continuing.")
+    row_sales = source_row_sales(batch, preview["rows"]) if batch.kind == "disposal" else {}
     operations, seen_cards, seen_events, running_quantities, reference_modes = [], set(), set(), {}, {}
     try:
         for row in preview["rows"]:
             if form.get(f"apply_{row['index']}") != "yes":
+                continue
+            repeat, elsewhere = row_sales.get(row["index"], (None, []))
+            if repeat:
+                if form.get(f"different_{row['index']}") == "yes":
+                    raise ReconciliationError(f"Row {row['line']}: this row of the file was applied before, so it cannot be recorded as a different item. "
+                                              "Leave Apply unticked. If a second copy was sold, correct the count with CSV import.")
                 continue
             if row["error"] or not row["eligible"]:
                 raise ReconciliationError(f"Row {row['line']}: {row['message']}")
@@ -409,6 +469,9 @@ def apply_review(batch, form):
                 continue
             if refusal := snapshot_refusal(batch, identity):
                 raise ReconciliationError(f"Row {row['line']}: {refusal}")
+            if elsewhere and form.get(f"different_{row['index']}") != "yes":
+                raise ReconciliationError(f"Row {row['line']}: this row of the file was applied before under another source or account, so it may be a repeat. "
+                                          'If it is a different item, tick "This is a different item". Otherwise leave Apply unticked.')
             if batch.kind == "disposal" and form.get(f"different_{row['index']}") != "yes" and earlier_reference_sales(batch, row):
                 raise ReconciliationError(f"Row {row['line']}: reference {row['reference']} already has recorded sales, so this row may be a repeat. "
                                           'If it is a different item, tick "This is a different item". Otherwise leave Apply unticked.')
@@ -451,12 +514,15 @@ def apply_review(batch, form):
             if batch.basis != "already_reflected":
                 # A sale that the count already reflects changes no count, so it changes no goal ownership.
                 GoalCardPrinting.query.filter_by(card_id=card.id).update({"quantity": target}, synchronize_session=False)
-            db.session.add(ReconciliationEntry(
+            entry = ReconciliationEntry(
                 batch_id=batch.id, card_id=card.id, source_scope=source_scope(batch),
                 kind=batch.kind, line_id=row["line_id"], printing_key=digest(identity),
                 event_key=event_key, signature=signature, reference=row["reference"] or batch.observed_on.isoformat(),
                 quantity=row["quantity"], before_quantity=old_quantity, after_quantity=target,
-            ))
+            )
+            db.session.add(entry)
+            if batch.kind == "disposal":
+                db.session.add(ReconciliationSourceRow(entry=entry, key=row["source_row"]))
             results.append({"name": card.name, "before": old_quantity, "after": target, "reference": row["reference"], "action": "Counts already reflected" if batch.basis == "already_reflected" else "Set total" if batch.kind == "snapshot" else "Disposal"})
         db.session.expire_all()
         for definition in GOAL_DEFINITIONS:

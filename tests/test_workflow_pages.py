@@ -18,7 +18,7 @@ from bs4 import BeautifulSoup
 from cardchart import create_app
 from cardchart.goal_authoring import apply_goal_review, load_goal_draft
 from cardchart.goal_definitions import middle_earth_classic_artists, synchronize_goals
-from cardchart.models import Card, CollectionGoal, db
+from cardchart.models import Card, CollectionGoal, ReconciliationSourceRow, db
 from cardchart.reconciliation import FIELDS
 from cardchart.scryfall_bulk import ScryfallBulkLookup
 
@@ -341,6 +341,10 @@ class WorkflowPageTests(unittest.TestCase):
             batch, html, first_names = review()
             fields = {name: re.search(rf'name="{name}" value="([^"]+)"', html).group(1) for name in ("csrf_token", "preview_token")}
             self.client.post(f"/reconcile/{batch}/review", data={**fields, "confirmed": "yes", "apply_0": "yes", "card_0": "1", "action": "apply"})
+            with self.app.app_context():
+                # Stands for a sale recorded before the app stored source rows.
+                ReconciliationSourceRow.query.delete()
+                db.session.commit()
             _, html, names = review()
         self.assertEqual(first_names, {"csrf_token", "preview_token", "confirmed", "action", "apply_0", "card_0", "printing_0", "printing_finish_0"})
         self.assertEqual(names, first_names | {"different_0"})
