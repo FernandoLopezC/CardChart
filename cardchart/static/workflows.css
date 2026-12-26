@@ -147,6 +147,8 @@
   gap: var(--s-4) var(--s-5);
 }
 .reconcile-form:has(#kind-snapshot:checked) .reconcile-basis { display: none; }
+/* The gap before a flag is the no-break space that ends the label text, so a wrapped flag starts at the edge. */
+.mapping-form .field-flag { margin-left: 0; }
 .reconcile-basis > .field { margin-bottom: var(--s-2); }
 .reconcile-filename { max-width: 280px; overflow-wrap: anywhere; }
 .history-summary { display: none; }
