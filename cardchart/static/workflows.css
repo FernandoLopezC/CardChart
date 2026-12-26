@@ -340,6 +340,16 @@
   .stack-table .stack-table-action a { display: inline-flex; align-items: center; min-height: var(--tap); font-weight: var(--fw-semibold); }
   .reconcile-check { justify-content: flex-start; margin: 0; padding-right: var(--s-2); }
   .reconcile-check-text { display: inline; }
+  /* While a printing is chosen, the select and its facts line name it, so the identity line under the
+     title is for screen readers only. A matched name that differs from the file's name stays visible. */
+  .review-table tr:has([data-printing-select] option:not([value=""]):checked) :is(.review-identity:not(.has-match-name), .has-match-name .sep-item + .sep-item) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
   /* History: each upload is a compact summary: file name, then date · source · type, then status and action. */
   .history-table tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s-3); }
   .history-table td { display: block; width: auto; padding: 0; }

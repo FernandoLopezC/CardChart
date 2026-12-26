@@ -68,7 +68,7 @@
               <div class="review-card-text">
                 <strong class="break-anywhere">{{ row.name or 'Unidentified card' }}</strong>
                 {%- set identity = identity_line(row) %}
-                {% if identity %}<small class="review-identity break-anywhere">{{ identity }}</small>{% endif %}
+                {% if identity %}<small class="review-identity{% if row.card_id and row.match_label.split(' · ')[0] != row.name %} has-match-name{% endif %} break-anywhere">{{ identity }}</small>{% endif %}
               </div>
             </div>
           </td>

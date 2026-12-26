@@ -109,6 +109,13 @@ class ReconciliationTests(unittest.TestCase):
         self.assertNotIn("select every row you want to record", snapshot.text)
         self.assertNotIn("line reference", snapshot.text)
 
+    def test_review_marks_a_matched_name_that_differs_from_the_file(self):
+        # Phones hide the set, number and finish beside the select that repeats them, but keep a marked name.
+        page = self.map(self.upload([self.sale(), self.sale(Name="Listing title", Order="order-2")]))
+        facts = '<span class="sep-item">HOC</span><span class="sep-item">#13</span><span class="sep-item">Non-foil</span></span></small>'
+        self.assertIn('<small class="review-identity break-anywhere"><span class="sep-list">' + facts, page.text)
+        self.assertIn('<small class="review-identity has-match-name break-anywhere"><span class="sep-list"><span class="sep-item">Test Card</span>' + facts, page.text)
+
     def test_mapping_page_says_when_a_disposal_needs_line_references(self):
         disposal = self.client.get(f"/reconcile/{self.upload([self.sale()])}/map").text
         self.assertRegex(disposal, r'<select id="map_line_id"[^>]*aria-describedby="map_line_id-hint"')

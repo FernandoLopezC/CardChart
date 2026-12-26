@@ -152,8 +152,10 @@ to one line with the full value in `title`. The default language help reads
 "Scryfall language code. For example: ja (Japanese)"; on phones long text cells keep a
 minimum width (`.sample-text`). The scroll hint shows at any width while the
 table overflows. Review rows identify the matched
-printing as "LTR · #246 · Foil" (`ui.card_identity`), and the apply summary may
-wrap to two lines. From 1200px the upload
+printing as "LTR · #246 · Foil" (`ui.card_identity`); on phones, while a printing is
+chosen, that line is for screen readers only, because the select and its facts line
+name the printing (a matched name that differs from the file's name stays visible).
+The apply summary may wrap to two lines. From 1200px the upload
 page puts the card-data section beside the form, with history below. On phones,
 history rows show date, source and type as one summary line. Messages call
 inventory quantities "CardChart counts".
