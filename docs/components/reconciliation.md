@@ -68,13 +68,12 @@ duplicate rows for one printing; the operator must select one row and enter a
 combined total. A snapshot file that was already applied to a printing is refused
 for that printing, whatever date is entered (`snapshot_refusal`), so re-uploading a
 pre-sale snapshot cannot restore stock after a disposal. "Same file" means the same
-content hash, source and account. The review disables the row and names the earlier
+content hash, under any source or account. The review disables the row and names the earlier
 application; the server checks again on apply. Rows of the same file that were not
 applied before stay applicable. Limits: there is no "apply again" override, also when
 the first apply used a wrong total or quantity column. A later export that is byte for
 byte equal to an applied one is refused too; correct the count with CSV import.
-The same rows in a changed file, or under another source or account, are a different
-file. Different files do not establish snapshot staleness, and the app cannot infer
+The same rows in a changed file are a different file. Different files do not establish snapshot staleness, and the app cannot infer
 whether a snapshot already includes sales.
 
 Disposals either subtract from current quantity (`unreflected`) or record history
@@ -90,20 +89,23 @@ it lands on another printing. The ledger does not record how a sale was matched 
 which source row it came from. So a sale row that is not an exact repeat is held back
 (`earlier_reference_sales`) when the ledger already holds a sale for the same source,
 account and transaction reference, unless both that sale and the row have a line
-reference. The row applies only with **This is a different item**
-(`different_<index>`). This covers a hand-matched row, an automatic match, a printing
-ID typed in the review, and a line-ID mapping that changed between uploads. The
+reference from the same CSV column (the column name stored in each batch's mapping).
+The row applies only with **This is a different item** (`different_<index>`). This
+covers a hand-matched row, an automatic match, a printing ID typed in the review, a
+line-ID mapping that was added or removed, and another line column. The
 review lists the recorded sales. The server reads the ledger again on apply, and one
 refused row stops the whole apply. Already-reflected disposals follow the same rule.
-A file's own rows never hold each other back, and rows with line references under one
-order need no tick. Titles and card names are never compared. Limits:
+A file's own rows never hold each other back, and rows with line references from one
+column under one order need no tick. Titles and card names are never compared. Limits:
 
 - A wrong tick on a real repeat deducts the sale twice. The tick is the user's
   confirmation.
-- A reference written differently (letter case included), or another source or
-  account, is a different transaction.
+- A transaction or line reference written differently (letter case included), or
+  another source or account, is a different transaction.
 - A different item with the same reference and printing as a recorded sale, and no line
-  reference, is skipped as a repeat, also with the tick. Map line references for it.
+  reference, cannot be recorded under that reference. Without the tick it is skipped
+  as a repeat; with the tick the apply stops with a message. Correct the count with
+  CSV import.
 - An order without line references that is applied in parts needs the tick on each
   later row, also when the row matches automatically.
 

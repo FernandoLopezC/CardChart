@@ -303,6 +303,19 @@ class ReconciliationTests(unittest.TestCase):
         self.apply(repeated)
         self.assertEqual(self.stock(), 3)
 
+    def test_same_snapshot_file_under_another_account_cannot_restore_stock_after_a_sale(self):
+        rows = [self.sale(amount=5)]
+        snapshot = self.upload(rows, source="collectr", kind="snapshot")
+        self.map(snapshot)
+        self.apply(snapshot)
+        sale = self.upload([self.sale()])
+        self.map(sale)
+        self.apply(sale)
+        repeated = self.upload(rows, source="collectr", source_account="Main", kind="snapshot")
+        self.assertIn("already applied to this printing", self.map(repeated).text)
+        self.assertIn("Row 2: This snapshot file was already applied", self.apply(repeated).text)
+        self.assertEqual(self.stock(), 3)
+
     def test_same_snapshot_file_with_a_later_date_cannot_restore_stock_after_a_sale(self):
         rows = [self.sale(amount=5)]
         snapshot = self.upload(rows, source="collectr", kind="snapshot")
@@ -444,9 +457,10 @@ class ReconciliationTests(unittest.TestCase):
         for value in ("", "no"):
             self.assert_held_back(self.apply(again, card_0=str(other_id), different_0=value), 2, "tick &#34;This is a different item&#34;")
             self.assertEqual((self.stock(), self.stock(other_id)), (3, 4))
-        # The printing it was recorded for is still skipped as a repeat, with or without the tick.
-        for extra in ({}, {"different_0": "yes"}):
-            self.assertIn("Already recorded rows are skipped", self.apply(again, card_0=str(self.card_id), **extra).text)
+        # The printing it was recorded for is still skipped as a repeat. With the tick the apply says
+        # that the row cannot be recorded, instead of skipping it in silence.
+        self.assertIn("Already recorded rows are skipped", self.apply(again, card_0=str(self.card_id)).text)
+        self.assertIn("Row 2: a sale of this printing is already recorded under reference order-1", self.apply(again, card_0=str(self.card_id), different_0="yes").text)
         self.assertEqual(self.stock(), 3)
         with self.app.app_context():
             self.assertEqual(ReconciliationEntry.query.count(), 1)
@@ -568,6 +582,30 @@ class ReconciliationTests(unittest.TestCase):
         self.assertIn("Recorded sales with this reference (22)", page.text)
         self.assertEqual(page.text.count(">recorded "), 20)
         self.assertIn("<li>and 2 more</li>", page.text)
+
+    def test_another_line_column_is_held_back(self):
+        # The same sale with its line reference read from another column gets another key.
+        rows = [self.sale()]
+        first = self.upload(rows)
+        self.map(first)
+        self.apply(first)
+        again = self.upload(rows)
+        self.assertIn('name="different_0"', self.map(again, line_id="Name").text)
+        self.assert_held_back(self.apply(again), 2)
+        self.assertEqual(self.stock(), 3)
+
+    def test_new_printing_row_under_a_recorded_reference_is_held_back(self):
+        first = self.upload([self.hand_sale()], basis="already_reflected")
+        self.map(first)
+        self.apply(first, card_0=str(self.card_id))
+        cache = Path(self.directory.name) / "scryfall"
+        cache.mkdir(exist_ok=True)
+        (cache / "scryfall-default-cards.json").write_text(json.dumps([{"id": OTHER_ID, "name": "Sol Ring", "set": "hoc", "collector_number": "14", "lang": "en", "finishes": ["foil"], "games": ["paper"]}]), encoding="utf-8")
+        later = self.upload([self.sale(amount=1, ID=OTHER_ID, Line="", Finish="foil")], basis="already_reflected")
+        self.assertIn('name="different_0"', self.map(later).text)
+        self.assert_held_back(self.apply(later), 2)
+        with self.app.app_context():
+            self.assertEqual((Card.query.count(), ReconciliationEntry.query.count()), (1, 1))
 
     def test_rows_with_line_references_under_one_order_need_no_tick(self):
         other_id = self.other()

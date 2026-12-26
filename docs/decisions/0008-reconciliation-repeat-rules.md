@@ -18,10 +18,11 @@ The audit of 2026-12-24 found two ways to get a wrong stock count from a repeat:
 ## Decision
 
 1. A snapshot file that was already applied to a printing is refused for that
-   printing, whatever date is entered. There is no override.
+   printing, whatever date, source or account is entered. There is no override.
 2. A sale row that is not an exact repeat is held back when its transaction reference
    already has recorded sales, unless both the recorded sale and the row have a line
-   reference. It applies only when the user confirms "This is a different item".
+   reference from the same CSV column. It applies only when the user confirms "This is
+   a different item".
    The owner's wording was: "If the reference already has hand-matched sales, the row
    lists them and stays blocked until you tick 'this is a different item'." The ledger
    does not record how a sale was matched, so every recorded sale counts. The rule

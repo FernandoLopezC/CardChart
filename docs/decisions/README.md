@@ -18,7 +18,7 @@ reconciliation implementation choice; its accountable human owner is unassigned.
 | [0006: Inventory line identity in the stored ID](0006-inventory-line-identity.md) | Observed implementation, rationale uncertain; draft retrospective, pending owner validation (recorded 2026-12-24) | Importer, reconciliation, `canonical_inventory_scryfall_id` and goal tests; never compare stored IDs directly |
 | [0007: Local single-user trust boundary](0007-local-single-user-trust-boundary.md) | Observed implementation, rationale uncertain; draft retrospective, pending owner validation (recorded 2026-12-24) | No sign-in, partial form tokens, per-process caches, `wsgi.py`; localhost, one process |
 | [0003: Reviewed source reconciliation](0003-reviewed-reconciliation.md) | Current implementation decision, pending owner review | Reconciliation service/routes/tests; dated snapshots and disposals require exact identity, explicit review and repeat-safe ledger records |
-| [0008: Reconciliation repeat rules](0008-reconciliation-repeat-rules.md) | Owner decision of 2026-12-26 + implemented; extends 0003 | Reconciliation service, review page and tests; an applied snapshot file is refused, a possible hand-matched repeat needs confirmation, no name comparison |
+| [0008: Reconciliation repeat rules](0008-reconciliation-repeat-rules.md) | Owner decision of 2026-12-26 + implemented; extends 0003 | Reconciliation service, review page and tests; an applied snapshot file is refused, a possible repeat of a recorded sale needs confirmation, no name comparison |
 
 No earlier ADRs were found. Existing product documentation establishes intent but
 does not identify approvers, alternatives considered or original decision dates.

@@ -83,7 +83,7 @@
                 whole option; without scripts it shows whenever a printing is chosen. Screen readers already
                 hear the select's value, so the line is hidden from them. -#}
             <p class="printing-facts" data-printing-facts aria-hidden="true"{% if not chosen.label %} hidden{% endif %}>{% if chosen.label %}{{ ui.sep_list(chosen.label.split(' · ')[1:]) }}{% endif %}</p>
-            {#- A hand-matched sale whose reference already has recorded sales: apply_review refuses it without this tick. -#}
+            {#- A sale row whose reference already has recorded sales: apply_review refuses it without this tick. -#}
             {% if row.earlier_sales %}<details class="details details-quiet"{% if row.earlier_sales_total <= 5 %} open{% endif %}>
               <summary>Recorded sales with this reference ({{ row.earlier_sales_total }})</summary>
               <ul class="earlier-sales">{% for sale in row.earlier_sales %}<li>{{ ui.card_identity(sale.set_code, sale.collector_number, [finish_labels.get(sale.finish|lower, sale.finish|title), 'Qty ' ~ sale.quantity, 'recorded ' ~ sale.recorded|shortdate], lead=[sale.name]) }}</li>{% endfor %}{% if row.earlier_sales_total > row.earlier_sales|length %}<li>and {{ row.earlier_sales_total - row.earlier_sales|length }} more</li>{% endif %}</ul>
