@@ -261,8 +261,8 @@
   .review-table :is(th, td).num { text-align: left; }
   .review-table td { vertical-align: middle; }
   /* The apply check box is a block-level flex box, so it centres on the row like the other cells
-     (as an inline box it sat on the cell's first text line). */
-  .review-table td.review-apply > .reconcile-check { display: flex; width: max-content; }
+     (as an inline box it sat on the cell's first text line). Its marker starts under the column header. */
+  .review-table td.review-apply > .reconcile-check { display: flex; justify-content: flex-start; width: max-content; }
   /* No percentage widths here: a 100% cell makes the auto table wider than its wrap. The minimums
      (with the fixed columns) fit the 1099px wrap at 1181px; from about 1280px the printing column reaches
      its preferred width and the select shows the full label. Long card names may wrap to two lines. */
@@ -304,6 +304,9 @@
   margin: calc(-1 * var(--s-3)) 0;
   cursor: pointer;
 }
+/* The 44px hit box grows with enlarged text and its marker does not: the margin keeps the marker, not
+   the hit box, on the text edge at every text size. */
+.reconcile-check > input { margin: calc((20px - var(--tap)) / 2); }
 .reconcile-check-text { display: none; color: var(--text); font-weight: var(--fw-semibold); }
 .review-table .badge { margin-top: var(--s-1); }
 .review-proposed { color: var(--text); font-weight: var(--fw-semibold); white-space: nowrap; }
