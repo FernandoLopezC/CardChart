@@ -403,9 +403,16 @@ def apply_review(batch, form):
         record_observation()
         db.session.commit()
         return results
+    except ReconciliationError:
+        db.session.rollback()
+        raise
     except IntegrityError as exc:
         db.session.rollback()
         raise ReconciliationError("A printing or transaction was recorded during this review. Reload before applying again.") from exc
+    except ValueError as exc:
+        # Raised when a card's lot records disagree with its quantity.
+        db.session.rollback()
+        raise ReconciliationError(f"Nothing was applied. A card's lot records disagree with its quantity: {exc}") from exc
     except Exception:
         db.session.rollback()
         raise

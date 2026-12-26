@@ -214,6 +214,28 @@ class ReconciliationTests(unittest.TestCase):
         with self.app.app_context():
             self.assertFalse(GoalCardPrinting.query.filter_by(goal_card_id=goal_card_id).one().goal_card.is_owned)
 
+    def test_an_ordinary_apply_error_keeps_its_own_message(self):
+        batch = self.upload([self.sale(amount=9)])
+        self.map(batch)
+        page = self.apply(batch)
+        self.assertIn("disposal exceeds owned quantity", page.text)
+        self.assertNotIn("lot records", page.text)
+
+    def test_lot_records_that_disagree_with_the_quantity_stop_the_apply_with_a_message(self):
+        from cardchart.models import QuantityLot
+
+        with self.app.app_context():
+            db.session.add(QuantityLot(card_id=self.card_id, scryfall_id=PRINTING_ID, finish="nonfoil", original_quantity=9, remaining_quantity=9))
+            db.session.commit()
+        batch = self.upload([self.sale()])
+        self.map(batch)
+        page = self.apply(batch)
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("Nothing was applied", page.text)
+        self.assertEqual(self.stock(), 5)
+        with self.app.app_context():
+            self.assertEqual(db.session.get(ReconciliationBatch, batch).state, "review")
+
     def test_overlapping_repeat_file_skips_recorded_rows_and_applies_only_new_sales(self):
         first = self.upload([self.sale()])
         self.map(first)

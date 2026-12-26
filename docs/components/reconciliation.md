@@ -55,7 +55,8 @@ Upload itself does not refresh Scryfall; the page offers an explicit refresh act
 
 The approved [Performance service](performance.md) synchronizes FIFO quantity lots
 and captures valid cached guide evidence inside the existing apply transaction.
-Repeated and already-reflected disposals do not consume lots twice. Snapshot counts
+Repeated and already-reflected disposals do not consume lots twice. Lot records that
+disagree with a card's quantity stop the apply with a message and change nothing. Snapshot counts
 remain absolute; missing cards are not inferred as disposals. No network request or
 new commit boundary is introduced by the history hook.
 
