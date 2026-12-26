@@ -136,11 +136,13 @@ class ReconciliationTests(unittest.TestCase):
             self.assertEqual(db.session.get(ReconciliationBatch, batch).raw_json, "{}")
 
     def test_saved_page_names_the_printing_of_each_result(self):
-        batch = self.upload([self.sale()])
+        self.other()
+        batch = self.upload([self.sale("order-2", 1, ID=OTHER_ID, Finish="foil", Line="item-2"), self.sale()])
         self.map(batch)
-        page = self.apply(batch)
+        page = self.apply(batch, rows=(0, 1))
         self.assertIn("Reconciliation saved", page.text)
-        self.assertRegex(page.text, r'Test Card<small class="review-identity break-anywhere">.*HOC</span><span class="sep-item">#13</span><span class="sep-item">Non-foil</span>')
+        identity = r'<small class="review-identity break-anywhere">.*?HOC</span><span class="sep-item">#%s</span><span class="sep-item">%s</span>'
+        self.assertRegex(page.text, r"(?s)Sol Ring" + identity % (14, "Foil") + ".*Test Card" + identity % (13, "Non-foil"))
 
     def test_goal_card_marked_owned_again_follows_a_later_sale_to_zero(self):
         # Missing then Owned on the goal page must keep the inventory link, so a sale still reaches the goal.

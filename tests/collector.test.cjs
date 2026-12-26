@@ -312,19 +312,30 @@ test('Save ownership waits for a change in its form and says why', () => {
  assert.equal(hint.hidden, true);
 });
 
+test('Save ownership is ready from the start when an unchanged save would change records', () => {
+ const button = new Element(), dialog = new Element(), close = new Element(), save = new Element(), hint = new Element(), status = new Element(), consequence = new Element();
+ consequence.querySelectorAll = () => []; consequence.dataset.consequenceOpen = '';
+ save.form = new Element(); button.dataset.openDialog = 'one'; status.value = 'owned';
+ dialog.querySelector = s => ({'[data-close-dialog]':close,'[data-save-ownership]':save,'[data-save-hint]':hint,'[data-status]':status,'[data-consequence]':consequence})[s];
+ runInNewContext(readFileSync('cardchart/static/collector.js','utf8'), {document:{querySelectorAll:s=>s === "[data-open-dialog]" ? [button] : [],getElementById:()=>dialog}});
+ assert.equal(save.disabled, false, 'saving as Owned would zero another recorded version');
+ assert.equal(hint.hidden, true);
+});
+
 test('after a quick-save the message moves into the page below the saved card', () => {
- const run = hash => {
+ const run = (hash, early = '') => {
   const region = new Element(), card = new Element();
   region.querySelectorAll = () => [];
   region.scrollIntoView = options => { region.scrolled = options; };
   card.matches = s => s === '.goal-pocket';
   card.after = element => { card.next = element; };
-  runInNewContext(readFileSync('cardchart/static/collector.js','utf8'), {location:{hash}, requestAnimationFrame:f => f(), window:{addEventListener:(k, f) => { if (k === 'load') f(); }}, document:{querySelectorAll:s=>s === '[data-toast-region]' ? [region] : [], getElementById:id => id === 'card-14' ? card : null}});
+  runInNewContext(readFileSync('cardchart/static/collector.js','utf8'), {location:{hash}, requestAnimationFrame:f => f(), window:{addEventListener:(k, f) => { if (k === 'load' || k === early) f(); }}, document:{querySelectorAll:s=>s === '[data-toast-region]' ? [region] : [], getElementById:id => id === 'card-14' ? card : null}});
   return {region, card};
  };
  const saved = run('#card-14');
  assert.equal(saved.card.next, saved.region);
  assert.deepEqual({...saved.region.scrolled}, {block:'nearest'});
+ assert.equal(run('#card-14', 'wheel').region.scrolled, undefined, 'a user who already moved the page is not pulled back');
  for (const hash of ['', '#checklist']) assert.equal(run(hash).card.next, undefined, 'elsewhere it stays at the top of the page');
 });
 

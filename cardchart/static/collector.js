@@ -101,7 +101,8 @@
     const saveHint = dialog.querySelector('[data-save-hint]');
     if (save && saveHint) {
       const allowSave = allowed => { save.disabled = !allowed; saveHint.hidden = allowed; };
-      allowSave(false);
+      // An unchanged save that would zero other versions or delete records is a change to save.
+      allowSave(Boolean(consequence && 'consequenceOpen' in consequence.dataset));
       save.form.addEventListener('change', () => allowSave(true));
     }
     // The header finish badge and identity line describe the selected version; recorded
@@ -142,7 +143,7 @@
           }
           identityLine.hidden = !identity;
         }
-          if (consequence && status) explain(select);
+        if (consequence && status) explain(select);
       });
     }
   });
@@ -207,8 +208,11 @@
   document.querySelectorAll('[data-toast-region]').forEach(region => {
     if (landed && landed.matches('.goal-pocket')) {
       landed.after(region);
-      // After the browser's own jump to the card, which runs up to the load event.
-      window.addEventListener('load', () => requestAnimationFrame(() => region.scrollIntoView({block: 'nearest'})));
+      // After the browser's own jump to the card, which runs up to the load event. With slow images
+      // that can be seconds later, so a user who already moved the page is left where they are.
+      let moved = false;
+      ['wheel', 'touchmove', 'keydown'].forEach(type => window.addEventListener(type, () => { moved = true; }, {once: true, passive: true}));
+      window.addEventListener('load', () => requestAnimationFrame(() => { if (!moved) region.scrollIntoView({block: 'nearest'}); }));
     }
     region.querySelectorAll('[data-dismiss-toast]').forEach(button => {
       button.hidden = false;
