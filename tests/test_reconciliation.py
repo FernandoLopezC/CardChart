@@ -129,6 +129,67 @@ class ReconciliationTests(unittest.TestCase):
         with self.app.app_context():
             self.assertFalse(GoalCardPrinting.query.filter_by(goal_card_id=goal_card_id).one().goal_card.is_owned)
 
+    def test_relink_ownership_command_lists_by_default_and_links_only_with_apply(self):
+        with self.app.app_context():
+            printing = GoalCardPrinting.query.filter_by(card_id=self.card_id).one()
+            printing.card_id, printing.quantity, printing_id = None, 1, printing.id
+            db.session.commit()
+        runner = self.app.test_cli_runner()
+        listed = runner.invoke(args=["goals", "relink-ownership"])
+        self.assertIn("1 goal printing(s) would be linked", listed.output)
+        with self.app.app_context():
+            self.assertIsNone(db.session.get(GoalCardPrinting, printing_id).card_id)
+        applied = runner.invoke(args=["goals", "relink-ownership", "--apply"])
+        self.assertIn("1 goal printing(s) linked", applied.output)
+        with self.app.app_context():
+            printing = db.session.get(GoalCardPrinting, printing_id)
+            self.assertEqual((printing.card_id, printing.quantity), (self.card_id, 5))
+
+    def test_relink_ownership_repairs_exactly_the_broken_links_and_only_with_apply(self):
+        """Synthetic database with the broken links that quick update created before the fix."""
+        versions = [entry.versions[0] for entry in middle_earth_classic_artists.entries[:5]]
+        with self.app.app_context():
+            goal_cards = {p.scryfall_id: p.goal_card for p in GoalCardPrinting.query.all()}
+            from cardchart.models import GoalCard
+            goal_cards = [GoalCard.query.filter_by(stable_key=entry.key).first() for entry in middle_earth_classic_artists.entries[:5]]
+            def line(version, quantity):
+                card = Card(scryfall_id=version.scryfall_id, name="Synthetic", set_code="hoc", set_name="Test Set", collector_number=version.collector_number, rarity="rare", finish=version.finish, finish_display="x", quantity=quantity)
+                db.session.add(card)
+                return card
+            def owned(goal_card, version, quantity, card=None):
+                printing = GoalCardPrinting(goal_card=goal_card, card=card, scryfall_id=version.scryfall_id, set_code="hoc", collector_number=version.collector_number, finish=version.finish, language=version.language, quantity=quantity)
+                db.session.add(printing)
+                return printing
+            GoalCardPrinting.query.delete()
+            in_stock, sold_out, linked_line = line(versions[1], 3), line(versions[2], 0), line(versions[4], 2)
+            rows = {
+                "broken, line in stock": owned(goal_cards[1], versions[1], 1),
+                "broken, line sold out": owned(goal_cards[2], versions[2], 1),
+                "owned outside the inventory": owned(goal_cards[3], versions[3], 2),
+                "already linked": owned(goal_cards[4], versions[4], 2, linked_line),
+            }
+            db.session.commit()
+            ids = {name: printing.id for name, printing in rows.items()}
+            expected_links = {"broken, line in stock": (in_stock.id, 3), "broken, line sold out": (sold_out.id, 0), "owned outside the inventory": (None, 2), "already linked": (linked_line.id, 2)}
+
+        def state():
+            with self.app.app_context():
+                return {name: (db.session.get(GoalCardPrinting, key).card_id, db.session.get(GoalCardPrinting, key).quantity) for name, key in ids.items()}, self.stock()
+
+        before = state()
+        runner = self.app.test_cli_runner()
+        dry = runner.invoke(args=["goals", "relink-ownership"])
+        self.assertEqual(dry.exit_code, 0, dry.output)
+        self.assertIn("2 goal printing(s) would be linked", dry.output)
+        self.assertIn("(goal card becomes Missing)", dry.output)
+        self.assertEqual(state(), before, "the dry run changes nothing")
+        applied = runner.invoke(args=["goals", "relink-ownership", "--apply"])
+        self.assertIn("2 goal printing(s) linked", applied.output)
+        self.assertEqual(state(), (expected_links, before[1]))
+        again = runner.invoke(args=["goals", "relink-ownership", "--apply"])
+        self.assertIn("0 goal printing(s) linked", again.output)
+        self.assertEqual(state(), (expected_links, before[1]))
+
     def test_goal_card_marked_owned_on_a_sold_out_line_is_saved_as_owned(self):
         batch = self.upload([self.sale(amount=5)])
         self.map(batch)

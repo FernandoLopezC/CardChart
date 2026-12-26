@@ -172,7 +172,9 @@ when selecting owned, and deletes all ownership links when selecting missing.
 Saving an already selected printing preserves its positive quantity, inventory link,
 notes and acquisition date. New or zero-quantity selections link to the exact inventory line and take its
 quantity; a sold-out line keeps the link with one copy, and with no line they start
-unlinked with one copy.
+unlinked with one copy. Older unlinked
+records are not changed: `flask --app cardchart goals relink-ownership` lists those
+that match an inventory line and links them only with `--apply`.
 The detailed editor uses accepted version choices and a session CSRF token. It
 validates quantity/date and exact linked inventory UUID, finish, set and collector
 number before changing anything. Linked inventory supplies its quantity; inventory
