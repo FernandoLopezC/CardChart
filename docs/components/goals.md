@@ -79,7 +79,9 @@ has no cards. The goal description is never truncated. The view switch keeps
 focuses the title. The **Save ownership** button (the editor uses the same label)
 sits in a fixed footer outside the form and attaches with `form="quick-<id>"`;
 `collector.js` disables it until the version or status changes, with the reason
-above it, and while saving. The price-drop panel lists every version's
+above it, and while saving. When the browser restores a changed form (Back without
+its page cache), the button, badge, note and version details follow the restored
+choices. The price-drop panel lists every version's
 drop with the version's name, whichever version is selected. The consequence note appears after the
 status or version changes, or from the start when saving without a change would
 already change records (`save_changes_records` from `goal_card_view`, marked

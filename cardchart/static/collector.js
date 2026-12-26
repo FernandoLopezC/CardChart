@@ -104,6 +104,16 @@
       // An unchanged save that would zero other versions or delete records is a change to save.
       allowSave(Boolean(consequence && 'consequenceOpen' in consequence.dataset));
       save.form.addEventListener('change', () => allowSave(true));
+      // After Back without its page cache the browser restores the form before pageshow and sends no
+      // change event, so replay it for every control that differs from the page's own value.
+      if (typeof window !== 'undefined' && window.addEventListener) {
+        window.addEventListener('pageshow', () => {
+          Array.from(save.form.elements).filter(control => control.options
+            ? Array.from(control.options).some(option => option.selected !== option.defaultSelected)
+            : 'defaultValue' in control && (control.value !== control.defaultValue || control.checked !== control.defaultChecked)
+          ).forEach(control => control.dispatchEvent(new Event('change', {bubbles: true})));
+        });
+      }
     }
     // The header finish badge and identity line describe the selected version; recorded
     // printings stay listed separately under their own heading.

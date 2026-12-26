@@ -322,6 +322,41 @@ test('Save ownership is ready from the start when an unchanged save would change
  assert.equal(hint.hidden, true);
 });
 
+test('a form the browser restored with a change can be saved, and the inspector describes the restored choice', () => {
+ const control = (options, form, value) => {
+  const select = Object.assign(new Element(), {options, value, dispatchEvent(event) { this.listeners[event.type](); if (event.bubbles) form.listeners[event.type](); }});
+  Object.defineProperty(select, 'selectedOptions', {get: () => options.filter(option => option.selected)});
+  return select;
+ };
+ const restore = (version, status) => {
+  const parts = Object.fromEntries(['close','save','hint','pill','badge','consequence','finish','identity','price','link'].map(name => [name, new Element()]));
+  const versions = [{selected:true, defaultSelected:true, dataset:{gbp:'1.00', finish:'Non-foil', identity:'HOC · #13'}}, {selected:false, defaultSelected:false, dataset:{gbp:'3.20', finish:'Foil', identity:'HOC · #14'}}];
+  const statuses = [{selected:false, defaultSelected:false}, {selected:true, defaultSelected:true}];
+  const form = new Element(), versionSelect = control(versions, form), statusSelect = control(statuses, form, 'owned'); statusSelect.dataset.saved = 'owned';
+  const lines = ['missing','owned'].map(value => ({dataset:{consequenceFor:value}}));
+  parts.consequence.querySelectorAll = () => lines; parts.badge.hidden = true;
+  parts.save.form = Object.assign(form, {elements:[{value:'cards', defaultValue:'cards'}, versionSelect, statusSelect, {value:''}]});
+  const dialog = new Element(), button = new Element(), listeners = {}; button.dataset.openDialog = 'one';
+  dialog.querySelector = s => ({'[data-close-dialog]':parts.close,'[data-save-ownership]':parts.save,'[data-save-hint]':parts.hint,'[data-status-pill]':parts.pill,'[data-unsaved-badge]':parts.badge,'[data-consequence]':parts.consequence,'[data-finish-badge]':parts.finish,'[data-identity]':parts.identity,'[data-price]':parts.price,'[data-market-link]':parts.link,'[data-version]':versionSelect,'[data-status]':statusSelect})[s];
+  runInNewContext(readFileSync('cardchart/static/collector.js','utf8'), {Event: class { constructor(type, options) { Object.assign(this, options, {type}); } }, window:{addEventListener:(k, f) => { (listeners[k] ||= []).push(f); }}, document:{createElement:() => new Element(), querySelectorAll:s=>s === "[data-open-dialog]" ? [button] : [], getElementById:()=>dialog}});
+  versions.forEach((option, index) => { option.selected = index === version; });
+  statuses.forEach((option, index) => { option.selected = index === status; }); statusSelect.value = ['missing','owned'][status];
+  listeners.pageshow.forEach(f => f({persisted:false}));
+  return {...parts, lines};
+ };
+ const both = restore(1, 0);
+ assert.equal(both.save.disabled, false); assert.equal(both.hint.hidden, true);
+ assert.equal(both.pill.hidden, true); assert.equal(both.badge.hidden, false);
+ assert.equal(both.consequence.hidden, false); assert.deepEqual(both.lines.map(line => line.hidden), [false, true]);
+ assert.equal(both.price.textContent, '≈ £3.20'); assert.equal(both.finish.textContent, 'Foil');
+ assert.deepEqual(both.identity.children[0].children.map(item => item.textContent), ['HOC', '#14']);
+ const version = restore(1, 1);
+ assert.equal(version.save.disabled, false); assert.equal(version.badge.hidden, true, 'the status is still the saved one');
+ assert.equal(version.consequence.hidden, false); assert.equal(version.price.textContent, '≈ £3.20');
+ const unchanged = restore(0, 1);
+ assert.equal(unchanged.save.disabled, true); assert.equal(unchanged.hint.hidden, false); assert.equal(unchanged.consequence.hidden, true);
+});
+
 test('after a quick-save the message moves into the page below the saved card', () => {
  const run = (hash, early = '') => {
   const region = new Element(), card = new Element();
