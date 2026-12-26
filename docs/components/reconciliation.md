@@ -176,4 +176,5 @@ No real vendor exports are included, so format coverage beyond generic mapped CS
 is unverified. XLSX/PDF, direct account sync, mixed lots, refund/reversal workflows,
 raw upload retention/deletion policy and draft deletion are not implemented or
 decided. See [remaining tasks](../remaining-tasks.md#validate-export-formats-and-retention).
-Boundary provenance is recorded in [ADR-0003](../decisions/0003-reviewed-reconciliation.md).
+Boundary provenance is recorded in [ADR-0003](../decisions/0003-reviewed-reconciliation.md);
+the repeat rules are the owner's decision in [ADR-0008](../decisions/0008-reconciliation-repeat-rules.md).
