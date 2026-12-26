@@ -474,6 +474,8 @@ class WorkflowPageTests(unittest.TestCase):
                          "include_version_0_0", "version_label_0_0", "wants_default_0"} <= names)
         self.assertTrue(all(re.fullmatch(r"csrf_token|title|description|include_entry_\d+|entry_name_\d+|treatment_\d+|include_version_\d+_\d+|version_label_\d+_\d+|wants_default_\d+", name) for name in names), names)
         self.assertIn("Validate and create goal", html)
+        status = BeautifulSoup(html, "html.parser").select(".action-bar-status .sep-list > .sep-item")
+        self.assertEqual([item.get_text(strip=True) for item in status], ["Step 2 of 3", f"{draft_entries} cards"])
         self.assertIn("Discard draft", html)
         self.assertEqual(self.form_names(page, "/discard"), {"csrf_token"})
         self.assertIn("csrf_token", names)

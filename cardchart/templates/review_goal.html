@@ -127,7 +127,7 @@
   </section>
   {#- Sticky footer, as on the Choose cards step: one status line and the primary action. -#}
   <div class="action-bar goal-action-bar">
-    <p class="action-bar-status">Step 2 of 3 · {{ draft.entries|length }} {{ 'card' if draft.entries|length == 1 else 'cards' }}</p>
+    <p class="action-bar-status">{{ ui.sep_list(['Step 2 of 3', draft.entries|length ~ (' card' if draft.entries|length == 1 else ' cards')]) }}</p>
     <div class="action-bar-actions"><button class="btn btn-primary" type="submit" aria-describedby="activate-text" data-pending-label="Validating…">{{ ui.icon('check') }}<span class="btn-label">Validate and create goal</span></button></div>
   </div>
 </form>
