@@ -281,6 +281,7 @@
 .printing-facts[hidden] { display: none; }
 .review-table input[type="number"] { width: 88px; }
 .review-table .details { margin-top: var(--s-2); }
+.earlier-sales { display: grid; gap: var(--s-1); margin: 0 0 var(--s-3); padding: 0; color: var(--text-2); font-size: var(--fs-14); list-style: none; }
 .review-card-inner { display: flex; align-items: flex-start; gap: var(--s-3); }
 .review-thumb {
   flex: none;

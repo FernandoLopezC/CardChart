@@ -36,13 +36,14 @@ Preconditions:
 - **Apply.** `verify post reconcile/<batch>/review apply_0=yes confirmed=yes --tokens-from reconcile/<batch>/review --follow --grep "Reconciliation saved"`. `--tokens-from` copies both the session token and the review's `preview_token`.
 - **Stored effect.** `verify sql "SELECT name, quantity FROM card WHERE name = 'Verify Sample A'"` prints `1`. `verify sql "SELECT kind, reference, before_quantity, after_quantity FROM reconciliation_entry"` prints `disposal | order-1 | 3 | 1`.
 - **Repeat.** Upload and map the same file again, then `verify get reconcile/<new batch>/review --grep "Already recorded"`. Applying it gives the message `Select at least one new row to apply. Already recorded rows are skipped.` and stock stays 1.
+- **Hand-matched repeat.** With a sale file that has no ID and no line column, apply the first upload with `card_0=<card id>`. Upload and map it again: the review shows `different_0` ("This is a different item") and the recorded sale. Applying with another `card_0` and without `different_0=yes` gives `already has recorded sales` and changes nothing; with it the row applies.
 - **Export.** `verify get reconcile/inventory.csv`. The saved file lists positive-quantity lines in the import column format.
 
 ## Gotchas
 
 - Every POST under `/reconcile` needs the session token. Without it the answer is HTTP 400.
 - Each GET of the review page issues a new `preview_token`. Take the token from the same page load you submit (`--tokens-from` does this); an older token gives "This review is out of date".
-- Rows are numbered from 0 in file order: `apply_0`, `quantity_0`, `card_0`.
+- Rows are numbered from 0 in file order: `apply_0`, `quantity_0`, `card_0`, `different_0`. Messages and labels use the CSV line instead, so row 0 is "CSV row 2".
 - `kind=snapshot` sets the count to the reviewed total; `basis` is required only for `kind=disposal`; `source=buylist` also needs `source_account`.
 - A snapshot file that was applied to a printing is refused for that printing, whatever `observed_on` says. Change the file content to set the count again.
 - A row without a Scryfall ID resolves through set code, collector number and language against the seeded guide data only. Names are never matched.
