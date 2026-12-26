@@ -102,9 +102,19 @@ class ReconciliationTests(unittest.TestCase):
         disposal = self.map(self.upload([self.sale()]))
         self.assertIn("select every row you want to record", disposal.text)
         self.assertNotIn("enter the combined total", disposal.text)
+        self.assertIn("each need their own line reference", disposal.text)
+        self.assertIn("unless that sale and the row both have a line reference", disposal.text)
         snapshot = self.map(self.upload([self.sale()], source="collectr", kind="snapshot"))
         self.assertIn("select one of them and enter the combined total", snapshot.text)
         self.assertNotIn("select every row you want to record", snapshot.text)
+        self.assertNotIn("line reference", snapshot.text)
+
+    def test_mapping_page_says_when_a_disposal_needs_line_references(self):
+        disposal = self.client.get(f"/reconcile/{self.upload([self.sale()])}/map").text
+        self.assertRegex(disposal, r'<select id="map_line_id"[^>]*aria-describedby="map_line_id-hint"')
+        self.assertIn("Each row in the order must then have its own value.", disposal)
+        snapshot = self.client.get(f"/reconcile/{self.upload([self.sale()], source='collectr', kind='snapshot')}/map").text
+        self.assertNotIn("map_line_id-hint", snapshot)
 
     def test_sale_updates_linked_goal_quantities_and_records_history_atomically(self):
         batch = self.upload([self.sale()])

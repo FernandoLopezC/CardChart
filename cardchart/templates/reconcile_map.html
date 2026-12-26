@@ -37,11 +37,12 @@
     {% for key, label in fields %}
     <div class="field">
       <label class="field-label" for="map_{{ key }}">{{ label }} <span class="field-flag">{{ 'Required' if key == 'quantity' else 'Optional' }}</span></label>
-      <select id="map_{{ key }}" name="{{ key }}"{% if key == 'quantity' %} required{% endif %}{{ invalid('map_' ~ key) }}{{ described('map_' ~ key) }}>
+      <select id="map_{{ key }}" name="{{ key }}"{% if key == 'quantity' %} required{% endif %}{{ invalid('map_' ~ key) }}{{ described('map_' ~ key, 'map_line_id-hint' if key == 'line_id' and batch.kind == 'disposal' else '') }}>
         <option value="">Not in this file</option>
         {% for header in headers %}<option value="{{ header }}" {% if values.get(key) == header %}selected{% endif %}>{{ header }}</option>{% endfor %}
       </select>
       {{ field_error('map_' ~ key) }}
+      {%- if key == 'line_id' and batch.kind == 'disposal' %}<p class="field-hint" id="map_line_id-hint">Needed when one order lists the same printing on more than one row. Each row in the order must then have its own value.</p>{% endif %}
     </div>
     {% endfor %}
   </div>

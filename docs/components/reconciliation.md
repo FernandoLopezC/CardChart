@@ -139,7 +139,10 @@ without scripts it shows whenever a printing is chosen. It is `aria-hidden`
 because the select announces its value. The guidance for one card on several
 rows differs by kind: snapshots "select one of them and enter the combined
 total"; disposals "select every row you want to record. Each row is recorded
-separately." The mapping page's empty "Default finish" option reads "No
+separately", that rows sharing an order reference and a printing each need their own
+line reference (with a link to the mapping page), and when "This is a different item"
+is needed. On the mapping page a disposal's **Line / item reference** field says the
+same. The mapping page's empty "Default finish" option reads "No
 default". From 1181px the table fits its wrap:
 the printing column is 29rem, the quantity input 80px, and each row keeps one
 vertical alignment. The mapping sample has one lede, "The first rows of
