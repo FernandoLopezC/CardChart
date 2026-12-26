@@ -203,7 +203,9 @@ def earlier_reference_sales(batch, row):
         return sales
     def line_column(batch_id):
         return json.loads(db.session.get(ReconciliationBatch, batch_id).mapping_json).get("line_id", "")
-    return [sale for sale in sales if not sale.line_id or line_column(sale.batch_id) != line_column(batch.id)]
+    # One read per batch: a long statement has many sales, and a batch row holds its whole stored CSV.
+    columns = {batch_id: line_column(batch_id) for batch_id in {batch.id, *(sale.batch_id for sale in sales)}}
+    return [sale for sale in sales if not sale.line_id or columns[sale.batch_id] != columns[batch.id]]
 
 
 def check_reference_mapping(batch, row, identity):
