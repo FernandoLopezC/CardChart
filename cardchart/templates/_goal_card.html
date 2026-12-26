@@ -1,9 +1,8 @@
-{#- One goal card. Needs goal_view (from routes.goal_views). Optional goal_card_heading (default 3).
+{#- One goal card. Needs goal_view (from routes.goal_views). The title is an h3, so the list needs an h2 above it.
     The whole card is one link (the title link is stretched over the card).
     Usage: {% for goal_view in goal_views %}{% include "_goal_card.html" %}{% endfor %} -#}
 {% import "_ui.html" as ui with context %}
 {%- set goal = goal_view.goal %}
-{%- set level = goal_card_heading|default(3) %}
 {%- set missing = goal_view.missing %}
 {%- set owned = goal_view.owned %}
 {%- set complete = goal_view.total_count and goal_view.remaining == 0 %}
@@ -12,7 +11,7 @@
 <div class="goal-card-cover">{% if goal.image_url %}<img src="{{ goal.image_url }}" alt="" loading="lazy" data-goal-cover><span class="goal-card-placeholder" hidden>Cover unavailable</span>{% else %}<span class="goal-card-placeholder">{{ goal.name }}</span>{% endif %}</div>
 <div class="goal-card-body">
 <div class="goal-card-head">
-<h{{ level }} class="goal-card-title"><a href="{{ url_for('main.goal_detail', slug=goal.slug) }}">{{ goal.name }}</a></h{{ level }}>
+<h3 class="goal-card-title"><a href="{{ url_for('main.goal_detail', slug=goal.slug) }}">{{ goal.name }}</a></h3>
 {{ ui.badge(goal_view.state, 'accent' if goal_view.state == 'Complete' else 'neutral', 'check-circle' if goal_view.state == 'Complete' else 'circle-dashed' if goal_view.state == 'Not started' else 'goals') }}
 </div>
 {{ ui.progress(goal_view.percentage, goal.name ~ ' progress', text=goal_view.owned_count ~ ' of ' ~ goal_view.total_count ~ ' owned') }}

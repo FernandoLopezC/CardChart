@@ -102,9 +102,26 @@ class ReconciliationTests(unittest.TestCase):
         disposal = self.map(self.upload([self.sale()]))
         self.assertIn("select every row you want to record", disposal.text)
         self.assertNotIn("enter the combined total", disposal.text)
+        self.assertIn("each need their own line reference", disposal.text)
+        self.assertIn("unless that sale and the row both have a line reference from the same column", disposal.text)
         snapshot = self.map(self.upload([self.sale()], source="collectr", kind="snapshot"))
         self.assertIn("select one of them and enter the combined total", snapshot.text)
         self.assertNotIn("select every row you want to record", snapshot.text)
+        self.assertNotIn("line reference", snapshot.text)
+
+    def test_review_marks_a_matched_name_that_differs_from_the_file(self):
+        # Phones hide the set, number and finish beside the select that repeats them, but keep a marked name.
+        page = self.map(self.upload([self.sale(), self.sale(Name="Listing title", Order="order-2")]))
+        facts = '<span class="sep-item">HOC</span><span class="sep-item">#13</span><span class="sep-item">Non-foil</span></span></small>'
+        self.assertIn('<small class="review-identity break-anywhere"><span class="sep-list">' + facts, page.text)
+        self.assertIn('<small class="review-identity has-match-name break-anywhere"><span class="sep-list"><span class="sep-item">Test Card</span>' + facts, page.text)
+
+    def test_mapping_page_says_when_a_disposal_needs_line_references(self):
+        disposal = self.client.get(f"/reconcile/{self.upload([self.sale()])}/map").text
+        self.assertRegex(disposal, r'<select id="map_line_id"[^>]*aria-describedby="map_line_id-hint"')
+        self.assertIn("Each row in the order must then have its own value.", disposal)
+        snapshot = self.client.get(f"/reconcile/{self.upload([self.sale()], source='collectr', kind='snapshot')}/map").text
+        self.assertNotIn("map_line_id-hint", snapshot)
 
     def test_sale_updates_linked_goal_quantities_and_records_history_atomically(self):
         batch = self.upload([self.sale()])
@@ -117,6 +134,15 @@ class ReconciliationTests(unittest.TestCase):
             entry = ReconciliationEntry.query.one()
             self.assertEqual((entry.before_quantity, entry.after_quantity), (5, 3))
             self.assertEqual(db.session.get(ReconciliationBatch, batch).raw_json, "{}")
+
+    def test_saved_page_names_the_printing_of_each_result(self):
+        self.other()
+        batch = self.upload([self.sale("order-2", 1, ID=OTHER_ID, Finish="foil", Line="item-2"), self.sale()])
+        self.map(batch)
+        page = self.apply(batch, rows=(0, 1))
+        self.assertIn("Reconciliation saved", page.text)
+        identity = r'<small class="review-identity break-anywhere">.*?HOC</span><span class="sep-item">#%s</span><span class="sep-item">%s</span>'
+        self.assertRegex(page.text, r"(?s)Sol Ring" + identity % (14, "Foil") + ".*Test Card" + identity % (13, "Non-foil"))
 
     def test_goal_card_marked_owned_again_follows_a_later_sale_to_zero(self):
         # Missing then Owned on the goal page must keep the inventory link, so a sale still reaches the goal.

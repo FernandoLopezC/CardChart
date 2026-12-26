@@ -16,6 +16,7 @@ from unittest.mock import patch
 from bs4 import BeautifulSoup
 
 from cardchart import create_app
+from cardchart.goal_authoring import apply_goal_review, load_goal_draft
 from cardchart.goal_definitions import middle_earth_classic_artists, synchronize_goals
 from cardchart.models import Card, CollectionGoal, db
 from cardchart.reconciliation import FIELDS
@@ -367,6 +368,7 @@ class WorkflowPageTests(unittest.TestCase):
         self.assertNotIn("This reconciliation has been applied", applied.text)
         self.assertNotIn('data-toast-region', applied.text)
         self.assertIn("data-reconcile-applied", applied.text)
+        self.assertRegex(applied.text, r'<svg class="icon icon-plus"[^>]*>(?:(?!</svg>).)*</svg>Upload another file')
 
     # Add goal ------------------------------------------------------------------------
     def goal_patches(self):
@@ -439,6 +441,21 @@ class WorkflowPageTests(unittest.TestCase):
         self.assertEqual(preview.status_code, 400)
         self.assertEqual(preview.get_json()["fields"], ["collector_from", "collector_to"])
 
+    def test_new_goal_cardmarket_error_names_its_own_fields(self):
+        data = {"csrf_token": self.csrf, "slug": "market-goal", "title": "Market", "description": "A goal.", "set_code": "tst", "language": "en"}
+        for extra, invalid, link in (
+            ({"cardmarket_expansion": "Marvel Universe"}, ["cardmarket_expansion", "cardmarket_version"], "#cardmarket-expansion"),
+            # The word in another field's message does not mark the Cardmarket fields.
+            ({"metadata_filters": "Cardmarket"}, ["metadata_filters"], "#metadata-filters"),
+        ):
+            with self.subTest(extra=extra):
+                first, second, third = self.goal_patches()
+                with first, second, third:
+                    response = self.client.post("/goals/new", data={**data, **extra})
+                page = parse(response.text)
+                self.assertEqual([control["name"] for control in page.controls if control.get("aria-invalid") == "true"], invalid)
+                self.assertIn(f'1 problem. <a href="{link}">Go to the field</a>.', response.text)
+
     def test_goal_review_and_ownership_editor_keep_their_fields(self):
         first, second, third = self.goal_patches()
         with first, second, third:
@@ -458,6 +475,8 @@ class WorkflowPageTests(unittest.TestCase):
                          "include_version_0_0", "version_label_0_0", "wants_default_0"} <= names)
         self.assertTrue(all(re.fullmatch(r"csrf_token|title|description|include_entry_\d+|entry_name_\d+|treatment_\d+|include_version_\d+_\d+|version_label_\d+_\d+|wants_default_\d+", name) for name in names), names)
         self.assertIn("Validate and create goal", html)
+        status = BeautifulSoup(html, "html.parser").select(".action-bar-status .sep-list > .sep-item")
+        self.assertEqual([item.get_text(strip=True) for item in status], ["Step 2 of 3", f"{draft_entries} cards"])
         self.assertIn("Discard draft", html)
         self.assertEqual(self.form_names(page, "/discard"), {"csrf_token"})
         self.assertIn("csrf_token", names)
@@ -466,7 +485,6 @@ class WorkflowPageTests(unittest.TestCase):
         for card in soup.select(".candidate-card"):
             number = card.select_one(".candidate-metadata .sep-item").get_text(strip=True)
             titles = card.select('label:has(> input[name^="include_version_"]) .choice-title')
-            self.assertTrue(titles)
             for title in titles:
                 items = [item.get_text(strip=True) for item in title.select(".sep-item")]
                 if items:
@@ -476,6 +494,30 @@ class WorkflowPageTests(unittest.TestCase):
                     self.assertRegex(title.get_text(strip=True), r"^Include [A-Z][\w -]+$")
                     self.assertNotIn("#", title.get_text())
         self.assertNotIn(">nonfoil<", html)
+
+    def test_goal_review_shows_one_checkbox_for_a_card_with_one_version(self):
+        cards = [{
+            "id": f"{number}1111111-1111-4111-8111-111111111111", "oracle_id": f"{number}aaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "name": f"Card {number}", "set": "tst", "set_name": "Test Set", "collector_number": str(number), "lang": "en",
+            "finishes": finishes, "games": ["paper"],
+        } for number, finishes in ((1, ["nonfoil"]), (2, ["nonfoil", "foil"]))]
+        lookup = ScryfallBulkLookup(cards)
+        with patch("cardchart.routes.load_bulk_lookup", return_value=lookup), patch("cardchart.routes.bulk_cache_available", return_value=True), patch("cardchart.routes.load_bulk_metadata", return_value=None):
+            response = self.client.post("/goals/new", data={"csrf_token": self.csrf, "slug": "one-version", "title": "One", "description": "One.", "set_code": "tst", "language": "en"})
+        html, page = self.page(response.location)
+        single, double = BeautifulSoup(html, "html.parser").select(".candidate-card")
+        self.assertEqual([box["name"] for box in single.select("input[type=checkbox]")], ["include_entry_0"])
+        self.assertEqual([box["name"] for box in double.select("input[type=checkbox]")], ["include_entry_1", "include_version_1_0", "include_version_1_1"])
+        # The page still names the version and posts its field without a script.
+        self.assertIn("Non-foil", single.select_one(".candidate-version").get_text())
+        self.assertEqual(single.select_one('input[type=hidden][name="include_version_0_0"]')["value"], "yes")
+        with self.app.app_context():
+            draft = load_goal_draft(response.location.split("/")[-2])
+        form = {"title": "One", "description": "One.", "include_version_0_0": "yes", "include_version_1_1": "yes", "include_entry_1": "yes",
+                "entry_name_0": "Card 1", "entry_name_1": "Card 2", "version_label_0_0": "Non-foil", "version_label_1_1": "Foil"}
+        self.assertEqual([entry["name"] for entry in apply_goal_review(draft, form)["entries"]], ["Card 2"], "an unticked card is left out")
+        both = apply_goal_review(draft, {**form, "include_entry_0": "yes"})["entries"]
+        self.assertEqual([[version["finish"] for version in entry["versions"]] for entry in both], [["nonfoil"], ["foil"]])
 
     def test_ownership_editor_posts_the_fields_the_route_reads(self):
         with self.app.app_context():

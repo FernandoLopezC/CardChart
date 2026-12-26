@@ -147,6 +147,8 @@
   gap: var(--s-4) var(--s-5);
 }
 .reconcile-form:has(#kind-snapshot:checked) .reconcile-basis { display: none; }
+/* The gap before a flag is the no-break space that ends the label text, so a wrapped flag starts at the edge. */
+.mapping-form .field-flag { margin-left: 0; }
 .reconcile-basis > .field { margin-bottom: var(--s-2); }
 .reconcile-filename { max-width: 280px; overflow-wrap: anywhere; }
 .history-summary { display: none; }
@@ -261,8 +263,8 @@
   .review-table :is(th, td).num { text-align: left; }
   .review-table td { vertical-align: middle; }
   /* The apply check box is a block-level flex box, so it centres on the row like the other cells
-     (as an inline box it sat on the cell's first text line). */
-  .review-table td.review-apply > .reconcile-check { display: flex; width: max-content; }
+     (as an inline box it sat on the cell's first text line). Its marker starts under the column header. */
+  .review-table td.review-apply > .reconcile-check { display: flex; justify-content: flex-start; width: max-content; }
   /* No percentage widths here: a 100% cell makes the auto table wider than its wrap. The minimums
      (with the fixed columns) fit the 1099px wrap at 1181px; from about 1280px the printing column reaches
      its preferred width and the select shows the full label. Long card names may wrap to two lines. */
@@ -276,6 +278,7 @@
   html:not(.js) .review-table select { width: auto; max-width: none; }
 }
 .review-identity { color: var(--text-2); }
+.stack-table-title .review-identity { display: block; font-weight: 400; }
 /* The chosen inventory printing in full under its select (see reconcile_review.html). */
 .printing-facts { margin: var(--s-1) 0 0; color: var(--text-2); font-size: var(--fs-14); }
 .printing-facts[hidden] { display: none; }
@@ -304,6 +307,9 @@
   margin: calc(-1 * var(--s-3)) 0;
   cursor: pointer;
 }
+/* The 44px hit box grows with enlarged text and its marker does not: the margin keeps the marker, not
+   the hit box, on the text edge at every text size. */
+.reconcile-check > input { margin: calc((20px - var(--tap)) / 2); }
 .reconcile-check-text { display: none; color: var(--text); font-weight: var(--fw-semibold); }
 .review-table .badge { margin-top: var(--s-1); }
 .review-proposed { color: var(--text); font-weight: var(--fw-semibold); white-space: nowrap; }
@@ -340,6 +346,16 @@
   .stack-table .stack-table-action a { display: inline-flex; align-items: center; min-height: var(--tap); font-weight: var(--fw-semibold); }
   .reconcile-check { justify-content: flex-start; margin: 0; padding-right: var(--s-2); }
   .reconcile-check-text { display: inline; }
+  /* While a printing is chosen, the select and its facts line name it, so the identity line under the
+     title is for screen readers only. A matched name that differs from the file's name stays visible. */
+  .review-table tr:has([data-printing-select] option:not([value=""]):checked) :is(.review-identity:not(.has-match-name), .has-match-name .sep-item + .sep-item) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
   /* History: each upload is a compact summary: file name, then date · source · type, then status and action. */
   .history-table tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s-3); }
   .history-table td { display: block; width: auto; padding: 0; }

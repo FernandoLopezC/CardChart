@@ -641,6 +641,9 @@ class CollectionPageTests(RouteContextCase):
         self.assertIsNone(soup.select_one("[onchange]"))
         self.assertEqual({select["name"] for select in soup.select("select[data-auto-submit]")}, {"sort", "set"})
         self.assertIsNotNone(soup.select_one("#collection-filters[data-collapse-on-phone]"))
+        # Phones show Filters after search, so its button comes there in the page; the panel it opens follows the form.
+        controls = soup.select('#collection-tools :is(input[type="search"], button[aria-controls], select, .collection-views a)')
+        self.assertEqual([control.get("name") or control.get("aria-controls") or control.get_text() for control in controls], ["q", "collection-filters", "sort", "Grid", "List"])
         self.assertIn('type="submit"', str(soup.select_one("form#collection-tools noscript")), "Apply stays available without scripts")
 
     def test_new_sorts_and_unpriced_lines_last(self):

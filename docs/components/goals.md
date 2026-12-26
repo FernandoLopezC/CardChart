@@ -60,14 +60,16 @@ chips are dimmed in both views. Tiles, the inspector ("HOC · #26 · Qty 1" for 
 recorded printing), the ownership editor and goal review ("#14 · 1 version") use
 `ui.card_identity`. Goal review version titles read "Include <Finish>", or
 "Include #N · <Finish>" when the version's number differs from the card's.
+A card with one version has one checkbox, for the card; its version is named as
+text and posted as a hidden field.
 Both views use the shared `ui.pagination` (below the binder in Binder view),
 which names its destination ("Previous: page 2") and keeps `view` and `filter`.
 The binder keeps three columns on phones at normal text size. On phones the
 three stats form one compact block. Below 481px Export and Refresh share one
 row at equal height, and Export's sub-line shortens to "N missing" (the
 accessible name keeps Cardmarket). "Refresh guides" stays on one line from
-390px and wraps to two lines only below 390px; at 200% text the buttons stack. From 1100px the binder sits in a 720px column
-beside a sticky aside; its "Missing on this page" list links each missing
+390px and wraps to two lines only below 390px; at 200% text the buttons stack. From 861px the binder sits beside a sticky
+aside (in a 720px column from 1100px); its "Missing on this page" list links each missing
 pocket's name (with a chevron) and shows its guide price (or "No guide price");
 each link opens that pocket's inspector. The page-info line is hidden when the filter
 has no cards. The goal description is never truncated. The view switch keeps
@@ -76,8 +78,11 @@ has no cards. The goal description is never truncated. The view switch keeps
 **Inspector.** Each tile and pocket opens one shared `<dialog>`. Opening it
 focuses the title. The **Save ownership** button (the editor uses the same label)
 sits in a fixed footer outside the form and attaches with `form="quick-<id>"`;
-`collector.js` disables it while saving. With scripts, the price-drop panel shows
-only the selected version's drop. The consequence note appears after the
+`collector.js` disables it until the version or status changes, with the reason
+above it, and while saving. When the browser restores a changed form (Back without
+its page cache), the button, badge, note and version details follow the restored
+choices. The price-drop panel lists every version's
+drop with the version's name, whichever version is selected. The consequence note appears after the
 status or version changes, or from the start when saving without a change would
 already change records (`save_changes_records` from `goal_card_view`, marked
 `data-consequence-open`): Owned would zero another recorded version, or Missing
@@ -89,7 +94,8 @@ status pill. The finish badge (`data-finish-badge`) and the identity line
 `collector.js` rebuilds the same `span.sep-list` from the option's plain-text
 `data-identity`, and the badge from `data-finish`. Without scripts all drops and the
 consequence notes stay visible, and the pill shows the saved status. Quick-save
-redirects to the same `view`, `filter` and `page` with the `#card-<id>` anchor.
+redirects to the same `view`, `filter` and `page` with the `#card-<id>` anchor;
+`collector.js` moves the confirmation below that card's row.
 For a missing card, tiles, pockets and the inspector show the first listed
 version's price; see [remaining tasks](../remaining-tasks.md).
 

@@ -50,18 +50,6 @@
       window.scrollTo(scrollX, scrollY);
       button.focus({preventScroll: true});
     });
-    // The price-drop panel lists drops per version; only the selected version's drop is shown,
-    // and the panel hides when that version has none. Without scripts every drop stays listed.
-    const dropPanel = dialog.querySelector('[data-drop-panel]');
-    const showDrops = version => {
-      if (!dropPanel) return;
-      let shown = 0;
-      dropPanel.querySelectorAll('[data-drop-version]').forEach(item => {
-        item.hidden = item.dataset.dropVersion !== version;
-        if (!item.hidden) shown += 1;
-      });
-      dropPanel.hidden = shown === 0;
-    };
     // The consequence note appears once the status or version changes (or from the start when an
     // unchanged save would already change records), and says what saving
     // the chosen status does. Without scripts it is always shown, with both statuses explained.
@@ -107,13 +95,32 @@
         explain(status);
       });
     }
+    // Saving waits for a change in the form, with the reason beside the button. Without scripts the
+    // button stays enabled and the reason hidden.
+    const save = dialog.querySelector('[data-save-ownership]');
+    const saveHint = dialog.querySelector('[data-save-hint]');
+    if (save && saveHint) {
+      const allowSave = allowed => { save.disabled = !allowed; saveHint.hidden = allowed; };
+      // An unchanged save that would zero other versions or delete records is a change to save.
+      allowSave(Boolean(consequence && 'consequenceOpen' in consequence.dataset));
+      save.form.addEventListener('change', () => allowSave(true));
+      // After Back without its page cache the browser restores the form before pageshow and sends no
+      // change event, so replay it for every control that differs from the page's own value.
+      if (typeof window !== 'undefined' && window.addEventListener) {
+        window.addEventListener('pageshow', () => {
+          Array.from(save.form.elements).filter(control => control.options
+            ? Array.from(control.options).some(option => option.selected !== option.defaultSelected)
+            : 'defaultValue' in control && (control.value !== control.defaultValue || control.checked !== control.defaultChecked)
+          ).forEach(control => control.dispatchEvent(new Event('change', {bubbles: true})));
+        });
+      }
+    }
     // The header finish badge and identity line describe the selected version; recorded
     // printings stay listed separately under their own heading.
     const finishBadge = dialog.querySelector('[data-finish-badge]');
     const identityLine = dialog.querySelector('[data-identity]');
     const select = dialog.querySelector('[data-version]');
     if (select) {
-      showDrops(select.value);
       select.addEventListener('change', () => {
         const option = select.selectedOptions[0];
         const {gbp, eur, cardmarketUrl, finish, special, identity} = option.dataset;
@@ -146,7 +153,6 @@
           }
           identityLine.hidden = !identity;
         }
-        showDrops(select.value);
         if (consequence && status) explain(select);
       });
     }
@@ -191,6 +197,11 @@
       const details = target && target.closest ? target.closest('details:not([open])') : null;
       if (details) details.open = true;
     }, true);
+    // Keyboard focus on tile art rings the whole tile, so bring the whole tile into view: the browser
+    // scrolls only to the art, and the bottom navigation can cover the ring's lower edge.
+    document.addEventListener('focusin', event => {
+      if (event.target.matches('.card-tile > button.card-art:focus-visible')) event.target.parentElement.scrollIntoView({block: 'nearest'});
+    });
   }
 
   // Disclosures marked data-collapse-on-phone start closed on phone widths and open elsewhere.
@@ -199,10 +210,27 @@
     if (phone && phone.matches) details.open = false;
     details.classList.add('is-ready');
   });
+  document.querySelectorAll('[data-toggle-details]').forEach(button => {
+    const details = document.getElementById(button.getAttribute('aria-controls'));
+    const report = () => button.setAttribute('aria-expanded', String(details.open));
+    button.addEventListener('click', () => { details.open = !details.open; });
+    details.addEventListener('toggle', report);
+    report();
+  });
 
-  // Toasts: flash messages float above the bottom navigation and can be dismissed. Without
-  // scripts they stay in the page flow and the dismiss button stays hidden.
+  // Toasts: flash messages stay in the page flow, so they never cover a link or control. They sit at
+  // the top of the page; after a quick-save, which lands on #card-<id>, below that card's row. Each
+  // can be dismissed; without scripts the dismiss button stays hidden.
+  const landed = typeof location !== 'undefined' && location.hash ? document.getElementById(location.hash.slice(1)) : null;
   document.querySelectorAll('[data-toast-region]').forEach(region => {
+    if (landed && landed.matches('.goal-pocket')) {
+      landed.after(region);
+      // After the browser's own jump to the card, which runs up to the load event. With slow images
+      // that can be seconds later, so a user who already moved the page is left where they are.
+      let moved = false;
+      ['wheel', 'touchmove', 'keydown'].forEach(type => window.addEventListener(type, () => { moved = true; }, {once: true, passive: true}));
+      window.addEventListener('load', () => requestAnimationFrame(() => { if (!moved) region.scrollIntoView({block: 'nearest'}); }));
+    }
     region.querySelectorAll('[data-dismiss-toast]').forEach(button => {
       button.hidden = false;
       button.addEventListener('click', () => {

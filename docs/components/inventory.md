@@ -36,8 +36,13 @@ The phone Filters badge counts only filters inside the panel, not the search.
 The list and inspector label a line's value "Line value, N copy/copies"; card
 detail shows the count as the small sub-label beside "Line value". Phone list rows also label "Since added" and show the unit price
 for multi-copy lines. On phones with scripts, search shares the first row with
-the Filters button (sized to its content, wider with a count badge), and the sort
-select shares the second row with Grid/List; both rows take the toggle's height.
+the Filters button (sized to its content, wider with a count badge; below 390px the
+badge replaces the filter icon), and the sort select shares the second row with
+Grid/List, which takes the width of the Filters button; both rows take the toggle's height.
+That button follows the search in the page, so Tab follows the layout, and
+`collector.js` opens the filter panel with it. The panel shows below all the controls at
+every text size. Its own summary is the toggle without scripts, and on a wider screen
+when the panel was closed on a phone.
 The set sort reads "Set and number". When "Clear all" or "Clear search" wraps to its own line, it starts at
 the chips' left edge. Keyboard focus rings the whole Collection tile, 6px out.
 Card detail holdings columns are Added, Copies held, Guide value when added,

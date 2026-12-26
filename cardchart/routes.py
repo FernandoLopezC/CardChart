@@ -678,7 +678,7 @@ def new_goal():
             draft_id = create_goal_draft(manifest)
         except (GoalManifestError, ValueError, OSError) as exc:
             # Shown at the fields it concerns and in a summary at the top of the form.
-            form_error = {"message": str(exc), "fields": new_goal_error_fields(str(exc))}
+            form_error = {"message": str(exc), "fields": getattr(exc, "fields", None) or new_goal_error_fields(str(exc))}
         else:
             return redirect(url_for("main.review_goal_draft", draft_id=draft_id))
 
@@ -713,8 +713,6 @@ def new_goal_error_fields(message):
         return ["collector_to"]
     if message.startswith("The first collector number"):
         return ["collector_from", "collector_to"]
-    if "Cardmarket" in message:
-        return ["cardmarket_expansion", "cardmarket_version"]
     if message.startswith(("Invalid filter", "Invalid Scryfall field name")):
         return ["metadata_filters"]
     return []
@@ -851,7 +849,8 @@ def build_goal_candidate_from_form(form):
     market_version = form.get("cardmarket_version", "").strip() or None
     if (expansion is None) != (market_version is None):
         raise GoalManifestError(
-            "Provide both Cardmarket expansion and version, or leave both blank."
+            "Provide both Cardmarket expansion and version, or leave both blank.",
+            fields=["cardmarket_expansion", "cardmarket_version"],
         )
 
     filter_lines = form.get("metadata_filters", "").splitlines()

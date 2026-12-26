@@ -147,7 +147,7 @@
       </div>
     </div>
     {%- if view.price_drops %}
-    {#- collector.js shows only the selected version's drop and hides the panel when it has none. -#}
+    {#- Every drop is listed with the version it belongs to, whichever version is selected. -#}
     <div class="notice goal-price-drop" data-drop-panel>{{ ui.icon('trend-down') }}<div class="notice-body">
       <p class="notice-title">Cheaper than at the previous guide refresh</p>
       <ul class="goal-drop-list">
@@ -182,7 +182,8 @@
         status. When saving without a change would already zero or delete records, it shows from the
         start. The Missing line exists only when this goal has something recorded for the card. -#}
     <div class="inspector-note" data-consequence{% if view.save_changes_records %} data-consequence-open{% endif %}>{{ ui.icon('info') }}<p>{% if card.printings %}<span data-consequence-for="missing">Saving as Missing deletes everything this goal has recorded for this card, including quantities, notes and dates. Your collection is not changed.</span> {% endif %}<span data-consequence-for="owned">Saving as Owned counts the selected version for this goal and sets other versions to zero. Your collection is not changed.</span></p></div>
-    <button class="btn btn-primary btn-block" type="submit" form="quick-{{ card.id }}" data-pending-label="Saving…">{{ ui.icon('check') }}<span class="btn-label">Save ownership</span></button>
+    <p class="action-note" data-save-hint hidden>Change the version or status to save.</p>
+    <button class="btn btn-primary btn-block" type="submit" form="quick-{{ card.id }}" data-save-ownership data-pending-label="Saving…">{{ ui.icon('check') }}<span class="btn-label">Save ownership</span></button>
   </div>
 </dialog>
 {%- endmacro %}
@@ -226,7 +227,7 @@
     <p class="binder-aside-title">Page {{ page }} <span class="text-3">of {{ total_pages }}</span></p>
     <p class="binder-aside-range">Pockets {{ first_pocket }}–{{ last_pocket }} of {{ goal.total_count }}</p>
     <p class="binder-aside-counts"><span>{{ ui.icon('check-circle') }}{{ owned_here }} owned</span><span>{{ ui.icon('circle-dashed') }}{{ card_views|length - owned_here }} missing</span>{% if selected_filter != 'all' %}<span>{{ ui.icon('filter') }}{{ card_views|selectattr('matches_filter')|list|length }} highlighted</span>{% endif %}</p>
-    {#- From 1100px: the missing pockets on this page, each opening the same inspector as its pocket
+    {#- Beside the binder (from 861px): the missing pockets on this page, each opening the same inspector as its pocket
         (the script below clicks the pocket's own button; without scripts the link jumps to the pocket). -#}
     {%- set missing_here = card_views|rejectattr('card.is_owned')|list %}
     {%- if missing_here %}

@@ -50,9 +50,8 @@
     </div>
   </header>
   <main id="main" class="page{% block page_class %}{% endblock %}" tabindex="-1">
-    {#- Flash messages. With scripts on, they float as toasts above the bottom navigation, so a
-        message stays visible wherever the page lands (for example #card-14 after a quick-save).
-        Without scripts they stay at the top of the page. -#}
+    {#- Flash messages stay in the page flow, so they never cover a link or control. After a quick-save,
+        which lands on #card-14, collector.js moves the message below that card's row. -#}
     {%- with messages = get_flashed_messages(with_categories=true) %}
     {%- if messages %}
     <div class="flash-stack toast-region" data-toast-region>

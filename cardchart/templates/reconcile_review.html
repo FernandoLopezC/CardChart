@@ -47,9 +47,9 @@
   {% if results %}<div class="table-wrap stack-table-wrap"><table class="data-table reconcile-table applied-table stack-table">
     <caption>Inventory changes recorded for this reconciliation</caption>
     <thead><tr><th scope="col">Card</th><th scope="col" class="num">Before</th><th scope="col" class="num">After</th><th scope="col">Reference</th><th scope="col">Action</th></tr></thead>
-    <tbody>{% for result in results %}<tr><td class="stack-table-title">{{ result.name }}</td><td data-label="Before" class="num">{{ result.before }}</td><td data-label="After" class="num">{{ result.after }}</td><td data-label="Reference">{{ result.reference or '—' }}</td><td data-label="Action">{{ result.action }}</td></tr>{% endfor %}</tbody>
+    <tbody>{% for result in results %}<tr><td class="stack-table-title">{{ result.name }}{% if result.card %}<small class="review-identity break-anywhere">{{ ui.card_identity(result.card.set_code, result.card.collector_number, [finish_labels.get(result.card.finish|lower, result.card.finish|title)]) }}</small>{% endif %}</td><td data-label="Before" class="num">{{ result.before }}</td><td data-label="After" class="num">{{ result.after }}</td><td data-label="Reference">{{ result.reference or '—' }}</td><td data-label="Action">{{ result.action }}</td></tr>{% endfor %}</tbody>
   </table></div>{% else %}{{ ui.empty_state('No inventory changes were recorded for this batch', None, 'reconcile', heading_level=3) }}{% endif %}
-  <div class="form-actions reconcile-actions"><a class="btn btn-secondary" href="{{ url_for('reconciliation.export_inventory') }}">{{ ui.icon('export') }}Export CSV</a><a class="btn btn-primary" href="{{ url_for('reconciliation.index') }}">{{ ui.icon('import') }}Upload another file</a></div>
+  <div class="form-actions reconcile-actions"><a class="btn btn-secondary" href="{{ url_for('reconciliation.export_inventory') }}">{{ ui.icon('export') }}Export CSV</a><a class="btn btn-primary" href="{{ url_for('reconciliation.index') }}">{{ ui.icon('plus') }}Upload another file</a></div>
 {% else %}
   <div class="notice notice-info reconcile-notice">{{ ui.icon('info') }}<div class="notice-body"><p class="notice-title">Check each row before you apply it.</p><p>{% if batch.kind == 'snapshot' %}Each selected card's count is replaced by the total in the file. Counts from other trackers are never added to it.{% elif batch.basis == 'already_reflected' %}Each selected sale is recorded in history. CardChart counts do not change.{% else %}Each selected sale is subtracted from its CardChart count.{% endif %}</p></div></div>
   <form class="reconcile-review-form" data-kind="{{ batch.kind }}" data-basis="{{ batch.basis }}" method="post" action="{{ url_for('reconciliation.review', batch_id=batch.id) }}">
@@ -68,7 +68,7 @@
               <div class="review-card-text">
                 <strong class="break-anywhere">{{ row.name or 'Unidentified card' }}</strong>
                 {%- set identity = identity_line(row) %}
-                {% if identity %}<small class="review-identity break-anywhere">{{ identity }}</small>{% endif %}
+                {% if identity %}<small class="review-identity{% if row.card_id and row.match_label.split(' · ')[0] != row.name %} has-match-name{% endif %} break-anywhere">{{ identity }}</small>{% endif %}
               </div>
             </div>
           </td>
@@ -113,6 +113,7 @@
       <div class="field-hint reconcile-guidance" id="confirmed-hint">
         <p>Select only the rows you want to apply. If a row matches the wrong card, choose the exact printing from its list. Rows already recorded cannot be selected.</p>
         <p>{% if batch.kind == 'snapshot' %}If the file lists one card on several rows, select one of them and enter the combined total.{% else %}If the file lists one card on several rows, select every row you want to record. Each row is recorded separately.{% endif %} A card that is not in your collection yet needs Scryfall card data; refresh it on the Reconcile page.</p>
+        {% if batch.kind == 'disposal' %}<p>Rows that share an order reference and a printing each need their own line reference. <a href="{{ url_for('reconciliation.mapping', batch_id=batch.id) }}">Map that column</a>, or add it to the file, before you apply. A row under a reference that already has recorded sales needs "This is a different item" ticked, unless that sale and the row both have a line reference from the same column.</p>{% endif %}
       </div>
     </div>
     {%- set selectable = rows|rejectattr('duplicate')|list|length %}

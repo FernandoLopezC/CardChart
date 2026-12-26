@@ -34,7 +34,9 @@ Shared production owners:
   At rest the chart readout shows the date range; it shows a value only while a
   point is inspected.
 - `base.html` renders flash messages as toasts (`[data-toast-region]`) with a
-  dismiss button; without scripts they stay in the page flow. Form pages set the
+  dismiss button. They stay in the page flow, so they never cover a link or
+  control: at the top of the page, or below the saved card's row after a goal
+  quick-save. Form pages set the
   `page_class` block to `page-narrow`. Tile rows use the shared `.stat-row` rule.
 - `collector.js` owns shared hooks: `select[data-auto-submit]` (pair it with a
   `<noscript>` submit button), `details[data-collapse-on-phone]`, toast
@@ -133,7 +135,7 @@ Shared rules in the implementation:
   search-field icon are 1.125rem, so they scale with text. At enlarged text the
   search insets shrink (to 8px; right padding 4px) so placeholders fit. Keyboard
   focus rings the whole Collection tile (6px offset) and the whole binder pocket
-  (2px offset). At narrow container widths the snapshot-table summary is a
+  (2px offset), and scrolls a tile clear of the bottom navigation. At narrow container widths the snapshot-table summary is a
   two-column grid: the label wraps, the chevron keeps its own column, and the
   count goes below.
 - Sticky action bars (`.action-bar`) are opaque. The status never wraps inside
@@ -152,16 +154,18 @@ Shared rules in the implementation:
   action bars stay above it at 200% text at 390px.
 - Collection at 720px and below: no top "Page N of M" row (the bottom pager
   stays). With scripts, controls take two rows: search with the Filters button
-  (sized to its content, wider with a count badge), then the sort select with
-  Grid/List. Both rows take the toggle's height. Controls fall back to one per
-  row when text does not fit (container query). When "Clear all" or "Clear search" wraps to its own line, it starts
+  (sized to its content, wider with a count badge; below 390px the badge replaces
+  the filter icon), then the sort select with Grid/List, which takes the width of
+  the Filters button. Both rows take the toggle's height. Controls fall back to one per
+  row, in the same order, when text does not fit (container query). Tab visits the
+  controls in the order shown; the open filters follow the last control. When "Clear all" or "Clear search" wraps to its own line, it starts
   at the chips' left edge.
 - Goal detail: below 481px Export and Refresh share one row at equal height;
   Export's sub-line shortens to "16 missing" ("16 missing for Cardmarket" from
   481px; the accessible name keeps Cardmarket). "Refresh guides" stays on one
   line from 390px and may wrap to two lines only below 390px. At 200% text the
-  buttons stack and need not be equal height. From 1100px the binder uses a 720px
-  column beside a sticky aside that lists "Missing on this page" (linked name
+  buttons stack and need not be equal height. From 861px the binder sits beside a
+  sticky aside (in a 720px column from 1100px) that lists "Missing on this page" (linked name
   with a chevron and guide price or "No guide price"; each link opens the
   pocket's inspector; no totals).
 - Phone stepper labels use `min(var(--fs-13), 3.6vw + 0.25rem)`, so they grow

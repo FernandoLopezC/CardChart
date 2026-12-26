@@ -120,7 +120,8 @@ so it leaves linked goal quantities as they are: a card marked Owned on a sold-o
 line stays Owned. Two new modeled tables are created on startup;
 existing table columns are not altered. Raw CSV rows remain in the batch while it is
 pending and are cleared after successful apply; mapped rows, preview, ledger and
-results remain. Mapping persistence excludes the CSRF token.
+results remain. The saved page reads each result's printing from the batch's
+ledger entries, which are in result order. Mapping persistence excludes the CSRF token.
 
 Upload and column-mapping errors render on the page at the field they concern,
 with a short summary at the top that links to the field (`error` context from `form_error()` with
@@ -139,7 +140,10 @@ without scripts it shows whenever a printing is chosen. It is `aria-hidden`
 because the select announces its value. The guidance for one card on several
 rows differs by kind: snapshots "select one of them and enter the combined
 total"; disposals "select every row you want to record. Each row is recorded
-separately." The mapping page's empty "Default finish" option reads "No
+separately", that rows sharing an order reference and a printing each need their own
+line reference (with a link to the mapping page), and when "This is a different item"
+is needed. On the mapping page a disposal's **Line / item reference** field says the
+same. The mapping page's empty "Default finish" option reads "No
 default". From 1181px the table fits its wrap:
 the printing column is 29rem, the quantity input 80px, and each row keeps one
 vertical alignment. The mapping sample has one lede, "The first rows of
@@ -149,8 +153,10 @@ to one line with the full value in `title`. The default language help reads
 "Scryfall language code. For example: ja (Japanese)"; on phones long text cells keep a
 minimum width (`.sample-text`). The scroll hint shows at any width while the
 table overflows. Review rows identify the matched
-printing as "LTR · #246 · Foil" (`ui.card_identity`), and the apply summary may
-wrap to two lines. From 1200px the upload
+printing as "LTR · #246 · Foil" (`ui.card_identity`); on phones, while a printing is
+chosen, that line is for screen readers only, because the select and its facts line
+name the printing (a matched name that differs from the file's name stays visible).
+The apply summary may wrap to two lines. From 1200px the upload
 page puts the card-data section beside the form, with history below. On phones,
 history rows show date, source and type as one summary line. Messages call
 inventory quantities "CardChart counts".

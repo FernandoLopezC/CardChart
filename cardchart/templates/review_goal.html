@@ -53,19 +53,29 @@
           </div>
         </div>
         <label class="choice-row candidate-select">
-          <input type="checkbox" name="include_entry_{{ entry_index }}" value="yes" checked>
+          <input type="checkbox" name="include_entry_{{ entry_index }}" value="yes" checked{% if entry.versions|length == 1 %} aria-describedby="version_meta_{{ entry_index }}_0"{% endif %}>
           <span class="choice-text"><span class="choice-title">Include this card in the goal</span></span>
         </label>
         <div class="candidate-card-body">
           <fieldset class="version-list">
-            <legend>Accepted versions</legend>
+            <legend>Accepted {{ 'version' if entry.versions|length == 1 else 'versions' }}</legend>
             {% for version in entry.versions %}
               {% set version_index = loop.index0 %}
               <div class="candidate-version">
+                {%- set finish_label = finish_labels.get(version.finish, version.finish) %}
+                {#- The number is shown only when this version's number differs from the card's. -#}
+                {%- set version_title = ui.card_identity(None, version.collector_number, [finish_label]) if version.collector_number and version.collector_number != entry.collector_number else finish_label %}
+                {%- set version_meta %}<span class="choice-hint version-meta" id="version_meta_{{ entry_index }}_{{ version_index }}">Shown as “{{ version.label }}”</span>{% endset %}
+                {%- if entry.versions|length == 1 %}
+                {#- The card checkbox decides for its only version; the route still reads this field. -#}
+                <input type="hidden" name="include_version_{{ entry_index }}_{{ version_index }}" value="yes">
+                <div class="choice-text"><span class="choice-title">{{ version_title }}</span>{{ version_meta }}</div>
+                {%- else %}
                 <label class="choice-row choice-row-compact">
                   <input type="checkbox" name="include_version_{{ entry_index }}_{{ version_index }}" value="yes" checked aria-describedby="version_meta_{{ entry_index }}_{{ version_index }}">
-                  <span class="choice-text">{%- set finish_label = finish_labels.get(version.finish, version.finish) %}<span class="choice-title">{#- The number is shown only when this version's number differs from the card's. -#}{% if version.collector_number and version.collector_number != entry.collector_number %}Include {{ ui.card_identity(None, version.collector_number, [finish_label]) }}{% else %}Include {{ finish_label }}{% endif %}</span><span class="choice-hint version-meta" id="version_meta_{{ entry_index }}_{{ version_index }}">Shown as “{{ version.label }}”</span></span>
+                  <span class="choice-text"><span class="choice-title">Include {{ version_title }}</span>{{ version_meta }}</span>
                 </label>
+                {%- endif %}
                 {% if draft.cardmarket %}
                   <label class="choice-row choice-row-compact">
                     <input type="radio" name="wants_default_{{ entry_index }}" value="{{ version_index }}" {% if version.wants_list_default %}checked{% endif %} required>
@@ -117,7 +127,7 @@
   </section>
   {#- Sticky footer, as on the Choose cards step: one status line and the primary action. -#}
   <div class="action-bar goal-action-bar">
-    <p class="action-bar-status">Step 2 of 3 · {{ draft.entries|length }} {{ 'card' if draft.entries|length == 1 else 'cards' }}</p>
+    <p class="action-bar-status">{{ ui.sep_list(['Step 2 of 3', draft.entries|length ~ (' card' if draft.entries|length == 1 else ' cards')]) }}</p>
     <div class="action-bar-actions"><button class="btn btn-primary" type="submit" aria-describedby="activate-text" data-pending-label="Validating…">{{ ui.icon('check') }}<span class="btn-label">Validate and create goal</span></button></div>
   </div>
 </form>
