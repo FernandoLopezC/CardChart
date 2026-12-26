@@ -178,7 +178,8 @@ records are not changed: `flask --app cardchart goals relink-ownership` lists th
 that match an inventory line and links them only with `--apply`.
 The detailed editor uses accepted version choices and a session CSRF token. It
 validates quantity/date and exact linked inventory UUID, finish, set and collector
-number before changing anything. Linked inventory supplies its quantity; inventory
+number before changing anything. Linked inventory supplies its quantity, unless the
+line is sold out: then the typed quantity is saved and the link is kept. Inventory
 has no independent language field. Each stored ownership record can be selected
 for editing, and duplicate identities are refused without merging records.
 

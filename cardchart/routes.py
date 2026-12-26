@@ -1188,7 +1188,8 @@ def update_goal_card(slug, goal_card_id):
                     selected_card.set_code.lower(), selected_card.collector_number
                 ) != (version.scryfall_id, version.finish, version.set_code or goal_card.expected_set_code, version.collector_number):
                     raise ValueError("The imported card must match the selected printing and finish.")
-            quantity = selected_card.quantity if selected_card else int(request.form.get("quantity", ""))
+            # A sold-out line supplies no quantity: the owner says the card is owned, so the typed quantity counts.
+            quantity = selected_card.quantity if selected_card and selected_card.quantity > 0 else int(request.form.get("quantity", ""))
             if quantity < 1:
                 raise ValueError("Quantity must be at least one.")
             acquired_at = request.form.get("acquired_at")

@@ -198,11 +198,19 @@ class ReconciliationTests(unittest.TestCase):
             printing = GoalCardPrinting.query.filter_by(card_id=self.card_id).one()
             path, goal_card_id = f"/goals/{printing.goal_card.goal.slug}/cards/{printing.goal_card_id}/quick-update", printing.goal_card_id
         version = middle_earth_classic_artists.entries[0].versions[0].key
-        self.assertEqual(self.client.post(path, data={"csrf_token": self.csrf, "status": "owned", "version": version}).status_code, 302)
+        for status in ("missing", "owned"):
+            self.assertEqual(self.client.post(path, data={"csrf_token": self.csrf, "status": status, "version": version}).status_code, 302)
         with self.app.app_context():
             printing = GoalCardPrinting.query.filter_by(goal_card_id=goal_card_id).one()
             self.assertEqual((printing.card_id, printing.quantity), (self.card_id, 1))
             self.assertTrue(printing.goal_card.is_owned)
+        # A sale that the count already reflects changes no count, so the card stays Owned.
+        older = self.upload([self.sale("order-old", 1)], basis="already_reflected")
+        self.map(older)
+        self.assertIn("Reconciliation saved", self.apply(older).text)
+        self.assertEqual(self.stock(), 0)
+        with self.app.app_context():
+            self.assertTrue(GoalCardPrinting.query.filter_by(goal_card_id=goal_card_id).one().goal_card.is_owned)
         # The link is kept, so the goal follows the line when it is restocked and sold again.
         restock = self.upload([self.sale(amount=3)], source="collectr", kind="snapshot")
         self.map(restock)

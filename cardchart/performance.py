@@ -11,6 +11,10 @@ from .ownership import canonical_inventory_scryfall_id
 from .pricing import guide_metadata, load_eur_to_gbp_rate, load_scryfall_price_index, price_for_printing
 
 
+class LotRecordError(ValueError):
+    """A card's lot records disagree with its quantity."""
+
+
 def sync_quantity_lots(card, before_quantity):
     db.session.flush()
     lots = QuantityLot.query.filter_by(card_id=card.id).order_by(QuantityLot.id).all()
@@ -20,7 +24,7 @@ def sync_quantity_lots(card, before_quantity):
         db.session.flush()
         lots = QuantityLot.query.filter_by(card_id=card.id).order_by(QuantityLot.id).all()
     if tracked > before_quantity:
-        raise ValueError("Tracked inventory exceeds the previous quantity.")
+        raise LotRecordError("Tracked inventory exceeds the previous quantity.")
     delta = card.quantity - before_quantity
     if delta > 0:
         db.session.add(QuantityLot(card=card, scryfall_id=canonical_inventory_scryfall_id(card.scryfall_id), finish=card.finish.lower(), original_quantity=delta, remaining_quantity=delta))
@@ -33,7 +37,7 @@ def sync_quantity_lots(card, before_quantity):
             if not remaining:
                 break
         if remaining:
-            raise ValueError("Insufficient tracked inventory for disposal.")
+            raise LotRecordError("Insufficient tracked inventory for disposal.")
 
 
 def _valid_evidence(source, rate_info):

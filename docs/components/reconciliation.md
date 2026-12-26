@@ -83,7 +83,9 @@ row, even when several distinct transactions are recorded together.
 Applying claims the review token and commits stock changes, ledger entries, saved
 results, and linked goal printing quantities in one database transaction. Existing
 manual ownership links and their notes/acquisition metadata are retained while
-linked quantities are synchronized. Two new modeled tables are created on startup;
+linked quantities are synchronized. An already-reflected disposal changes no count,
+so it leaves linked goal quantities as they are: a card marked Owned on a sold-out
+line stays Owned. Two new modeled tables are created on startup;
 existing table columns are not altered. Raw CSV rows remain in the batch while it is
 pending and are cleared after successful apply; mapped rows, preview, ledger and
 results remain. Mapping persistence excludes the CSRF token.
